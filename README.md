@@ -262,6 +262,13 @@ Der aktuelle Stand ist:
 Alpha 0.1
 ```
 
+BCAFS – Blockchain Canonical Addressed File System
+
+Copyright (c) 2026 BCAFS-Mitwirkende
+
+Lizenz: MIT
+
+
 BCAFS wird nach dem Prinzip entwickelt:
 
 > Die Spezifikation verwendet bereits das eigene Format.
