@@ -8,6 +8,7 @@ Offizielle Beispielimplementierungen.
 - TypeScript
 - Go
 - WASM
+- C
 
 ## Ziel
 
