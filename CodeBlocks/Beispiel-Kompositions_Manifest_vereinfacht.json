@@ -2,15 +2,16 @@
   "object_type": "source_header",
   "name": "aa_bcafs_object.h",
   "version": 1,
+  "size": 1872,
   "composition": [
-    { "hash": "sha256:a1b2c3...", "range": [0, 120], "label": "include_guard_and_system" },
-    { "hash": "sha256:d4e5f6...", "range": [0, 85],  "label": "project_includes" },
-    { "hash": "sha256:112233...", "range": [0, 95],  "label": "bcafs_defines" },
-    { "hash": "sha256:445566...", "range": [0, 210], "label": "bcafs_object_meta_t" },
-    { "hash": "sha256:778899...", "range": [0, 180], "label": "bcafs_event_type_t" },
-    { "hash": "sha256:aabbcc...", "range": [0, 420], "label": "function_declarations" },
-    { "hash": "sha256:ddeeff...", "range": [0, 12],  "label": "endif" }
+    { "hash": "a1e83ff981bf72078b54064ccda034ffa874f1270a33f2904377e6e9fd02a1f5", "range": [0, 143],     "label": "include_guard_and_system" },
+    { "hash": "5076ba7b8275fcf912cf5ce1963751a4e62edfa80c2fd0163687be2b87cd3b0b", "range": [143, 334],   "label": "project_includes" },
+    { "hash": "cca3f270068390e3aec540ebf998046c8dd065889ef40418c0c44380d57b8feb", "range": [334, 522],   "label": "bcafs_defines" },
+    { "hash": "ac7f7079369128cd4f47828cc24fc46ac5045ab6b2d1a2aa4ef62be5879c24e6", "range": [522, 783],   "label": "bcafs_object_meta_t" },
+    { "hash": "4999d413a52b3efa75b0a7586919d855b3a90d0e1045ee817687b266d32da285", "range": [783, 1082],  "label": "bcafs_event_type_t" },
+    { "hash": "f9dfe3499a0f48fa6ef0f8d8109a5b54a199be0fff529fb9787e7dbe8edae3b6", "range": [1082, 1865], "label": "function_declarations" },
+    { "hash": "9a349bbd1a21104f051e34b2c8a9e70cc7fbb50bc19a67781f2a140c386d9438", "range": [1865, 1872], "label": "endif" }
   ],
-  "content_hash": "sha256:...",
-  "merkle_root": "sha256:..."
+  "content_hash": "f52fbaa8ee3d588e14148dae1107c8fd860ce0efee6d2b030f2aa9edbf9cd298",
+  "merkle_root": null
 }

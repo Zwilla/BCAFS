@@ -56,7 +56,7 @@ Nachvollziehbare Dokumentation der Entwicklung von:
 
 ## Dokumente
 
-### PROJECT_STATUS_2026-11-29.md
+### [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
 
 Aktueller Gesamtstatus.
 
