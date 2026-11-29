@@ -168,12 +168,15 @@ Beispiel:
 
 ```json
 {
-  "objectId": "bcafs:sha256:...",
-  "contentHash": "...",
-  "merkleRoot": "...",
-  "version": 1
+  "object_id": "bcafs:file:<content_hash>",
+  "content_hash": "...",
+  "merkle_root": "...",
+  "version_number": 1,
+  "previous_version": null
 }
 ```
+
+Jede Version hat ihre eigene, inhaltsbasierte ObjectID (siehe [RFC-0102](RFC/RFC-0102.md)).
 
 ---
 
@@ -241,16 +244,17 @@ Off-Chain:
 
 # Aktuelle RFCs
 
-```text
-RFC-0001
-BCAFS Kernprotokoll
+| RFC | Titel | Status |
+|---|---|---|
+| [RFC-0001](RFC/RFC-0001.md) | BCAFS Kernprotokoll | Review Candidate |
+| [RFC-0100](RFC/RFC-0100.md) | Manifest Format | FINAL v1.3 |
+| [RFC-0101](RFC/RFC-0101.md) | Chunk Format | FINAL v1.0 |
+| [RFC-0102](RFC/RFC-0102.md) | Content Addressing | FINAL v1.0 |
+| [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
+| [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung | ALPHA |
+| [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
 
-RFC-0402
-Ökonomische Autorisierung
-
-RFC-0403
-Interest Layer
-```
+Testvektoren: [RFC/Testvektoren.md](RFC/Testvektoren.md), [RFC/Testvektoren-RFC-0403.md](RFC/Testvektoren-RFC-0403.md), berechnete Werte in [RFC/Testvektoren-0100-0102.md](RFC/Testvektoren-0100-0102.md)
 
 ---
 

@@ -5,7 +5,7 @@
 
 ## 1. Vision (Kurz)
 
-**BCAFS** = Bitcoin Content-Addressed File System  
+**BCAFS** = Blockchain Canonical Addressed File System  
 Ein dezentrales, kryptografisch auditierbares Dateisystem mit radikaler Trennung:
 
 | Sphäre | Inhalt | Speicherort |

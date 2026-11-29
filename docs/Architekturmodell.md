@@ -1,3 +1,6 @@
+# Architekturmodell
+
+```text
 HUSKY
 │
 ├─ Secure Enclave
@@ -40,3 +43,4 @@ BSV
 ├─ Settlement
 ├─ Timestamp
 └─ Canonical History
+```

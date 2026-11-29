@@ -1,4 +1,3 @@
-```markdown
 # RFC-Verzeichnis
 
 Willkommen im RFC-Verzeichnis von **BCAFS (Blockchain Canonical Addressed File System)**.
@@ -370,4 +369,3 @@ Siehe:
 > Implementierungen beweisen die Regeln.
 >
 > Die Historie beweist die Wahrheit.
-```
