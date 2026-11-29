@@ -29,4 +29,3 @@ in eigenständige Schichten.
 - Referenzarchitektur
 - Datenflüsse
 - Zustandsmodelle
-- [Kernel-Modul `bcafs.ko` (insmod)](kernel-module/README.md)

@@ -274,6 +274,8 @@ Copyright (c) 2026 BCAFS-Mitwirkende
 
 Lizenz: MIT
 
+Mitwirkende: siehe [CONTRIBUTORS.md](CONTRIBUTORS.md)
+
 
 BCAFS wird nach dem Prinzip entwickelt:
 
