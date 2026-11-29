@@ -5,28 +5,31 @@
 
 #include <stdint.h>
 #include <stddef.h>
-#include "aa_crypto.h"          // SHA-256, HMAC-SHA512, XChaCha20-Poly1305, Ed25519/secp256k1
+#include "aa_crypto.h"          // SHA-256, HMAC-SHA512, XChaCha20-Poly1305, secp256k1 (RFC-0100 §16)
 #include "aa_sesam_twist.h"     // die bereits existierende deterministische Ableitung
 
 #define BCAFS_CHUNK_SIZE        4096
 #define BCAFS_HASH_LEN          32
 #define BCAFS_OBJECT_ID_MAX     80
+#define BCAFS_PUBKEY_LEN        33      // compressed secp256k1 (RFC-0100 §16)
 
 typedef struct {
     uint8_t  content_hash[BCAFS_HASH_LEN];
     uint8_t  merkle_root[BCAFS_HASH_LEN];
     uint32_t version;
-    uint8_t  owner_pubkey[32];          // oder 33 bei compressed
+    uint8_t  owner_pubkey[BCAFS_PUBKEY_LEN];
     uint64_t created_ts;
     // ... weitere Felder je nach RFC-0001
 } bcafs_object_meta_t;
 
 typedef enum {
-    BCAFS_EVT_CREATE_OBJECT = 1,
-    BCAFS_EVT_TRANSFER_OBJECT,
-    BCAFS_EVT_GRANT_ACCESS,
-    BCAFS_EVT_REVOKE_ACCESS,
-    BCAFS_EVT_DELETE_OBJECT
+    // Reihenfolge und Werte gemäß RFC-0001 §4.2
+    BCAFS_EVT_CREATE_OBJECT   = 1,
+    BCAFS_EVT_UPDATE_OBJECT   = 2,
+    BCAFS_EVT_TRANSFER_OBJECT = 3,
+    BCAFS_EVT_GRANT_ACCESS    = 4,
+    BCAFS_EVT_REVOKE_ACCESS   = 5,
+    BCAFS_EVT_DELETE_OBJECT   = 6
 } bcafs_event_type_t;
 
 // Der entscheidende Punkt: eine nutzbare Instanz existiert nur,

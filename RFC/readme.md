@@ -1,4 +1,3 @@
-```markdown
 # RFC
 
 Willkommen im RFC-Verzeichnis von **BCAFS (Blockchain Canonical Addressed File System)**.
