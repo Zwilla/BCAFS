@@ -1,0 +1,16 @@
+{
+  "object_type": "source_header",
+  "name": "aa_bcafs_object.h",
+  "version": 1,
+  "composition": [
+    { "hash": "sha256:a1b2c3...", "range": [0, 120], "label": "include_guard_and_system" },
+    { "hash": "sha256:d4e5f6...", "range": [0, 85],  "label": "project_includes" },
+    { "hash": "sha256:112233...", "range": [0, 95],  "label": "bcafs_defines" },
+    { "hash": "sha256:445566...", "range": [0, 210], "label": "bcafs_object_meta_t" },
+    { "hash": "sha256:778899...", "range": [0, 180], "label": "bcafs_event_type_t" },
+    { "hash": "sha256:aabbcc...", "range": [0, 420], "label": "function_declarations" },
+    { "hash": "sha256:ddeeff...", "range": [0, 12],  "label": "endif" }
+  ],
+  "content_hash": "sha256:...",
+  "merkle_root": "sha256:..."
+}
