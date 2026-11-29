@@ -228,7 +228,7 @@ Ein FUSE-Dateisystem (`bcafs-fuse`) läuft vollständig im Userspace und ist sch
 
 ## 11. Offene Punkte
 
-1. **Merkle-Baum ab 2 Chunks** ist in RFC-0101 noch nicht festgelegt (siehe [Testvektoren-0100-0102.md](../../RFC/Testvektoren-0100-0102.md), „Offene Punkte“). Bis dahin prüft das Modul nur die einzelnen `chunk_hash`-Werte.
+1. **Merkle-Baum ab 2 Chunks** ist in RFC-0101 noch nicht festgelegt (siehe [Testvektoren-0100-0102.md](../RFC/Testvektoren-0100-0102.md), „Offene Punkte“). Bis dahin prüft das Modul nur die einzelnen `chunk_hash`-Werte.
 2. **HKDF-Parameter:** Welche Werte genau als Salt und Info in `HKDF(DEK, "BCAFS-CHUNK", …)` eingehen, muss RFC-0101 eindeutig festlegen.
 3. **Große Dateien** (> 1024 Chunks, Chunk-Manifest nach RFC-0101 §11): Laden auf Abruf statt vollständig.
 4. **Inode-Nummern:** Kollisionsbehandlung beim Kürzen des Hashes auf 64 Bit.
