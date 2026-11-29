@@ -7,6 +7,30 @@ Die Personen in den Geschichten sind ausgedacht.
 
 ---
 
+## Wer sind Alice und Bob?
+
+In der Computer·sicherheit gibt es eine alte Tradition.
+Man erklärt Dinge immer mit denselben Personen.
+Die Personen heißen Alice und Bob.
+Das spricht man so: Ä·lis und Bobb.
+Jede Person hat eine feste Rolle.
+So weiß man sofort, wer gut ist und wer etwas Böses vorhat.
+
+| Name | Rolle |
+|---|---|
+| **Alice** | Sie möchte etwas sicher erledigen. |
+| **Bob** | Er ist Alices Partner. |
+| **Carol** und **Dave** | Sie sind weitere Freunde. Sie helfen mit. |
+| **Eve** | Sie lauscht heimlich. Sie möchte Geheimnisse mit·hören. |
+| **Mallory** | Er ist ein Betrüger. Er verändert Dinge heimlich. |
+| **Trent** | Ihm vertrauen alle. Zum Beispiel ein Notar. |
+| **Peggy** | Sie möchte etwas beweisen. |
+| **Victor** | Er prüft den Beweis. |
+
+Diese Personen treffen Sie in den Geschichten.
+
+---
+
 ## Was ist BCAFS?
 
 BCAFS ist eine Abkürzung.
@@ -57,15 +81,15 @@ Das spricht man so: Bitt·koin Ess·Wau.
 
 ### Geschichte: Das Vereins·buch
 
-Herr Becker ist Kassen·wart im Kleingarten·verein.
+Bob ist Kassen·wart im Kleingarten·verein.
 Er schreibt jede Einnahme in ein Buch.
 Mit Kugel·schreiber.
 Jede Seite hat eine Nummer.
 
-Eines Tages sagt Frau Yilmaz:
+Eines Tages sagt Alice:
 „Ich habe meinen Beitrag bezahlt!“
-Herr Becker schaut ins Buch.
-Da steht es: 12. März, Frau Yilmaz, 30 Euro.
+Bob schaut ins Buch.
+Da steht es: 12. März, Alice, 30 Euro.
 Alle können es sehen.
 Der Streit ist sofort vorbei.
 
@@ -94,7 +118,7 @@ Auf der Block·chain steht nur:
 
 ### Geschichte: Das Auto und der Fahrzeug·brief
 
-Frau Schulz hat ein Auto.
+Alice hat ein Auto.
 Das Auto steht in der Garage.
 Der Fahrzeug·brief liegt im Ordner.
 
@@ -102,8 +126,9 @@ Die Garage ist der **Speicher**.
 Der Fahrzeug·brief ist die **Wahrheit**:
 Dort steht, wem das Auto gehört.
 
-Frau Schulz kann das Auto in eine andere Garage stellen.
-Dann gehört es ihr trotzdem.
+Alice kann das Auto in eine andere Garage stellen.
+Zum Beispiel in die Garage von Bob.
+Dann gehört das Auto trotzdem Alice.
 Der Ort ist egal.
 Wichtig ist der Fahrzeug·brief.
 
@@ -130,15 +155,17 @@ Hat jemand die Datei verändert?
 
 ### Geschichte: Das Kuchen·rezept
 
-Oma Hilde hat ein berühmtes Kuchen·rezept.
-Ihr Enkel Jonas schreibt das Rezept ab.
-Dabei macht Jonas einen Fehler:
-Statt 200 Gramm Zucker schreibt er 2000 Gramm.
+Alice hat ein berühmtes Kuchen·rezept.
+Sie schickt das Rezept an Bob.
+Unterwegs ändert Mallory heimlich das Rezept:
+Statt 200 Gramm Zucker steht jetzt 2000 Gramm da.
 
-Mit einem Finger·abdruck wäre das sofort aufgefallen.
-Das Rezept von Oma hat einen anderen Finger·abdruck als die Abschrift.
-Jonas hätte gewusst:
-Meine Abschrift stimmt nicht.
+Alice hat Bob aber auch den Finger·abdruck vom Rezept geschickt.
+Bob berechnet den Finger·abdruck vom Rezept selbst.
+Die beiden Finger·abdrücke sind verschieden.
+Bob weiß sofort:
+Jemand hat das Rezept verändert.
+Bob backt den Kuchen nicht.
 
 ### Die Adresse einer Datei
 
@@ -168,16 +195,26 @@ Verschlüsselt heißt:
 Nur mit dem richtigen Schlüssel kann man es lesen.
 Ohne Schlüssel sieht man nur Buchstaben·salat.
 
+### Geschichte: Eve lauscht
+
+Alice schickt Bob ein Stück von ihrem Tage·buch.
+Eve ist neugierig.
+Eve fängt das Stück unterwegs ab.
+Aber Eve sieht nur Buchstaben·salat.
+Nur Bob hat den passenden Schlüssel.
+Eve hat Pech gehabt.
+
 ### Geschichte: Der Umzug
 
-Familie Nowak zieht um.
+Dave zieht um.
 Die Möbel passen nicht in einem Stück in den Umzugs·wagen.
-Also baut Herr Nowak den Schrank auseinander.
+Also baut Dave den Schrank auseinander.
 Jedes Teil bekommt einen Aufkleber mit einer Nummer.
-Dazu schreibt Herr Nowak eine Liste:
+Dazu schreibt Dave eine Liste:
 „Teil 1 bis Teil 12 sind der Kleider·schrank.“
 
-In der neuen Wohnung baut er alles wieder zusammen.
+Carol hilft beim Tragen.
+In der neuen Wohnung bauen Dave und Carol alles wieder zusammen.
 Mit der Liste fehlt kein Teil.
 
 Bei BCAFS heißt diese Liste: **Manifest**.
@@ -205,17 +242,17 @@ Man kopiert sie nicht.
 
 ### Geschichte: Das Hochzeits·foto
 
-Lena hat geheiratet.
-Das schönste Foto schickt sie an die ganze Familie.
+Alice und Bob haben geheiratet.
+Das schönste Foto schicken sie an alle Freunde.
 Jetzt hat jeder eine Kopie.
-Onkel Paul schneidet das Foto zu.
-Tante Maria macht es schwarz-weiß.
+Carol schneidet das Foto zu.
+Dave macht es schwarz-weiß.
 Nach einem Jahr gibt es 15 verschiedene Fotos.
 Keiner weiß mehr: Wie sah das echte Foto aus?
 
 Mit BCAFS gibt es das Original nur einmal.
 Alle schauen auf dasselbe Foto.
-Ändert Onkel Paul etwas, entsteht eine **neue Version**.
+Ändert Carol etwas, entsteht eine **neue Version**.
 Das Original bleibt unverändert.
 
 ---
@@ -238,17 +275,17 @@ Man kann immer zurück·schauen.
 
 ### Geschichte: Der Miet·vertrag
 
-Herr Klein mietet eine Wohnung.
-Später sagt der Vermieter:
+Bob mietet eine Wohnung von Mallory.
+Später sagt Mallory:
 „Im Vertrag stand eine Miete von 900 Euro!“
-Herr Klein sagt:
+Bob sagt:
 „Nein, es waren 800 Euro.“
 
 Mit BCAFS ist das leicht zu klären:
 Version 1 vom Vertrag ist noch da.
 Mit Datum.
 Mit Finger·abdruck.
-Niemand kann Version 1 nachträglich ändern.
+Auch Mallory kann Version 1 nicht nachträglich ändern.
 
 ---
 
@@ -279,8 +316,9 @@ Das Geschichts·buch beantwortet die Frage:
 
 ### Geschichte: Das Grund·buch
 
-Familie Weber kauft ein Haus.
-Der Notar schreibt den Kauf ins Grund·buch.
+Alice und Bob kaufen ein Haus von Dave.
+Trent ist Notar.
+Trent schreibt den Kauf ins Grund·buch.
 Im Grund·buch steht auch:
 Wer hat das Haus vorher besessen?
 Und davor?
@@ -289,6 +327,8 @@ Bis zurück zum Bau des Hauses.
 Das Geschichts·buch von BCAFS ist wie ein Grund·buch.
 Aber für Dateien.
 Und ohne Gang zum Amt.
+Bei BCAFS müssen Alice und Bob nicht einer einzelnen Person vertrauen.
+Viele Computer passen gemeinsam auf das Geschichts·buch auf.
 
 ---
 
@@ -312,13 +352,18 @@ Nur der Besitzer hat diesen Schlüssel.
 
 ### Geschichte: Das Fahrrad vom Flohmarkt
 
-Tim verkauft sein Fahrrad an Sara.
+Bob verkauft sein Fahrrad an Alice.
 Beide unterschreiben einen Kauf·vertrag.
-Ab jetzt gehört das Fahrrad Sara.
+Ab jetzt gehört das Fahrrad Alice.
 
-Eine Woche später leiht Tim sich das Fahrrad aus.
-Tim fährt damit.
-Aber es gehört trotzdem Sara.
+Eine Woche später leiht Bob sich das Fahrrad aus.
+Bob fährt damit.
+Aber es gehört trotzdem Alice.
+
+Dann kommt Mallory.
+Mallory sagt: „Das Fahrrad steht bei mir. Also gehört es mir.“
+Das stimmt nicht.
+Im Kauf·vertrag steht Alice.
 Denn der Kauf·vertrag sagt das.
 
 Bei BCAFS ist es genauso:
@@ -337,19 +382,19 @@ Beides steht im Geschichts·buch.
 
 ### Geschichte: Der Schlüssel für die Nachbarin
 
-Herr Öztürk fährt in den Urlaub.
-Er gibt der Nachbarin Frau Lang einen Schlüssel.
-Frau Lang gießt die Blumen.
+Alice fährt in den Urlaub.
+Sie gibt der Nachbarin Carol einen Schlüssel.
+Carol gießt die Blumen.
 
-Nach dem Urlaub sagt Herr Öztürk:
+Nach dem Urlaub sagt Alice:
 „Danke, ich brauche den Schlüssel zurück.“
 
 Bei einem echten Schlüssel ist das schwierig.
-Vielleicht hat Frau Lang den Schlüssel nach·machen lassen.
+Vielleicht hat jemand den Schlüssel heimlich nach·gemacht.
 
 Bei BCAFS ist das einfacher:
-Herr Öztürk schreibt ins Geschichts·buch:
-„Frau Lang darf nicht mehr hinein.“
+Alice schreibt ins Geschichts·buch:
+„Carol darf nicht mehr hinein.“
 Ab jetzt passt der Schlüssel nicht mehr.
 
 ---
@@ -378,14 +423,16 @@ Das Wunsch·buch beantwortet die Frage:
 
 ### Geschichte: Die Brötchen beim Bäcker
 
-Samstag früh beim Bäcker.
-Ein Kunde ruft: „Haben Sie noch Mohn·brötchen?“
-Die Verkäuferin ruft nach hinten:
-„Wir brauchen noch Mohn·brötchen!“
+Bob ist Bäcker.
+Samstag früh steht Dave im Laden.
+Dave ruft: „Haben Sie noch Mohn·brötchen?“
+Carol verkauft im Laden.
+Carol ruft nach hinten:
+„Bob, wir brauchen noch Mohn·brötchen!“
 
-Eine Stunde später ist der Kunde weg.
+Eine Stunde später ist Dave weg.
 Niemand braucht mehr Mohn·brötchen.
-Also backt der Bäcker auch keine mehr.
+Also backt Bob auch keine mehr.
 
 So arbeitet das Wunsch·buch:
 Ein Wunsch ist nur wichtig, solange ihn jemand hat.
@@ -408,10 +455,10 @@ So benutzt niemand aus Versehen alte Informationen.
 
 ### Geschichte: Die Milch im Kühl·schrank
 
-Paul nimmt die Milch aus dem Kühl·schrank.
+Bob nimmt die Milch aus dem Kühl·schrank.
 Er schaut auf das Datum.
 Die Milch ist seit 2 Wochen abgelaufen.
-Paul trinkt die Milch nicht.
+Bob trinkt die Milch nicht.
 
 BCAFS schaut auch immer auf das Datum.
 Ist eine Erlaubnis abgelaufen?
@@ -446,10 +493,11 @@ Zum Beispiel weniger als einen Cent.
 
 ### Geschichte: Das Kino·ticket
 
-Frau Hoffmann kauft ein Kino·ticket.
+Alice kauft ein Kino·ticket.
 Mit dem Ticket darf sie den Film einmal sehen.
 Sie kauft den Film nicht.
-Der Film gehört weiter dem Film·studio.
+Der Film gehört weiter Dave.
+Dave hat den Film gemacht.
 
 Bei BCAFS geht das genauso.
 Nur ohne Papier·ticket.
@@ -505,18 +553,20 @@ Auf der Block·chain stehen nur:
 
 ### Geschichte: Der Ausweis an der Kasse
 
-Max ist 19 Jahre alt.
-Max kauft eine Flasche Wein.
-Die Kassiererin will den Ausweis sehen.
-Sie will nur wissen: Ist Max schon 18?
+Peggy ist 19 Jahre alt.
+Peggy kauft eine Flasche Wein.
+Victor sitzt an der Kasse.
+Victor will den Ausweis sehen.
+Er will nur wissen: Ist Peggy schon 18?
 
 Auf dem Ausweis steht aber noch viel mehr:
 die Adresse, die Größe, die Augen·farbe.
-Das geht die Kassiererin eigentlich nichts an.
+Das geht Victor eigentlich nichts an.
 
 BCAFS möchte es besser machen:
-Max zeigt nur den Beweis „über 18“.
-Mehr nicht.
+Peggy zeigt nur den Beweis „über 18“.
+Victor prüft den Beweis.
+Mehr erfährt Victor nicht.
 
 ---
 
