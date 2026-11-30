@@ -494,7 +494,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 10. **Große Dateien:** Laden in Teilen statt vollständig im Speicher.
 11. **BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
 12. **BCA-Paper geprüft (vollständig gelesen):** Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1, Schritt 3).
-13. **Patentlage zu BCA klären** (Paper von nChain), bevor BCA als Pflicht in ein offenes RFC übernommen wird.
+13. **Nutzungsrechte BCA:** Laut Maintainer kann die Technik frei benutzt werden (Stand 30.11.2026). Für das RFC den Beleg dafür (z. B. Erklärung von nChain oder des Autors) im Repo ablegen. Hinweis: Die Lizenz des Papers (CC BY-NC-ND 4.0) betrifft nur den Text, nicht die Nutzung der Technik.
 14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Strikt-Modus).
 
 ---
