@@ -152,7 +152,9 @@ Inhalt:  SHA-256(Shop-Public-Key)
 **Sitzungs-ID i (ohne neue Transaktion):**
 
 ```text
-modifier_i = HMAC-SHA256( SESAM_Master, "BCAFS-BCA" ‖ Shop-Kontext ‖ Registrierungs-txid ‖ uint32_be(i) )
+modifier_i = erste 16 Byte von
+             HMAC-SHA256( SESAM_Master, "BCAFS-BCA" ‖ Shop-Kontext ‖ Registrierungs-txid ‖ uint32_be(i) )
+             (16 Byte = 128 Bit wie im Paper)
 
 Sitzungs-ID_i = SHA-256( modifier_i ‖ Blockheader ‖ Shop-Kontext ‖ Kollisionszähler ‖ Registrierungs-Tx )
 ```
@@ -167,12 +169,17 @@ Abweichungen gegenüber BCA für IPv6:
 
 **Prüfung durch den Verkäufer** (offline möglich, ähnlich SPV):
 
-1. Merkle-Beweis: Registrierungs-Transaktion liegt im Block.
-2. Arbeitsnachweis des Blockheaders ist gültig.
-3. Merkle-Beweis: `modifier_i` gehört zur Merkle-Root in der Transaktion.
-4. `SHA-256(Shop-Public-Key)` steht in der Transaktion.
-5. Sitzungs-ID aus den Parametern nachrechnen.
-6. Signatur des Shop-Schlüssels über „Sitzungs-ID → S“ prüfen.
+1. Merkle-Beweis: Registrierungs-Transaktion liegt im Block (Baumhöhe ≤ log2(M_max), M_max = 2²⁸).
+2. Arbeitsnachweis des Blockheaders ist gültig: Die linken 16 × (sec + 2) Bit des doppelten SHA-256 sind null, mit sec = ⌊log2(Difficulty) / 16⌋.
+3. **Zusätzlich zu BCA:** sec ≥ 2 **und** der Blockheader liegt in der Hauptkette (SPV-Prüfung, z. B. mit `Bitcoin_SV_block-headers-client`).
+4. Merkle-Beweis: `modifier_i` gehört zur Merkle-Root in der Transaktion (Baumhöhe ≤ log2(N_max), N_max = 32).
+5. `SHA-256(Shop-Public-Key)` steht in der Transaktion.
+6. Sitzungs-ID aus den Parametern nachrechnen.
+7. Signatur des Shop-Schlüssels über „Sitzungs-ID → S“ prüfen.
+
+Warum Schritt 3: Laut Beweis zu Lemma 2 muss ein gefälschter Block für den Angriff **nicht** veröffentlicht werden. Die Prüfung im Paper kontrolliert nur die Null-Bits des Headers. Ohne Mindestwert könnte Mallory einen eigenen Block mit sec = 0 (32 Null-Bits, billig) bauen. Mit der Hauptketten-Prüfung müsste er einen echten Block minen.
+
+Sicherheit laut Paper (Lemma 2): T_BCA = 2⁵⁹ + 2^(16·sec+92) / (3 · N_max · M_max); mit N_max = 32, M_max = 2²⁸: 2⁵⁹ + 2^(16·sec+59) / 3. Bei sec = 2 (BSV-Difficulty 68,271 × 10⁹ zum Zeitpunkt des Papers) etwa 89 Bit; CGA erreicht auf normalen Geräten praktisch höchstens sec = 1, etwa 73 Bit.
 
 **Geschwister:** Alle Modifier einer Registrierung stecken im selben Merkle-Baum. Der nächste Modifier ergibt eine neue Sitzungs-ID, die für Außenstehende nicht mit der alten verknüpfbar ist, für den Verkäufer aber eindeutig demselben Shop-Schlüssel gehört. Ein benutzter Modifier wird als verbraucht markiert; die alte Sitzungs-ID kommt nie wieder. Nach N Sitzungen folgt eine neue Registrierung.
 
@@ -486,7 +493,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 9. **Manifest-Parser** im Browser: Grenzen wie im Kernel-Modul (Größe, Tiefe, nur JCS-kanonisch).
 10. **Große Dateien:** Laden in Teilen statt vollständig im Speicher.
 11. **BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
-12. **BCA-Paper vollständig prüfen:** Gelesen wurden bisher die Abschnitte I bis IV-C. Hashfunktion für Hash1 nicht verifiziert; in Lemma 2 passen die Exponenten von Beweis und Endformel scheinbar nicht zusammen. Das Sicherheitsargument setzt hohe Netz-Rechenleistung voraus.
+12. **BCA-Paper geprüft (vollständig gelesen):** Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1, Schritt 3).
 13. **Patentlage zu BCA klären** (Paper von nChain), bevor BCA als Pflicht in ein offenes RFC übernommen wird.
 14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Strikt-Modus).
 
@@ -494,7 +501,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 
 ## 15. Quellen
 
-1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI [10.1109/FNWF58287.2023.10520605](https://doi.org/10.1109/FNWF58287.2023.10520605). [https://arxiv.org/abs/2311.15842](https://arxiv.org/abs/2311.15842)
+1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI [10.1109/FNWF58287.2023.10520605](https://doi.org/10.1109/FNWF58287.2023.10520605). [https://arxiv.org/abs/2311.15842](https://arxiv.org/abs/2311.15842) – vollständig gelesen (v1, 8 Seiten). Kernpunkte: Abschnitt IV-B (Registrierung, Erzeugung, 8 Prüfschritte), Lemma 2 (Fälschungskosten), Abschnitt V (SHA-256, secp256k1, Implementierung auf BSV; Erzeugung 0,00096 ms gegenüber 696,15 s bei CGA mit sec = 2), Tabelle I (Vergleich BTC/BCH/BSV, Stand Februar 2023).
 2. Z. M. Gao, „IPv6 Bitcoins-Certified Addresses“, CoinGeek (Gastbeitrag, Erstveröffentlichung auf zemgao.com), 10. Januar 2024. [https://coingeek.com/ipv6-bitcoins-certified-addresses/](https://coingeek.com/ipv6-bitcoins-certified-addresses/) – Kommentar zu Quelle 1 mit dem Abstract des Papers. Sieht BCA als Baustein für ein IPv6-basiertes Internet und IoT. Die Aussagen „um Größenordnungen“ bzw. „millionenfach effizienter“ als CGA sind Meinung des Autors ohne eigene Messwerte; für Zahlen gilt Quelle 1.
 3. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. [https://www.rfc-editor.org/rfc/rfc3972](https://www.rfc-editor.org/rfc/rfc3972)
 4. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
