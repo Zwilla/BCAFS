@@ -1,11 +1,11 @@
 # BCAFS Browser-Erweiterung (Chrome und Safari)
 
-- **Status:** KONZEPT (v0.3) – es existiert noch kein Code
+- **Status:** KONZEPT (v0.4) – es existiert noch kein Code
 - **Kategorie:** Referenzimplementierung / Browser
 - **Datum:** 30. November 2026
 - **Voraussetzungen:** RFC-0100, RFC-0101, RFC-0102, RFC-0402
 - **Geplant / Bezug:** RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“, RFC-0105 „Lieferweg UHRP“ (beide noch nicht geschrieben)
-- **Baut auf:** HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer), Bitcoin-Certified Addresses (BCA, siehe [Quellen](#15-quellen))
+- **Baut auf:** HUSKY Web-Tool „Husky Hybrid Encryptor“ (Empfänger-Wraps, Passkey-PRF), HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer), Bitcoin-Certified Addresses (BCA, siehe [Quellen](#15-quellen))
 
 ---
 
@@ -19,7 +19,11 @@ Sein Handy ist **nicht** mit dem Internet verbunden.
 Bob öffnet den Browser.
 Die Erweiterung zeigt einen QR-Code.
 Bob scannt den QR-Code mit dem Handy.
-Jetzt weiß der Browser für ein paar Stunden: Das ist Bob.
+Das Handy zeigt nur eine Adresse: die Sitzungs-Adresse von Bob.
+Bob hält das Handy vor die Kamera.
+Der Browser kennt jetzt die Adresse.
+Alles, was der Browser für Bob speichert, verschlüsselt er an diese Adresse.
+Öffnen kann es nur Bobs Handy.
 
 Bob klickt auf „Kaufen“.
 Wieder erscheint ein QR-Code.
@@ -29,9 +33,10 @@ Bob hält das Handy vor die Kamera vom MacBook.
 Fertig: Bob hat bezahlt und kann das PDF lesen.
 
 Im Browser liegt **kein** Geld.
-Im Browser liegt **kein** wichtiger Schlüssel.
+Im Browser liegt **kein** privater Schlüssel.
 Eve kann den Browser ausrauben.
-Sie findet nichts, was ihr nützt.
+Sie findet nur verschlüsselte Daten.
+Die kann sie nicht öffnen.
 
 ---
 
@@ -46,10 +51,11 @@ Eine gemeinsame Codebasis (WebExtension, Manifest V3). Firefox ist als Nebenprod
 ## 2. Grundsätze
 
 1. **Die Erweiterung ist ein Vertrags-Client.** Sie führt die Regeln des Smart Contracts aus und prüft alles selbst. Sie entscheidet nichts, was nicht auf der Kette oder im signierten Manifest steht.
-2. **Im Browser liegt nichts von Dauer.** Kein Geld, kein Hauptschlüssel, keine Freigabe-Satoshis. Nur kurzlebige Schlüssel mit eng begrenzten Rechten.
-3. **Das Handy ist die einzige Quelle aller Schlüssel.** Es kann offline sein. Verbindung zum Browser nur über QR-Codes (Bildschirm ↔ Kamera).
-4. **Diebstahl der Browser-Daten führt zu nichts Dauerhaftem.**
-5. **Die Sicherheit hängt nicht an der Erweiterung.** Wer sie verändert, gewinnt nichts: Ohne Zahlung kein DEK, ohne passende Hashes keine Anzeige.
+2. **Der Browser ist ein „Encryptor“.** Er kennt vom Nutzer nur **Public Keys**. Alles, was er für den Nutzer speichert oder weitergibt, verschlüsselt er an die Sitzungs-Adresse – und kann es danach selbst nicht mehr öffnen (Muster des HUSKY Web-Tools, Abschnitt 4.4).
+3. **Im Browser liegt kein privater Schlüssel des Nutzers.** Kein Geld, kein Hauptschlüssel, keine Freigabe-Satoshis, kein Sitzungs-Schlüssel.
+4. **Das Handy ist die einzige Quelle aller Schlüssel.** Es kann offline sein. Verbindung zum Browser nur über QR-Codes (Bildschirm ↔ Kamera).
+5. **Diebstahl der Browser-Daten bringt nur verschlüsselte Daten**, die der Dieb nicht öffnen kann.
+6. **Die Sicherheit hängt nicht an der Erweiterung.** Wer sie verändert, gewinnt nichts: Ohne Zahlung kein DEK, ohne passende Hashes keine Anzeige.
 
 ---
 
@@ -59,15 +65,16 @@ Eine gemeinsame Codebasis (WebExtension, Manifest V3). Firefox ist als Nebenprod
 |---|---|---|---|
 | **SESAM-Master** | dauerhaft | nur Handy | alles; Quelle aller anderen Schlüssel |
 | **Zahlungs-Schlüssel** | dauerhaft | nur Handy | bezahlen, Freigabe-Satoshis besitzen, Zertifikate ausstellen |
-| **Sitzungs-Schlüssel S** | eine Sitzung (Stunden) | Browser | bestellen, `GRANT_ACCESS` empfangen und öffnen, `REDELIVERY` an sich selbst anfordern |
-| **Besuchs-Schlüssel V** | ein Besuch einer Webseite | Browser | gegenüber genau dieser Webseite auftreten |
+| **Sitzungs-Schlüssel S** | eine Sitzung (Stunden) | **privat: nur Handy** · öffentlich: Browser | Empfänger aller Wraps der Sitzung; `GRANT_ACCESS` geht an S |
+| **Besuchs-Schlüssel V** | ein Besuch einer Webseite | Browser (zufällig, wertlos) | gegenüber genau dieser Webseite auftreten, Anfragen signieren |
+| **Einmal-Schlüssel E** | eine Verschlüsselung | Browser, sofort gelöscht | Empfänger-Wrap an S (4.4) |
+| **Passkey-PRF** (optional) | dauerhaft | Secure Enclave des **eigenen** Computers | Komfort-Wrap zum Öffnen per Touch ID (4.4) |
 
-Was ein Browser-Schlüssel **nie** darf:
+Was im Browser **nie** liegt:
 
-- Geld oder Satoshis besitzen
-- etwas ausgeben
-- ein neues Zertifikat ausstellen
-- nach Ablauf der Sitzung irgendetwas
+- ein privater Schlüssel, der etwas öffnen, ausgeben oder ausstellen kann
+- Geld oder Satoshis
+- ein DEK über die Anzeige eines Dokuments hinaus
 
 ### 3.1 Zufälliger, gehärteter Pfad pro Sitzung
 
@@ -96,13 +103,9 @@ Die Sicherheit kommt vom geheimen SESAM-Master und der gehärteten Ableitung, ni
 
 ### 3.2 Besuchs-Schlüssel
 
-Für jeden Besuch einer Webseite leitet die Erweiterung aus S einen eigenen Schlüssel ab:
+Für jeden Besuch einer Webseite erzeugt die Erweiterung einen **zufälligen** Schlüssel V. Er wird nicht abgeleitet, hängt mit nichts zusammen und berechtigt zu nichts außer zum Signieren der eigenen Anfragen während dieses Besuchs.
 
-```text
-V = HMAC-Ableitung( S, Domain ‖ Zufallszahl )   (gehärtet)
-```
-
-Kein Shop sieht zweimal denselben Schlüssel. Stiehlt Eve S, betrifft das nur diese eine Sitzung.
+Kein Shop sieht zweimal denselben Schlüssel. Stiehlt Eve V, hat sie einen wertlosen Schlüssel.
 
 ---
 
@@ -120,9 +123,17 @@ erster Start der Sitzung
                                                     Face ID
                                                     → leitet S_i ab (3.1)
                                                     → signiert Sitzungs-Zertifikat
-Kamera liest QR  ◄──────────── vorhalten ────────  QR: S_i (privat) + Zertifikat
+Kamera liest QR  ◄──────────── vorhalten ────────  QR: Sitzungs-Adresse
+                                                        + Public Key von S_i
+                                                        + Modifier-Nummer i, Registrierungs-txid
+                                                        + Zertifikat
+→ prüft die BCA (4.1): Adresse gehört zum Public Key
 → Sitzung aktiv
 ```
+
+Der QR enthält **nur öffentliche Daten**, etwa 100–200 Byte. Der private Teil von S verlässt das Handy nie.
+
+Warum mehr als die Adresse: Eine Sitzungs-Adresse ist ein Hash. Zum Verschlüsseln braucht der Browser den Public Key selbst; die übrigen Angaben braucht er, um zu prüfen, dass Adresse und Public Key zusammengehören. Blockheader und Merkle-Beweise holt er sich selbst von der Kette.
 
 **Sitzungs-Zertifikat** (vom Handy signiert): Public Key von S, Rechte, Ablaufzeit, Zufallszahl.
 
@@ -188,25 +199,26 @@ Als **Anzeige der gültigen Sitzung** dient zusätzlich ein Sitzungs-Satoshi (1S
 ### 4.2 Sitzung wiederherstellen
 
 ```text
-Eigener Computer: Sitzung anlegen
-  Handy baut die Sitzungs-Transaktion (offline, Gebühr 0):
-    Inhalt: Sitzungs-Zustand, verschlüsselt mit K
-            (K aus SESAM-Master + Sitzungszähler)
-  → QR → Browser sendet sie in den Memory Pool
-  Handy merkt sich txid + Zähler
+Während der Sitzung
+  Browser packt den Sitzungs-Zustand per Empfänger-Wrap an S (4.4)
+  → Transaktion ohne Gebühr in den Memory Pool
+  Der Browser kann diesen Zustand danach selbst nicht mehr lesen.
 
 Beliebiger Computer: "Sitzung wiederherstellen"
-  Handy zeigt QR: { txid, K, neues S, Zertifikat }
-  Browser holt die Transaktion (ARC / Teranode, mehrere Quellen)
-  → entschlüsselt → Bibliothek und Einstellungen sind wieder da
+  Handy zeigt QR: { neue Sitzungs-Adresse, Public Key von S_neu, i, txid, Zertifikat,
+                    txid des letzten Sitzungs-Zustands }
+  Browser: neue Sitzung aktiv; der alte Zustand bleibt verschlüsselt
+  Bibliothek: aus den öffentlichen Daten der Kette (Freigabe-Satoshis über den
+              Beobachter-xpub, öffentliche Angebotsdaten der Verkäufer)
+  Inhalte öffnen: wie in 7.1 (Handy-QR oder Passkey am eigenen Computer)
 ```
 
-Sitzungs-Zustand: Sitzungs-Zertifikat, Verweise auf Freigaben und erhaltene `GRANT_ACCESS`, Einstellungen. **Nie:** Zahlungs-Schlüssel, SESAM-Master.
+Sitzungs-Zustand: Verweise auf Freigaben und erhaltene `GRANT_ACCESS`, Einstellungen – **nur an S verschlüsselt**. **Nie:** Zahlungs-Schlüssel, SESAM-Master, ein Schlüssel, mit dem der Browser selbst öffnen könnte.
 
 | Computer | Ergebnis |
 |---|---|
 | eigener (beim Koppeln als vertraut markiert) | neue Geschwister-Sitzung, gleiche Dauer |
-| fremder | neue Geschwister-Sitzung, **kurz (Vorschlag: 1 Stunde), Strikt-Modus erzwungen** |
+| fremder | neue Geschwister-Sitzung, **kurz (Vorschlag: 1 Stunde)**, kein Passkey-Wrap, Öffnen nur per Handy-QR |
 
 Das Handy fragt beim Scannen: „Ist das dein Computer?“
 
@@ -228,9 +240,51 @@ Regel für Verkäufer:
 Folgen:
 
 - Der Wechsel selbst ist die Sperre der alten Sitzung; eine eigene Sperr-Transaktion ist im Normalfall unnötig.
-- Eve kann mit einem gestohlenen S_alt keine konkurrierende Sitzung anhängen: Dafür bräuchte sie den Shop-Schlüssel des Handys.
+- Eve kann keine konkurrierende Sitzung anhängen: Dafür bräuchte sie den Shop-Schlüssel des Handys. Den privaten Teil von S_alt hatte der Browser ohnehin nie.
 - Die Verknüpfung alt → neu sieht nur der jeweilige Verkäufer; andere Shops sehen einen anderen Shop-Schlüssel.
-- Lieferungen, die noch für S_alt verschlüsselt sind: Standard `REDELIVERY` an S_neu; Notweg: Das Handy rechnet S_alt nach und öffnet den DEK selbst.
+- Lieferungen, die noch für S_alt verschlüsselt sind: Das Handy rechnet S_alt nach (3.1) und öffnet sie selbst; alternativ `REDELIVERY` an S_neu.
+
+### 4.4 Der Browser als Encryptor (Muster: HUSKY Web-Tool)
+
+Vorbild ist das HUSKY Web-Tool „Husky Hybrid Encryptor“ (`HUSKY/scratchpad/WebServer/husky/husky.html`, `husky/modules/husky.js`). Es fragt nie nach einem privaten Schlüssel: Es verschlüsselt an Public Keys von Empfängern und öffnet nur über Passkey-PRF oder die Wallet.
+
+**Empfänger-Wrap an die Sitzung:**
+
+```text
+CEK         = 32 Byte Zufall (oder bei Lieferungen: der DEK)
+Daten       → XChaCha20-Poly1305 mit CEK, Header als AAD gebunden
+
+E           = frisches Einmal-Schlüsselpaar (secp256k1)
+Z           = ECDH( E_privat, S_öffentlich )
+salt        = 32 Byte Zufall
+WrapKey     = HKDF-SHA256( Z, salt, "bcafs:v1:session-wrap" )
+Wrap        = AES-256-GCM( WrapKey, CEK ), AAD = Header
+→ E_privat, Z, WrapKey, CEK sofort löschen
+
+Gespeichert: { E_öffentlich, salt, iv, Wrap, Header, Chiffretext }
+Öffnen:      nur mit S_privat – also nur das Handy
+```
+
+**Optionaler Komfort-Wrap (nur eigener Computer):**
+
+```text
+PRF         = WebAuthn-PRF eines Passkeys in der Secure Enclave des Macs (Touch ID)
+WrapKey     = HKDF-SHA256( PRF, salt, "bcafs:v1:passkey-wrap" )
+Wrap        = AES-256-GCM( WrapKey, CEK )
+```
+
+Ohne Touch ID kommt der PRF-Wert nicht aus der Secure Enclave. Auch dieser Wrap liegt im Browser nur verschlüsselt.
+
+**Abweichungen gegenüber dem HUSKY Web-Tool:**
+
+| HUSKY Web-Tool | BCAFS |
+|---|---|
+| Kurve P-256 (WebCrypto) | **secp256k1** (wie BSV und BCA), z. B. über ts-sdk (ECIES, BRC-78 `EncryptedMessage` mit frischem Absender-Schlüssel) |
+| HKDF-Kontexte `husky:v1:data-key`, `husky:v1:wrap-key` | eigene Kontexte `bcafs:v1:session-wrap`, `bcafs:v1:passkey-wrap`, damit Schlüssel beider Systeme nie verwechselt werden |
+| Daten mit AES-GCM | Chunks mit XChaCha20-Poly1305 nach RFC-0101; AES-GCM nur für den Wrap |
+| Weg über Metanet/BSV Desktop (`/encrypt` mit `counterparty: "self"`) | entfällt im Normalfall (Handy offline); optional für Desktop-Nutzer |
+
+Hinweis: Die HUSKY-**App** (`HUSKY/src/app/services/crypto/encryption.service.ts`) wendet beim Empfänger-Wrap kein HKDF an (das erzeugte `salt` bleibt ungenutzt) und bildet den PRF-Wrap-Schlüssel als `PRF ⊕ salt1 ⊕ salt2`. Das **Web-Tool** macht beides korrekt mit HKDF. BCAFS folgt dem Web-Tool.
 
 ---
 
@@ -290,11 +344,13 @@ Kamera liest QR ◄──────────── vorhalten ────  
 
 ```text
 pdfarena löst das Geld ein → muss k offenlegen → k steht auf der Kette
-Erweiterung liest k → entschlüsselt C → öffnet ECIES mit S → DEK
+Erweiterung liest k → entschlüsselt C → erhält ECIES_S(DEK)
+→ kann es selbst NICHT öffnen (kein S_privat im Browser)
+→ Öffnen wie in 7.1: Handy-QR, am eigenen Computer danach per Passkey
 ```
 
 - **Kein Geld ohne Lieferung, keine Lieferung ohne Geld.**
-- k ist danach öffentlich, nützt aber nur dem Besitzer von S.
+- k ist danach öffentlich, nützt aber nur dem Besitzer von S_privat – also Bobs Handy.
 - Ein k aus einer anderen Bestellung ist wertlos.
 
 ### 5.5 Was C enthält
@@ -351,12 +407,23 @@ Webseiten-Sandbox:
 - **Skripte standardmäßig aus**; der Verkäufer kann sie erlauben, sie laufen trotzdem nur in der Sandbox
 - Links öffnen in einem normalen Tab
 
-### 7.1 Normal- und Strikt-Modus
+### 7.1 Dokument öffnen
 
-| Modus | Verhalten | Diebstahl bringt |
+Der DEK liegt im Browser nur verpackt (an S oder per Passkey). Zum Öffnen:
+
+| Computer | Ablauf | DEK im Browser |
 |---|---|---|
-| **Normal** | DEKs bleiben für die Dauer der Sitzung im Speicher der Erweiterung | die in dieser Sitzung geöffneten PDFs |
-| **Strikt** | DEK nur, solange der Tab offen ist | nichts über den geöffneten Tab hinaus |
+| **eigener** | erstes Öffnen: Handy-QR (Handy öffnet den Wrap und gibt den DEK nur für dieses Dokument zurück), Browser legt sofort einen Passkey-Wrap an; danach Touch ID | nur solange der Tab offen ist |
+| **fremder** | jedes Öffnen per Handy-QR, kein Passkey-Wrap | nur solange der Tab offen ist |
+
+```text
+Erweiterung                                   Handy
+───────────                                   ─────
+QR: { E_öffentlich, salt, iv, Wrap, Dokument } ─► öffnet mit S_privat
+                                                  zeigt: "Handbuch.pdf öffnen?"
+Kamera liest QR ◄───────────────────────────────  QR: DEK (nur dieses Dokument)
+→ entschlüsseln, anzeigen, Tab zu → DEK gelöscht
+```
 
 ---
 
@@ -379,10 +446,12 @@ Webseiten-Sandbox:
 | Geld ausgeben | ❌ im Browser liegt kein Geld und kein Zahlungsschlüssel |
 | Bob identifizieren | ❌ Zufallspfade, keine Verbindung zu Bobs Identität |
 | andere Käufe finden | ❌ kein Hauptschlüssel im Browser |
+| gespeicherte Daten oder Lieferungen öffnen | ❌ alles nur an S verschlüsselt; S_privat ist nie im Browser |
+| Passkey-Wraps öffnen | ❌ PRF-Wert nur mit Touch ID aus der Secure Enclave |
 | Neulieferung an sich selbst | ❌ braucht Handy-Signatur oder gültiges Zertifikat |
 | Freigaben weiterverkaufen | ❌ Satoshis gehören dem Handy |
 | nach Ablauf der Sitzung irgendetwas | ❌ Zertifikat abgelaufen |
-| während der Sitzung geöffnete PDFs lesen | ⚠️ ja (Normal-Modus) – im Strikt-Modus nur den offenen Tab |
+| gerade angezeigtes Dokument lesen | ⚠️ nur, solange der Tab offen ist |
 | Finder hat die 24 Wörter | ❌ ohne Biometrie und Hardware-Schlüssel falscher SESAM-Master |
 
 Grenze: Läuft Schadsoftware auf Bobs Rechner, während er das PDF ansieht, kann sie den Bildschirm mitlesen. Dagegen hilft kein Schlüsselkonzept.
@@ -433,9 +502,10 @@ Bewusst nicht: dauerhaft `<all_urls>`, `externally_connectable` mit `"*"` (Fehle
 
 | Baustein | Quelle |
 |---|---|
-| SHA-256, HKDF, HMAC | WebCrypto |
+| SHA-256, HKDF, HMAC, AES-256-GCM (Wraps) | WebCrypto |
 | XChaCha20-Poly1305 | nicht in WebCrypto → geprüfte Bibliothek mitliefern (z. B. `@noble/ciphers`) |
-| secp256k1, ECIES, BIP32 | ts-sdk |
+| secp256k1-ECDH für Empfänger-Wraps, BCA-Prüfung | ts-sdk (nur öffentliche Operationen im Browser) |
+| Passkey-PRF | WebAuthn (`prf`-Erweiterung) |
 | QR erzeugen und lesen | mitgelieferte Bibliothek |
 
 ### 12.3 Codebasis
@@ -447,7 +517,8 @@ Browser-Extension/
  │   ├─ worker/      Sitzung, Bestellung, Vertrag prüfen, Laden, Bibliothek
  │   ├─ qr/          husky.txreq / husky.txres, Sitzungs-QR, Kamera
  │   ├─ viewer/      PDF, Bild, Sandbox für Webseiten
- │   └─ bcafs/       Manifest, Chunks, Hash, XChaCha20-Poly1305, ECIES-Öffnen mit S
+ │   ├─ wrap/        Empfänger-Wrap an S, Passkey-Wrap (Muster HUSKY Web-Tool)
+ │   └─ bcafs/       Manifest, Chunks, Hash, XChaCha20-Poly1305, BCA-Prüfung
  ├─ chrome/          manifest.json, Chrome Web Store
  └─ safari/          Xcode-Projekt (safari-web-extension-converter)
 ```
@@ -472,9 +543,9 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 |---|---|
 | 1 | Gerüst Chrome: Manifest V3, Service Worker, UHRP-Download mit Hash-Prüfung |
 | 2 | Manifest und Chunks prüfen, Entschlüsseln, PDF-Viewer |
-| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, BCA-Sitzungs-IDs, Wiederherstellen und Schlüsselwechsel |
+| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, BCA-Sitzungs-IDs, Empfänger-Wraps an S, Wiederherstellen und Schlüsselwechsel |
 | 4 | Kauf: Bestellung, Vertrag mit Nonce, Zahlung per `husky.txreq`/`txres` |
-| 5 | Bibliothek, `REDELIVERY`, Strikt-Modus |
+| 5 | Bibliothek, `REDELIVERY`, Öffnen per Handy-QR, Passkey-Wrap für den eigenen Computer |
 | 6 | Safari macOS, danach iOS mit HUSKY als Träger-App |
 | 7 | Webseiten-Viewer mit Sandbox, Wasserzeichen |
 
@@ -495,7 +566,10 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 11. **BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
 12. **BCA-Paper geprüft (vollständig gelesen):** Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1, Schritt 3).
 13. **Nutzungsrechte BCA:** Laut Maintainer kann die Technik frei benutzt werden (Stand 30.11.2026). Für das RFC den Beleg dafür (z. B. Erklärung von nChain oder des Autors) im Repo ablegen. Hinweis: Die Lizenz des Papers (CC BY-NC-ND 4.0) betrifft nur den Text, nicht die Nutzung der Technik. Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5).
-14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Strikt-Modus).
+14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Öffnen nur per Handy-QR).
+15. **WebAuthn mit PRF in Erweiterungen:** prüfen, wie Chrome und Safari Passkeys in Erweiterungsseiten erlauben (Relying-Party-ID, PRF-Unterstützung).
+16. **QR-Format für das Öffnen** (Wrap hin, DEK zurück) festlegen, z. B. als `husky.unwrapreq@1` / `husky.unwrapres@1` neben `husky.txreq`/`txres`.
+17. **HUSKY-App angleichen:** Empfänger-Wrap und PRF-Wrap in `encryption.service.ts` auf HKDF umstellen wie im Web-Tool (betrifft HUSKY, nicht BCAFS).
 
 ---
 
@@ -504,6 +578,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI [10.1109/FNWF58287.2023.10520605](https://doi.org/10.1109/FNWF58287.2023.10520605). [https://arxiv.org/abs/2311.15842](https://arxiv.org/abs/2311.15842) – vollständig gelesen (v1, 8 Seiten). Kernpunkte: Abschnitt IV-B (Registrierung, Erzeugung, 8 Prüfschritte), Lemma 2 (Fälschungskosten), Abschnitt V (SHA-256, secp256k1, Implementierung auf BSV; Erzeugung 0,00096 ms gegenüber 696,15 s bei CGA mit sec = 2), Tabelle I (Vergleich BTC/BCH/BSV, Stand Februar 2023).
 2. Z. M. Gao, „IPv6 Bitcoins-Certified Addresses“, CoinGeek (Gastbeitrag, Erstveröffentlichung auf zemgao.com), 10. Januar 2024. [https://coingeek.com/ipv6-bitcoins-certified-addresses/](https://coingeek.com/ipv6-bitcoins-certified-addresses/) – Kommentar zu Quelle 1 mit dem Abstract des Papers. Sieht BCA als Baustein für ein IPv6-basiertes Internet und IoT. Die Aussagen „um Größenordnungen“ bzw. „millionenfach effizienter“ als CGA sind Meinung des Autors ohne eigene Messwerte; für Zahlen gilt Quelle 1.
 3. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. [https://www.rfc-editor.org/rfc/rfc3972](https://www.rfc-editor.org/rfc/rfc3972)
-4. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
-5. SESAM: `Bip39Recovery/docs/SESAM_TECH_SPEC.md`, `SESAM_OWNERSHIP_TRANSFER.md`, `SESAM_SERIAL_FINDER.md`, `SESAM_WHITEPAPER.md`
-6. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): [docs.bsvblockchain.org](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/frequently-asked-questions/transactions); `bitcoin-sv/src/validation.h`: `DEFAULT_MEMPOOL_EXPIRY = 336` (Stunden)
+4. HUSKY Web-Tool „Husky Hybrid Encryptor“: `HUSKY/scratchpad/WebServer/husky/husky.html`, `husky/modules/husky.js` (Empfänger-Wraps mit ECDH + HKDF, Passkey-PRF, Weg über Metanet/BSV Desktop)
+5. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
+6. SESAM: `Bip39Recovery/docs/SESAM_TECH_SPEC.md`, `SESAM_OWNERSHIP_TRANSFER.md`, `SESAM_SERIAL_FINDER.md`, `SESAM_WHITEPAPER.md`
+7. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): [docs.bsvblockchain.org](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/frequently-asked-questions/transactions); `bitcoin-sv/src/validation.h`: `DEFAULT_MEMPOOL_EXPIRY = 336` (Stunden)
