@@ -415,8 +415,109 @@ Angebote mit `protected_display` zeigt die Erweiterung mit Hinweis an und öffne
 
 ---
 
-## 12. Technik
+12. Technik
 
-### 12.1 Berechtigungen (Manifest V3)
+12.1 Berechtigungen (Manifest V3)
 
-| Berechtigung | Warum |
+Berechtigung
+Warum
+storage
+Einstellungen (keine Schlüssel über die Sitzung hinaus)
+optional_host_permissions: https://*/*
+UHRP-Hosts, Verkäufer, ARC – erst bei Bedarf abgefragt
+Kamera (im eigenen Tab)
+QR-Antworten vom Handy lesen
+omnibox
+Adressleiste: bcafs <id>
+nativeMessaging (optional)
+Safari/iOS: Träger-App
+
+Bewusst nicht: dauerhaft <all_urls>, externally_connectable mit "*" (Fehler der alten mtw/chrome-extension), nachgeladener Code.
+
+12.2 Kryptografie
+
+Baustein
+Quelle
+SHA-256, HKDF, HMAC
+WebCrypto
+XChaCha20-Poly1305
+nicht in WebCrypto → geprüfte Bibliothek mitliefern (z. B. @noble/ciphers)
+secp256k1, ECIES, BIP32
+ts-sdk
+QR erzeugen und lesen
+mitgelieferte Bibliothek
+
+12.3 Codebasis
+
+Browser-Extension/
+ ├─ src/
+ │   ├─ content/     Link-Erkennung (bcafs:, uhrp:)
+ │   ├─ worker/      Sitzung, Bestellung, Vertrag prüfen, Laden, Bibliothek
+ │   ├─ qr/          husky.txreq / husky.txres, Sitzungs-QR, Kamera
+ │   ├─ viewer/      PDF, Bild, Sandbox für Webseiten
+ │   └─ bcafs/       Manifest, Chunks, Hash, XChaCha20-Poly1305, ECIES-Öffnen mit S
+ ├─ chrome/          manifest.json, Chrome Web Store
+ └─ safari/          Xcode-Projekt (safari-web-extension-converter)
+
+Optional für Desktop-Nutzer ohne Offline-Handy: Signieren über bsv-desktop (HTTPWalletJSON, http://localhost:3321).
+
+12.4 Vertrieb
+
+Verpackung
+Chrome
+ZIP
+Safari
+Xcode-Projekt
+Verteilung
+Chrome Web Store
+nur als Teil einer App im App Store
+Voraussetzung
+Entwicklerkonto
+Apple-Developer-Konto, Mac mit Xcode
+
+Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüfen kann, dass die Erweiterung genau diese Regeln ausführt.
+
+13. Phasen
+
+Phase
+Inhalt
+1
+Gerüst Chrome: Manifest V3, Service Worker, UHRP-Download mit Hash-Prüfung
+2
+Manifest und Chunks prüfen, Entschlüsseln, PDF-Viewer
+3
+Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, BCA-Sitzungs-IDs, Wiederherstellen und Schlüsselwechsel
+4
+Kauf: Bestellung, Vertrag mit Nonce, Zahlung per husky.txreq/txres
+5
+Bibliothek, REDELIVERY, Strikt-Modus
+6
+Safari macOS, danach iOS mit HUSKY als Träger-App
+7
+Webseiten-Viewer mit Sandbox, Wasserzeichen
+
+14. Offene Punkte
+
+1. RFC-0404 (Bestell-Vertrag mit Nonce, Freigabe-Satoshi, REDELIVERY, Sitzungs-Zertifikat) und RFC-0105 (UHRP, container_hash) schreiben.
+2. Feste BCAFS-Stufe B' wählen und prüfen, dass sie mit keinem bekannten Standard kollidiert.
+3. Standard-Dauer einer Sitzung festlegen (Vorschlag: 8 Stunden, einstellbar).
+4. Alltagshandy und Mainnet: Die HUSKY-Regel „heißes Gerät = nur Testnet“ verbietet Käufe mit dem normalen Handy. Entweder kaltes Gerät Pflicht oder Mainnet auf heißem Gerät bis zu einer Betragsgrenze für gekoppelte Shops.
+5. husky.txreq@2 mit Feld für das signierte BCAFS-Angebot und den erhaltenen Freigabe-Satoshi.
+6. Vertragsscript für Abschnitt 5.2 in sCrypt (Vorlagen: boilerplate/contracts/escrow.scrypt, advancedTokenSale.scrypt).
+7. QR-Größe: Eine Kauftransaktion passt in einen QR (knapp 3 KB). Mit BEEF-Beweisen oder mehreren Shop-Nachweisen werden animierte QR-Codes nötig.
+8. Andere BSV-Wallet-Erweiterungen mit 1Sat-Ordinals-Unterstützung prüfen, damit Freigaben dort ebenfalls sichtbar sind.
+9. Manifest-Parser im Browser: Grenzen wie im Kernel-Modul (Größe, Tiefe, nur JCS-kanonisch).
+10. Große Dateien: Laden in Teilen statt vollständig im Speicher.
+11. BCA-Registrierung muss gemined werden. Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
+12. BCA-Paper geprüft (vollständig gelesen): Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1, Schritt 3).
+13. Nutzungsrechte BCA: Laut Maintainer kann die Technik frei benutzt werden (Stand 30.11.2026). Für das RFC den Beleg dafür (z. B. Erklärung von nChain oder des Autors) im Repo ablegen. Hinweis: Die Lizenz des Papers (CC BY-NC-ND 4.0) betrifft nur den Text, nicht die Nutzung der Technik. Anfrage an Autor und nChain: Issue #5.
+14. Dauer für fremde Computer festlegen (Vorschlag: 1 Stunde, Strikt-Modus).
+
+15. Quellen
+
+1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI 10.1109/FNWF58287.2023.10520605. https://arxiv.org/abs/2311.15842 – vollständig gelesen (v1, 8 Seiten). Kernpunkte: Abschnitt IV-B (Registrierung, Erzeugung, 8 Prüfschritte), Lemma 2 (Fälschungskosten), Abschnitt V (SHA-256, secp256k1, Implementierung auf BSV; Erzeugung 0,00096 ms gegenüber 696,15 s bei CGA mit sec = 2), Tabelle I (Vergleich BTC/BCH/BSV, Stand Februar 2023).
+2. Z. M. Gao, „IPv6 Bitcoins-Certified Addresses“, CoinGeek (Gastbeitrag, Erstveröffentlichung auf zemgao.com), 10. Januar 2024. https://coingeek.com/ipv6-bitcoins-certified-addresses/ – Kommentar zu Quelle 1 mit dem Abstract des Papers. Sieht BCA als Baustein für ein IPv6-basiertes Internet und IoT. Die Aussagen „um Größenordnungen“ bzw. „millionenfach effizienter“ als CGA sind Meinung des Autors ohne eigene Messwerte; für Zahlen gilt Quelle 1.
+3. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. https://www.rfc-editor.org/rfc/rfc3972
+4. HUSKY Offline Signer: HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md, HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md, Schemata husky.txreq@1.json, husky.txres@1.json
+5. SESAM: Bip39Recovery/docs/SESAM_TECH_SPEC.md, SESAM_OWNERSHIP_TRANSFER.md, SESAM_SERIAL_FINDER.md, SESAM_WHITEPAPER.md
+6. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): docs.bsvblockchain.org; bitcoin-sv/src/validation.h: DEFAULT_MEMPOOL_EXPIRY = 336 (Stunden)
