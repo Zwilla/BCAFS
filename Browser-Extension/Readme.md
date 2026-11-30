@@ -495,7 +495,8 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 ## 15. Quellen
 
 1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI [10.1109/FNWF58287.2023.10520605](https://doi.org/10.1109/FNWF58287.2023.10520605). [https://arxiv.org/abs/2311.15842](https://arxiv.org/abs/2311.15842)
-2. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. [https://www.rfc-editor.org/rfc/rfc3972](https://www.rfc-editor.org/rfc/rfc3972)
-3. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
-4. SESAM: `Bip39Recovery/docs/SESAM_TECH_SPEC.md`, `SESAM_OWNERSHIP_TRANSFER.md`, `SESAM_SERIAL_FINDER.md`, `SESAM_WHITEPAPER.md`
-5. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): [docs.bsvblockchain.org](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/frequently-asked-questions/transactions); `bitcoin-sv/src/validation.h`: `DEFAULT_MEMPOOL_EXPIRY = 336` (Stunden)
+2. Z. M. Gao, „IPv6 Bitcoins-Certified Addresses“, CoinGeek (Gastbeitrag, Erstveröffentlichung auf zemgao.com), 10. Januar 2024. [https://coingeek.com/ipv6-bitcoins-certified-addresses/](https://coingeek.com/ipv6-bitcoins-certified-addresses/) – Kommentar zu Quelle 1 mit dem Abstract des Papers. Sieht BCA als Baustein für ein IPv6-basiertes Internet und IoT. Die Aussagen „um Größenordnungen“ bzw. „millionenfach effizienter“ als CGA sind Meinung des Autors ohne eigene Messwerte; für Zahlen gilt Quelle 1.
+3. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. [https://www.rfc-editor.org/rfc/rfc3972](https://www.rfc-editor.org/rfc/rfc3972)
+4. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
+5. SESAM: `Bip39Recovery/docs/SESAM_TECH_SPEC.md`, `SESAM_OWNERSHIP_TRANSFER.md`, `SESAM_SERIAL_FINDER.md`, `SESAM_WHITEPAPER.md`
+6. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): [docs.bsvblockchain.org](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/frequently-asked-questions/transactions); `bitcoin-sv/src/validation.h`: `DEFAULT_MEMPOOL_EXPIRY = 336` (Stunden)
