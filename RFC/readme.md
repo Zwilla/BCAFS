@@ -151,11 +151,23 @@ Definiert:
 
 ### Ökonomische Autorisierung
 
-Integration von Zahlungsnachweisen.
+**Optionale Erweiterung, nicht Teil des Kerns.** Integration von Zahlungsnachweisen.
 
 Beantwortet:
 
 > Wer hat bezahlt?
+
+---
+
+## RFC-0405
+
+### Zeitlich begrenzte, exklusive Freigabe
+
+Lease auf ein Objekt: Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte.
+
+Beantwortet:
+
+> Wer darf es wann nutzen?
 
 ---
 
