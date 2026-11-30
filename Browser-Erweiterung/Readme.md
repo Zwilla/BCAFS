@@ -1,11 +1,11 @@
 # BCAFS Browser-Erweiterung (Chrome und Safari)
 
-- **Status:** KONZEPT (v0.2) – es existiert noch kein Code
+- **Status:** KONZEPT (v0.3) – es existiert noch kein Code
 - **Kategorie:** Referenzimplementierung / Browser
 - **Datum:** 30. November 2026
 - **Voraussetzungen:** RFC-0100, RFC-0101, RFC-0102, RFC-0402
 - **Geplant / Bezug:** RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“, RFC-0105 „Lieferweg UHRP“ (beide noch nicht geschrieben)
-- **Baut auf:** HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer)
+- **Baut auf:** HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer), Bitcoin-Certified Addresses (BCA, siehe [Quellen](#15-quellen))
 
 ---
 
@@ -136,6 +136,102 @@ Kamera liest QR  ◄──────────── vorhalten ────�
 - Das Handy zeigt Zweck und Rechte groß an.
 - Das Handy signiert im Sitzungsablauf **niemals** etwas mit Zahlungsrechten.
 
+### 4.1 Sitzungs-IDs nach BCA (Bitcoin-Certified Addresses)
+
+Sitzungs-IDs folgen dem Prinzip der **Bitcoin-Certified Addresses** (BCA, Ducroux 2023, [Quellen](#15-quellen)). BCA ist eine Weiterentwicklung von CGA (RFC 3972): Die Bindung zwischen Adresse und Public Key wird nicht durch eigene Rechenarbeit des Hosts gesichert, sondern durch den Arbeitsnachweis der Miner im Block, der die Registrierung enthält.
+
+**Registrierung (einmal pro Shop, eine Transaktion):**
+
+```text
+Inhalt:  SHA-256(Shop-Public-Key)
+       + Merkle-Root über N Modifier (N ≤ 32)
+→ muss gemined werden
+→ Handy speichert: Merkle-Beweis der Transaktion + Blockheader
+```
+
+**Sitzungs-ID i (ohne neue Transaktion):**
+
+```text
+modifier_i = erste 16 Byte von
+             HMAC-SHA256( SESAM_Master, "BCAFS-BCA" ‖ Shop-Kontext ‖ Registrierungs-txid ‖ uint32_be(i) )
+             (16 Byte = 128 Bit wie im Paper)
+
+Sitzungs-ID_i = SHA-256( modifier_i ‖ Blockheader ‖ Shop-Kontext ‖ Kollisionszähler ‖ Registrierungs-Tx )
+```
+
+Abweichungen gegenüber BCA für IPv6:
+
+| BCA (IPv6) | BCAFS |
+|---|---|
+| Interface-ID = linke 64 Bit | **volle 256 Bit**, keine Kürzung nötig |
+| Subnetz-Präfix | Shop-Kontext (z. B. SHA-256 der Domain) |
+| Modifier zufällig, müssen gespeichert werden | Modifier per HMAC aus dem SESAM-Master: für Außenstehende ebenso zufällig, aber **nachberechenbar** |
+
+**Prüfung durch den Verkäufer** (offline möglich, ähnlich SPV):
+
+1. Merkle-Beweis: Registrierungs-Transaktion liegt im Block (Baumhöhe ≤ log2(M_max), M_max = 2²⁸).
+2. Arbeitsnachweis des Blockheaders ist gültig: Die linken 16 × (sec + 2) Bit des doppelten SHA-256 sind null, mit sec = ⌊log2(Difficulty) / 16⌋.
+3. **Zusätzlich zu BCA:** sec ≥ 2 **und** der Blockheader liegt in der Hauptkette (SPV-Prüfung, z. B. mit `Bitcoin_SV_block-headers-client`).
+4. Merkle-Beweis: `modifier_i` gehört zur Merkle-Root in der Transaktion (Baumhöhe ≤ log2(N_max), N_max = 32).
+5. `SHA-256(Shop-Public-Key)` steht in der Transaktion.
+6. Sitzungs-ID aus den Parametern nachrechnen.
+7. Signatur des Shop-Schlüssels über „Sitzungs-ID → S“ prüfen.
+
+Warum Schritt 3: Laut Beweis zu Lemma 2 muss ein gefälschter Block für den Angriff **nicht** veröffentlicht werden. Die Prüfung im Paper kontrolliert nur die Null-Bits des Headers. Ohne Mindestwert könnte Mallory einen eigenen Block mit sec = 0 (32 Null-Bits, billig) bauen. Mit der Hauptketten-Prüfung müsste er einen echten Block minen.
+
+Sicherheit laut Paper (Lemma 2): T_BCA = 2⁵⁹ + 2^(16·sec+92) / (3 · N_max · M_max); mit N_max = 32, M_max = 2²⁸: 2⁵⁹ + 2^(16·sec+59) / 3. Bei sec = 2 (BSV-Difficulty 68,271 × 10⁹ zum Zeitpunkt des Papers) etwa 89 Bit; CGA erreicht auf normalen Geräten praktisch höchstens sec = 1, etwa 73 Bit.
+
+**Geschwister:** Alle Modifier einer Registrierung stecken im selben Merkle-Baum. Der nächste Modifier ergibt eine neue Sitzungs-ID, die für Außenstehende nicht mit der alten verknüpfbar ist, für den Verkäufer aber eindeutig demselben Shop-Schlüssel gehört. Ein benutzter Modifier wird als verbraucht markiert; die alte Sitzungs-ID kommt nie wieder. Nach N Sitzungen folgt eine neue Registrierung.
+
+Als **Anzeige der gültigen Sitzung** dient zusätzlich ein Sitzungs-Satoshi (1Sat Ordinal): Die Inschrift an der unausgegebenen Stelle ist die aktuelle Sitzung, alle älteren sind erledigt.
+
+### 4.2 Sitzung wiederherstellen
+
+```text
+Eigener Computer: Sitzung anlegen
+  Handy baut die Sitzungs-Transaktion (offline, Gebühr 0):
+    Inhalt: Sitzungs-Zustand, verschlüsselt mit K
+            (K aus SESAM-Master + Sitzungszähler)
+  → QR → Browser sendet sie in den Memory Pool
+  Handy merkt sich txid + Zähler
+
+Beliebiger Computer: "Sitzung wiederherstellen"
+  Handy zeigt QR: { txid, K, neues S, Zertifikat }
+  Browser holt die Transaktion (ARC / Teranode, mehrere Quellen)
+  → entschlüsselt → Bibliothek und Einstellungen sind wieder da
+```
+
+Sitzungs-Zustand: Sitzungs-Zertifikat, Verweise auf Freigaben und erhaltene `GRANT_ACCESS`, Einstellungen. **Nie:** Zahlungs-Schlüssel, SESAM-Master.
+
+| Computer | Ergebnis |
+|---|---|
+| eigener (beim Koppeln als vertraut markiert) | neue Geschwister-Sitzung, gleiche Dauer |
+| fremder | neue Geschwister-Sitzung, **kurz (Vorschlag: 1 Stunde), Strikt-Modus erzwungen** |
+
+Das Handy fragt beim Scannen: „Ist das dein Computer?“
+
+Grenzen: Eine Transaktion ohne Gebühr fällt beim SV Node nach 14 Tagen aus dem Memory Pool, falls sie nicht gemined wird. Bis dahin ist die Sitzung ohnehin abgelaufen. Wird sie gemined, liegt sie verschlüsselt dauerhaft auf der Kette und enthält nur abgelaufene Rechte.
+
+### 4.3 Schlüsselwechsel
+
+**Wiederherstellen heißt immer: neuer Schlüssel.** Die Gegenseite akzeptiert ab sofort den neuen Public Key.
+
+Regel für Verkäufer:
+
+> Ein Verkäufer akzeptiert einen neuen Sitzungs-Schlüssel, wenn
+> - die neue Sitzungs-ID eine gültige BCA-Geschwister-ID desselben Shop-Schlüssels ist (4.1) **und**
+> - der Shop-Schlüssel „Sitzungs-ID → S_neu“ signiert hat **und**
+> - der Sitzungs-Satoshi an der unausgegebenen Stelle auf diese Sitzung zeigt.
+>
+> Ab diesem Zeitpunkt gehen alle neuen `GRANT_ACCESS` an S_neu, Anfragen mit dem alten Schlüssel werden abgelehnt, und die Rechte der alten Sitzung gelten für die neue weiter, aber nur bis zu deren eigenem Ablauf.
+
+Folgen:
+
+- Der Wechsel selbst ist die Sperre der alten Sitzung; eine eigene Sperr-Transaktion ist im Normalfall unnötig.
+- Eve kann mit einem gestohlenen S_alt keine konkurrierende Sitzung anhängen: Dafür bräuchte sie den Shop-Schlüssel des Handys.
+- Die Verknüpfung alt → neu sieht nur der jeweilige Verkäufer; andere Shops sehen einen anderen Shop-Schlüssel.
+- Lieferungen, die noch für S_alt verschlüsselt sind: Standard `REDELIVERY` an S_neu; Notweg: Das Handy rechnet S_alt nach und öffnet den DEK selbst.
+
 ---
 
 ## 5. Kaufen
@@ -222,6 +318,109 @@ Ist die Datei nicht im Vertrag enthalten, probiert die Erweiterung die Lieferweg
 |---|---|
 | UHRP (`container_hash`, RFC-0105) | Standard-SDK, mehrere Hosts, Anzeigen laufen ab |
 | Server des Verkäufers | nur erreichbar, solange er läuft |
+| Memory Pool / Kette (Transaktion ohne Gebühr) | kostenlos, Zeitfenster nicht garantiert; gemined = dauerhaft |
+| Testnet | erlaubt als zusätzlicher Weg, nicht für Freigaben |
+
+Egal woher die Bytes kommen:
+
+1. Manifest-Signatur des Verkäufers prüfen.
+2. Container in Chunks zerlegen, **jeden `chunk_hash` prüfen**.
+3. Abweichung → nächster Lieferweg. Niemals falsche Daten anzeigen.
+
+---
+
+## 7. Entschlüsseln und Anzeigen
+
+```text
+pro Chunk: ChunkKey = HKDF(DEK, "BCAFS-CHUNK", uint32_be(index))
+           AAD gemäß RFC-0101 §7
+           XChaCha20-Poly1305 entschlüsseln
+Klartext nur im Arbeitsspeicher → Viewer-Tab
+```
+
+| Inhalt | Anzeige |
+|---|---|
+| PDF | mitgelieferter PDF-Viewer (z. B. pdf.js) |
+| Bild | `<img>` aus `blob:`-URL |
+| **Webseite** | **abgeschottete Sandbox-Seite** der Erweiterung |
+
+Webseiten-Sandbox:
+
+- eigener Ursprung, kein Zugriff auf Erweiterungs-Schnittstellen
+- strenge Content-Security-Policy: keine Verbindungen nach außen, keine Formulare
+- **Skripte standardmäßig aus**; der Verkäufer kann sie erlauben, sie laufen trotzdem nur in der Sandbox
+- Links öffnen in einem normalen Tab
+
+### 7.1 Normal- und Strikt-Modus
+
+| Modus | Verhalten | Diebstahl bringt |
+|---|---|---|
+| **Normal** | DEKs bleiben für die Dauer der Sitzung im Speicher der Erweiterung | die in dieser Sitzung geöffneten PDFs |
+| **Strikt** | DEK nur, solange der Tab offen ist | nichts über den geöffneten Tab hinaus |
+
+---
+
+## 8. Bibliothek und Wiederherstellung
+
+- Die Freigabe-Satoshis gehören dem Handy. **Die Blockchain ist die Bibliothek.**
+- Neue Sitzung, neuer Rechner, gelöschter Browser: Die Erweiterung fordert per `REDELIVERY` einen neuen `GRANT_ACCESS` an das aktuelle S an.
+- Ein Verkäufer akzeptiert `REDELIVERY` **nur**, wenn sie signiert ist
+  - vom Schlüssel, dem der Freigabe-Satoshi gehört (Handy), **oder**
+  - durch ein gültiges, nicht abgelaufenes Sitzungs-Zertifikat mit passendem Recht.
+- Ein Browser-Schlüssel allein ist **nie** ein Beweis.
+- „Alle Käufe wiederherstellen“: Das Handy überträgt die Freigabe-Satoshis per SESAM Ownership Transfer (`partial_assets`) an neue Schlüssel; jeder Verkäufer erkennt den `REDELIVERY`-Vermerk. Aus Datenschutzgründen eine Transaktion pro Verkäufer.
+
+---
+
+## 9. Diebstahl der Browser-Daten
+
+| Eve versucht | Ergebnis |
+|---|---|
+| Geld ausgeben | ❌ im Browser liegt kein Geld und kein Zahlungsschlüssel |
+| Bob identifizieren | ❌ Zufallspfade, keine Verbindung zu Bobs Identität |
+| andere Käufe finden | ❌ kein Hauptschlüssel im Browser |
+| Neulieferung an sich selbst | ❌ braucht Handy-Signatur oder gültiges Zertifikat |
+| Freigaben weiterverkaufen | ❌ Satoshis gehören dem Handy |
+| nach Ablauf der Sitzung irgendetwas | ❌ Zertifikat abgelaufen |
+| während der Sitzung geöffnete PDFs lesen | ⚠️ ja (Normal-Modus) – im Strikt-Modus nur den offenen Tab |
+| Finder hat die 24 Wörter | ❌ ohne Biometrie und Hardware-Schlüssel falscher SESAM-Master |
+
+Grenze: Läuft Schadsoftware auf Bobs Rechner, während er das PDF ansieht, kann sie den Bildschirm mitlesen. Dagegen hilft kein Schlüsselkonzept.
+
+---
+
+## 10. Datenschutz – was neue Schlüssel nicht verhindern
+
+Neue Schlüssel pro Besuch verhindern die Wiedererkennung **über BCAFS**. Ein Shop kann Bob trotzdem erkennen an:
+
+- IP-Adresse
+- Cookies und lokalem Speicher
+- Browser-Fingerabdruck (Bildschirm, Schriften, Sprache …)
+
+Die Erweiterung sendet bei BCAFS-Abfragen keine Cookies und stellt Abfragen über ihren eigenen Service Worker. Echte Anonymität gibt es nur zusätzlich mit Tor oder VPN.
+
+Verbindungen auf der Kette bleiben sichtbar: Bezahlt Bob von einer bekannten Adresse, sieht man das. Wer das vermeiden will, bezahlt ebenfalls von einem Zufallspfad.
+
+---
+
+## 11. Schutzstufen im Browser
+
+| Stufe (RFC-0402, geplant) | Im Browser |
+|---|---|
+| `basic` | ja |
+| `watermarked` | ja (Wasserzeichen erzeugt der Verkäufer pro Käufer) |
+| `protected_display` | **nein** für PDFs und Webseiten – nur Video hat im Browser einen geschützten Anzeigeweg (EME) |
+
+Angebote mit `protected_display` zeigt die Erweiterung mit Hinweis an und öffnet sie nicht.
+
+---
+
+## 12. Technik
+
+### 12.1 Berechtigungen (Manifest V3)
+
+| Berechtigung | Warum |
+bar, solange er läuft |
 | Memory Pool / Kette (Transaktion ohne Gebühr) | kostenlos, Zeitfenster nicht garantiert; gemined = dauerhaft |
 | Testnet | erlaubt als zusätzlicher Weg, nicht für Freigaben |
 
