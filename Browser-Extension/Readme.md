@@ -1,11 +1,11 @@
 # BCAFS Browser-Erweiterung (Chrome und Safari)
 
-- **Status:** KONZEPT (v0.2) – es existiert noch kein Code
+- **Status:** KONZEPT (v0.3) – es existiert noch kein Code
 - **Kategorie:** Referenzimplementierung / Browser
 - **Datum:** 30. November 2026
 - **Voraussetzungen:** RFC-0100, RFC-0101, RFC-0102, RFC-0402
 - **Geplant / Bezug:** RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“, RFC-0105 „Lieferweg UHRP“ (beide noch nicht geschrieben)
-- **Baut auf:** HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer)
+- **Baut auf:** HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer), Bitcoin-Certified Addresses (BCA, siehe [Quellen](#15-quellen))
 
 ---
 
@@ -135,6 +135,95 @@ Kamera liest QR  ◄──────────── vorhalten ────�
 - Der Sitzungs-QR erscheint nur in einem **eigenen Fenster der Erweiterung**, nie in der Webseite.
 - Das Handy zeigt Zweck und Rechte groß an.
 - Das Handy signiert im Sitzungsablauf **niemals** etwas mit Zahlungsrechten.
+
+### 4.1 Sitzungs-IDs nach BCA (Bitcoin-Certified Addresses)
+
+Sitzungs-IDs folgen dem Prinzip der **Bitcoin-Certified Addresses** (BCA, Ducroux 2023, [Quellen](#15-quellen)). BCA ist eine Weiterentwicklung von CGA (RFC 3972): Die Bindung zwischen Adresse und Public Key wird nicht durch eigene Rechenarbeit des Hosts gesichert, sondern durch den Arbeitsnachweis der Miner im Block, der die Registrierung enthält.
+
+**Registrierung (einmal pro Shop, eine Transaktion):**
+
+```text
+Inhalt:  SHA-256(Shop-Public-Key)
+       + Merkle-Root über N Modifier (N ≤ 32)
+→ muss gemined werden
+→ Handy speichert: Merkle-Beweis der Transaktion + Blockheader
+```
+
+**Sitzungs-ID i (ohne neue Transaktion):**
+
+```text
+modifier_i = HMAC-SHA256( SESAM_Master, "BCAFS-BCA" ‖ Shop-Kontext ‖ Registrierungs-txid ‖ uint32_be(i) )
+
+Sitzungs-ID_i = SHA-256( modifier_i ‖ Blockheader ‖ Shop-Kontext ‖ Kollisionszähler ‖ Registrierungs-Tx )
+```
+
+Abweichungen gegenüber BCA für IPv6:
+
+| BCA (IPv6) | BCAFS |
+|---|---|
+| Interface-ID = linke 64 Bit | **volle 256 Bit**, keine Kürzung nötig |
+| Subnetz-Präfix | Shop-Kontext (z. B. SHA-256 der Domain) |
+| Modifier zufällig, müssen gespeichert werden | Modifier per HMAC aus dem SESAM-Master: für Außenstehende ebenso zufällig, aber **nachberechenbar** |
+
+**Prüfung durch den Verkäufer** (offline möglich, ähnlich SPV):
+
+1. Merkle-Beweis: Registrierungs-Transaktion liegt im Block.
+2. Arbeitsnachweis des Blockheaders ist gültig.
+3. Merkle-Beweis: `modifier_i` gehört zur Merkle-Root in der Transaktion.
+4. `SHA-256(Shop-Public-Key)` steht in der Transaktion.
+5. Sitzungs-ID aus den Parametern nachrechnen.
+6. Signatur des Shop-Schlüssels über „Sitzungs-ID → S“ prüfen.
+
+**Geschwister:** Alle Modifier einer Registrierung stecken im selben Merkle-Baum. Der nächste Modifier ergibt eine neue Sitzungs-ID, die für Außenstehende nicht mit der alten verknüpfbar ist, für den Verkäufer aber eindeutig demselben Shop-Schlüssel gehört. Ein benutzter Modifier wird als verbraucht markiert; die alte Sitzungs-ID kommt nie wieder. Nach N Sitzungen folgt eine neue Registrierung.
+
+Als **Anzeige der gültigen Sitzung** dient zusätzlich ein Sitzungs-Satoshi (1Sat Ordinal): Die Inschrift an der unausgegebenen Stelle ist die aktuelle Sitzung, alle älteren sind erledigt.
+
+### 4.2 Sitzung wiederherstellen
+
+```text
+Eigener Computer: Sitzung anlegen
+  Handy baut die Sitzungs-Transaktion (offline, Gebühr 0):
+    Inhalt: Sitzungs-Zustand, verschlüsselt mit K
+            (K aus SESAM-Master + Sitzungszähler)
+  → QR → Browser sendet sie in den Memory Pool
+  Handy merkt sich txid + Zähler
+
+Beliebiger Computer: "Sitzung wiederherstellen"
+  Handy zeigt QR: { txid, K, neues S, Zertifikat }
+  Browser holt die Transaktion (ARC / Teranode, mehrere Quellen)
+  → entschlüsselt → Bibliothek und Einstellungen sind wieder da
+```
+
+Sitzungs-Zustand: Sitzungs-Zertifikat, Verweise auf Freigaben und erhaltene `GRANT_ACCESS`, Einstellungen. **Nie:** Zahlungs-Schlüssel, SESAM-Master.
+
+| Computer | Ergebnis |
+|---|---|
+| eigener (beim Koppeln als vertraut markiert) | neue Geschwister-Sitzung, gleiche Dauer |
+| fremder | neue Geschwister-Sitzung, **kurz (Vorschlag: 1 Stunde), Strikt-Modus erzwungen** |
+
+Das Handy fragt beim Scannen: „Ist das dein Computer?“
+
+Grenzen: Eine Transaktion ohne Gebühr fällt beim SV Node nach 14 Tagen aus dem Memory Pool, falls sie nicht gemined wird. Bis dahin ist die Sitzung ohnehin abgelaufen. Wird sie gemined, liegt sie verschlüsselt dauerhaft auf der Kette und enthält nur abgelaufene Rechte.
+
+### 4.3 Schlüsselwechsel
+
+**Wiederherstellen heißt immer: neuer Schlüssel.** Die Gegenseite akzeptiert ab sofort den neuen Public Key.
+
+Regel für Verkäufer:
+
+> Ein Verkäufer akzeptiert einen neuen Sitzungs-Schlüssel, wenn
+> - die neue Sitzungs-ID eine gültige BCA-Geschwister-ID desselben Shop-Schlüssels ist (4.1) **und**
+> - der Shop-Schlüssel „Sitzungs-ID → S_neu“ signiert hat **und**
+> - der Sitzungs-Satoshi an der unausgegebenen Stelle auf diese Sitzung zeigt.
+>
+> Ab diesem Zeitpunkt gehen alle neuen `GRANT_ACCESS` an S_neu, Anfragen mit dem alten Schlüssel werden abgelehnt, und die Rechte der alten Sitzung gelten für die neue weiter, aber nur bis zu deren eigenem Ablauf.
+
+Folgen:
+
+- Der Wechsel selbst ist die Sperre der alten Sitzung; eine eigene Sperr-Transaktion ist im Normalfall unnötig.
+- Eve kann mit einem gestohlenen S_alt keine konkurrierende Sitzung anhängen: Dafür bräuchte sie den Shop-Schlüssel des Handys.
+- Die Verknüpfung alt → neu sieht nur der jeweilige Verkäufer; andere Shops sehen einen anderen Shop-Schlüssel.
+- Lieferungen, die noch für S_alt verschlüsselt sind: Standard `REDELIVERY` an S_neu; Notweg: Das Handy rechnet S_alt nach und öffnet den DEK selbst.
 
 ---
 
@@ -376,7 +465,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 |---|---|
 | 1 | Gerüst Chrome: Manifest V3, Service Worker, UHRP-Download mit Hash-Prüfung |
 | 2 | Manifest und Chunks prüfen, Entschlüsseln, PDF-Viewer |
-| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat |
+| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, BCA-Sitzungs-IDs, Wiederherstellen und Schlüsselwechsel |
 | 4 | Kauf: Bestellung, Vertrag mit Nonce, Zahlung per `husky.txreq`/`txres` |
 | 5 | Bibliothek, `REDELIVERY`, Strikt-Modus |
 | 6 | Safari macOS, danach iOS mit HUSKY als Träger-App |
@@ -396,3 +485,17 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 8. **Andere BSV-Wallet-Erweiterungen** mit 1Sat-Ordinals-Unterstützung prüfen, damit Freigaben dort ebenfalls sichtbar sind.
 9. **Manifest-Parser** im Browser: Grenzen wie im Kernel-Modul (Größe, Tiefe, nur JCS-kanonisch).
 10. **Große Dateien:** Laden in Teilen statt vollständig im Speicher.
+11. **BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
+12. **BCA-Paper vollständig prüfen:** Gelesen wurden bisher die Abschnitte I bis IV-C. Hashfunktion für Hash1 nicht verifiziert; in Lemma 2 passen die Exponenten von Beweis und Endformel scheinbar nicht zusammen. Das Sicherheitsargument setzt hohe Netz-Rechenleistung voraus.
+13. **Patentlage zu BCA klären** (Paper von nChain), bevor BCA als Pflicht in ein offenes RFC übernommen wird.
+14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Strikt-Modus).
+
+---
+
+## 15. Quellen
+
+1. M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, arXiv:2311.15842, 27. November 2023; 2023 IEEE Future Networks World Forum (FNWF), DOI [10.1109/FNWF58287.2023.10520605](https://doi.org/10.1109/FNWF58287.2023.10520605). [https://arxiv.org/abs/2311.15842](https://arxiv.org/abs/2311.15842)
+2. T. Aura, „Cryptographically Generated Addresses (CGA)“, RFC 3972, März 2005. [https://www.rfc-editor.org/rfc/rfc3972](https://www.rfc-editor.org/rfc/rfc3972)
+3. HUSKY Offline Signer: `HUSKY/docs/HUSKY_OFFLINE_SIGNER_VISION.md`, `HUSKY_OFFLINE_SIGNER_IMPLEMENTATION_PLAN.md`, Schemata `husky.txreq@1.json`, `husky.txres@1.json`
+4. SESAM: `Bip39Recovery/docs/SESAM_TECH_SPEC.md`, `SESAM_OWNERSHIP_TRANSFER.md`, `SESAM_SERIAL_FINDER.md`, `SESAM_WHITEPAPER.md`
+5. BSV-Dokumentation zu Transaktionen ohne Gebühr (14 Tage Memory Pool): [docs.bsvblockchain.org](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/frequently-asked-questions/transactions); `bitcoin-sv/src/validation.h`: `DEFAULT_MEMPOOL_EXPIRY = 336` (Stunden)
