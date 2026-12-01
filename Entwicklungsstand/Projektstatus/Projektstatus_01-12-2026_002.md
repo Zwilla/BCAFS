@@ -1,0 +1,89 @@
+# BCAFS – Projektstatus
+**Stand: 1. Dezember 2026** · Vorgänger: [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
+
+---
+
+## 1. Grundsatz (neu festgehalten)
+
+> **BCAFS ist ein Dateisystem und keine Bank.**
+
+Der Kern regelt: **was es gibt, wo es liegt, wem es gehört und wer es wann nutzen darf.**
+Preise, Zahlungen und Belege gehören nicht zum Kern. Der Kern kennt dafür nur den Verweis `settlement_ref` (RFC-0405). Zahlungsthemen sind optionale Erweiterungen (RFC-0402, `docs/payments/`).
+
+Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgeteilt (`…-Teil-2.md`).
+
+---
+
+## 2. Seit dem 29. November erledigt
+
+| Bereich | Ergebnis |
+|---|---|
+| RFC-Konsistenz | Feldnamen snake_case, ObjectID `bcafs:<type>:<hash>`, secp256k1 (33 Byte) im Header, Markdown-Darstellung repariert |
+| Testvektoren | `RFC/Testvektoren-0100-0102.md`, berechnet mit `tools/testvektoren.py` (reproduzierbar); RFC-0402-Testvektoren in eigene Datei ausgelagert |
+| Beispiel-Manifest | `CodeBlocks/` mit echten SHA-256-Werten, Erklärung in `CodeBlocks/README.md` |
+| Leichte Sprache | `docs/BCAFS-in-Leichter-Sprache.md` (2 Teile), Geschichten mit Alice, Bob und Co. |
+| Mitwirkende | `CONTRIBUTORS.md` |
+| Kernel-Modul | Konzept `Kernel-Module/Readme.md` (`bcafs.ko`, Lesepfad im Kernel, Vertrauen im Daemon) |
+| Browser-Erweiterung | Konzept v0.5 `Browser-Erweiterung/Readme.md` (2 Teile): Browser als „Encryptor“ ohne private Schlüssel, Sitzung per QR, BCA-Sitzungs-IDs, Öffnen per Handy-QR oder Passkey |
+| Zeitlich begrenzte Freigabe | **RFC-0405** (Draft v0.2): Lease mit Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte |
+| Zahlungen | RFC-0402 als optionale Erweiterung gekennzeichnet; Kaufablauf ausgelagert nach `docs/payments/Kauf-per-Bestellvertrag.md` |
+| BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) |
+
+---
+
+## 3. Status nach Bereichen
+
+| Bereich | Fortschritt | Bemerkung |
+|---|---|---|
+| Architektur | ✅ | Grenze Dateisystem / Zahlung festgelegt |
+| Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
+| Directory Manifest (RFC-0103) | 🟡 Draft | |
+| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft | Lease-Script in sCrypt fehlt |
+| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals vorgesehen |
+| Locator | 🟡 Konzept | **über UHRP vorgesehen** (ts-sdk `StorageDownloader`, Overlay `ls_uhrp`); RFC-0105 geplant |
+| Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |
+| Browser-Erweiterung | 🟡 Konzept | Chrome zuerst, Safari mit Xcode |
+| Sitzungs-IDs (BCA) | 🟡 Konzept | Nutzungsrechte offen (Issue #5) |
+| P2P | 🔴 später | BCA auch für IPv6-Knotenadressen nutzbar |
+| Zero Knowledge | 🔴 später | |
+
+---
+
+## 4. Offene Punkte
+
+### Entscheidungen (Maintainer)
+
+1. Standard-Dauer einer Sitzung (Vorschlag 8 h) und auf fremden Computern (Vorschlag 1 h).
+2. Alltagshandy und Mainnet (HUSKY-Regel „heißes Gerät = nur Testnet“).
+3. Nummer der festen BCAFS-Ableitungsstufe `B'`.
+
+### Lücken in den RFCs
+
+4. Merkle-Baum ab 2 Chunks festlegen (RFC-0101 §10).
+5. Widerspruch Merkle-Pflicht RFC-0100 §11 / RFC-0101 §10.
+6. HKDF-Parameter eindeutig festlegen (RFC-0101 §5).
+7. Leere Datei: `merkle_root` bei 0 Chunks.
+8. RFC-0001: `valid_from`, `valid_until`, `exclusive` in `GRANT_ACCESS` (aus RFC-0405).
+
+### Neue RFCs
+
+9. RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“.
+10. RFC-0105 „Lieferweg UHRP“.
+11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
+
+### Technik
+
+12. Lease-Script (RFC-0405) in sCrypt, Grundlage `boilerplate/contracts/cltv.scrypt`.
+13. Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` an aktuellem SV Node / Teranode bestätigen.
+14. WebAuthn-PRF in Browser-Erweiterungen prüfen.
+
+### Pflege
+
+15. Alte Branches auf GitHub löschen: `fix/konsistenz-und-testvektoren`, `ccr-56c8c62e-525ai4`.
+16. `Kernel-Module/Readme.md`, offener Punkt 6: Platzhalter des Maintainers.
+
+---
+
+## 5. Nächster Schritt (Empfehlung)
+
+Zuerst die RFC-Lücken 4–7 schließen. Danach lassen sich die Testvektoren vervollständigen und die Chunk-Pipeline (Phase 1) bauen.

@@ -73,7 +73,7 @@ Kamera liest QR ◄──────────── vorhalten ────  
 pdfarena löst das Geld ein → muss k offenlegen → k steht auf der Kette
 Erweiterung liest k → entschlüsselt C → erhält ECIES_S(DEK)
 → kann es selbst NICHT öffnen (kein S_privat im Browser)
-→ Öffnen wie in Browser-Erweiterung/Readme.md, Abschnitt 7.1
+→ Öffnen wie in Browser-Erweiterung/Readme-Teil-2.md, Abschnitt 7.1
 ```
 
 - **Kein Geld ohne Lieferung, keine Lieferung ohne Geld.**

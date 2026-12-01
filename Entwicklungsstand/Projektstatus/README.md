@@ -42,7 +42,7 @@ Nachvollziehbare Dokumentation der Entwicklung von:
 
 ### Locator
 
-🔴 offen
+🟡 Konzept: über UHRP vorgesehen
 
 ### P2P
 
@@ -56,9 +56,13 @@ Nachvollziehbare Dokumentation der Entwicklung von:
 
 ## Dokumente
 
+### [Projektstatus_01-12-2026_002.md](Projektstatus_01-12-2026_002.md)
+
+Aktueller Gesamtstatus (Grenze Dateisystem / Zahlung, neue Konzepte, offene Punkte).
+
 ### [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
 
-Aktueller Gesamtstatus.
+Status vom 29. November 2026.
 
 ---
 
