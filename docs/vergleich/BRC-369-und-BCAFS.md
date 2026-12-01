@@ -59,7 +59,7 @@ Die Grundhaltung ist also dieselbe. Das spricht dafür, BRC-369 zu nutzen statt 
 Der Eigentümer veröffentlicht **vor** jeder Freigabe eine signierte Zusage über den Schlüssel:
 
 ```text
-key_digest = SHA-256("<BCAFS-Domäne> commitment v1" || DEK)
+key_digest = SHA-256("BCAFS key commitment v1" || DEK)
 ```
 
 Damit kann ein Empfänger einen erhaltenen DEK prüfen, ohne zu entschlüsseln und ohne den Eigentümer zu fragen.
@@ -68,7 +68,7 @@ Damit kann ein Empfänger einen erhaltenen DEK prüfen, ohne zu entschlüsseln u
 - Die Zeichenkette für die Zusage muss sich von jeder Zeichenkette unterscheiden, aus der ein Schlüssel abgeleitet wird. Sonst wäre die veröffentlichte Zusage selbst ein Schlüssel (§2.2.3).
 - Die Hash-Form ist Standard. Die Punkt-Form `k · G` macht die Vertraulichkeit vom diskreten Logarithmus abhängig und gilt dauerhaft öffentlich (§2.2, „harvest now, decrypt later“).
 
-**Ort in BCAFS:** als Feld `key_digest` im Manifest (RFC-0100), vor der Verschlüsselung des Manifests. Für eine öffentliche Freigabe zusätzlich in der Freigabe selbst.
+**Ort in BCAFS:** Pflichtfeld `key_digest` in jedem Manifest (RFC-0100), vor der Verschlüsselung des Manifests (Abschnitt 6).
 
 ### 4.2 Prüfung in fester Reihenfolge (BRC-369 §5.3)
 
@@ -81,10 +81,10 @@ Jede Stufe nennt einen anderen Schuldigen: Speicher, Freigebender oder Eigentüm
 ### 4.3 Freigabe an einen Empfänger (BRC-369 §5.2)
 
 Statt eines eigenen Verfahrens: DEK an den Empfänger verschlüsseln nach BRC-78 mit BRC-42-Ableitung.
-- eigenes Protokoll nach BRC-43, z. B. `bcafs grant release`; damit erteilt eine Wallet diese Erlaubnis getrennt von gewöhnlichen Nachrichten,
+- eigenes Protokoll nach BRC-43: `bcafs grant release`; damit erteilt eine Wallet diese Erlaubnis getrennt von gewöhnlichen Nachrichten,
 - `keyID` aus dem Objekt abgeleitet, z. B. `SHA-256(object_id ‖ grant_txid)`, damit sich eine Freigabe nicht auf ein anderes Objekt übertragen lässt.
 
-Ob BCAFS den Namen aus BRC-369 (`keyed content release`) wiederverwendet oder einen eigenen nimmt, ist zu entscheiden (Abschnitt 6, Frage 2).
+Entschieden: eigener Name `bcafs grant release` (Abschnitt 6).
 
 ### 4.4 Neuer Schlüssel für neue Inhalte (BRC-369 §4.3, §8)
 
@@ -101,12 +101,20 @@ Wer einen DEK einmal erhalten hat, behält ihn. Daraus folgt für RFC-0405:
 
 ---
 
-## 6. Offene Fragen an den Maintainer
+## 6. Entscheidungen des Maintainers (1. Dezember 2026)
 
-1. **Kompatibilitätsmodus:** Soll BCAFS ein Objekt zusätzlich als BRC-369-Descriptor anbieten können (eigene AES-GCM-Kopie für den Verkauf)? Das kostet doppelten Speicher, macht BCAFS-Inhalte aber in jeder BRC-369-Wallet kaufbar.
-2. **Protokollname:** eigener Name `bcafs grant release` oder BRC-369s `keyed content release`?
-3. **Zeichenkette für die Zusage:** Vorschlag `BCAFS key commitment v1`.
-4. **Feld `key_digest`:** ins Manifest (RFC-0100) als Pflichtfeld oder nur bei freigegebenen Objekten?
+| Frage | Entscheidung |
+|---|---|
+| BRC-369-Kompatibilität (Verkauf über BRC-369-Wallets) | **Optionale Erweiterung**, nicht Teil des Kerns |
+| Protokollname für die Übergabe | **eigener Name** `bcafs grant release` (BRC-43, Sicherheitsstufe 2), Übergabe nach BRC-78/BRC-42 |
+| Zeichenkette der Zusage | `BCAFS key commitment v1` |
+| `key_digest` im Manifest | **Pflichtfeld in jedem Manifest** |
+
+Begründung zum Pflichtfeld: Die Zusage steht ab dem ersten Tag fest und ist für alle späteren Empfänger dieselbe. Steht sie erst in einer Freigabe, könnte sie bei jeder Freigabe anders sein; der Eigentümer könnte unbemerkt verschiedene Schlüssel ausgeben.
+
+Begründung zum eigenen Namen: `keyed content release` setzt nach BRC-369 §5.2 einen `keyID` aus der `content id` eines BRC-369-Descriptors voraus. BCAFS-Objekte haben im Kern keinen solchen Descriptor. Die optionale Erweiterung nutzt für ihre Export-Objekte den Namen aus BRC-369.
+
+**Noch offen:** ob RFC-0101 auf das Segmentformat von BRC-369 (AES-256-GCM) umgestellt wird. Dann bräuchte die Erweiterung keine zweite Kopie. Abwägung im Gespräch vom 1. Dezember 2026; Entscheidung folgt.
 
 ---
 
