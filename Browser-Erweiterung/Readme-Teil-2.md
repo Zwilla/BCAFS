@@ -113,6 +113,8 @@ Kamera liest QR ◄────────────────────�
 
 Grenze: Läuft Schadsoftware auf Bobs Rechner, während er das PDF ansieht, kann sie den Bildschirm mitlesen. Dagegen hilft kein Schlüsselkonzept.
 
+**Ausgelieferter Code (served-code trust):** Das Bedrohungsmodell der BSV Association nennt als Hauptrisiko von Apps mit Wallet-Freigaben: Wer den Code der App ausliefert, kann unter einer Gruppen-Freigabe still Signaturen anfordern ([Threat model – Served-code trust](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/threat-model.md)). Für diese Erweiterung gilt: Sie hält keine Schlüssel und bekommt keine Gruppen-Freigabe; jede Signatur zeigt das Handy einzeln an. Das Risiko bleibt beim optionalen Weg über bsv-desktop – dort Freigaben eng halten und die Erweiterung quelloffen und reproduzierbar bauen (Abschnitt 12.4).
+
 ---
 
 ## 10. Datenschutz – was neue Schlüssel nicht verhindern
