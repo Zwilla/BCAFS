@@ -27,7 +27,9 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Browser-Erweiterung | Konzept v0.5 `Browser-Erweiterung/Readme.md` (2 Teile): Browser als „Encryptor“ ohne private Schlüssel, Sitzung per QR, BCA-Sitzungs-IDs, Öffnen per Handy-QR oder Passkey |
 | Zeitlich begrenzte Freigabe | **RFC-0405** (Draft v0.2): Lease mit Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte |
 | Zahlungen | RFC-0402 als optionale Erweiterung gekennzeichnet; Kaufablauf ausgelagert nach `docs/payments/Kauf-per-Bestellvertrag.md` |
-| BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) |
+| BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) (noch offen; die `PATENTS`-Erklärung der BSV Association deckt BCA nicht ab) |
+| Vergleich mit BRC-369 | [docs/vergleich/BRC-369-und-BCAFS.md](../../docs/vergleich/BRC-369-und-BCAFS.md): RFC-0404 soll auf BRC-369 aufbauen; RFC-0405 v0.9 mit neuem DEK pro Version und Hinweis zu BRC-234 |
+| Beitrag zum BSV-Ökosystem | Korrektur der Opcode-Tabelle von BRC-106 eingereicht: [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392) |
 
 ---
 
@@ -68,7 +70,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Neue RFCs
 
-9. RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“.
+9. RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“ – auf Basis von BRC-369 (Schlüssel-Zusage `key_digest`, Prüfreihenfolge, Übergabe nach BRC-78); offene Fragen im [Vergleich](../../docs/vergleich/BRC-369-und-BCAFS.md), Abschnitt 6.
 10. RFC-0105 „Lieferweg UHRP“.
 11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
 
