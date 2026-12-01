@@ -74,7 +74,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Technik
 
-12. Lease-Script (RFC-0405) als ts-sdk-Template (Alternativen: Rúnar, sCrypt, Bitcoin-SX), Grundlage `boilerplate/contracts/cltv.scrypt`.
+12. Lease-Script (RFC-0405): BCAFS-Lease-Template auf Basis des Deadline-Gates aus [BRC-215](https://github.com/bsv-blockchain/BRCs/blob/master/scripts/0215.md) plus Output-Bindung `OUT_O`; Bytes, Testvektoren, Testnet-Test; ggf. als eigene BRC einreichen.
 13. **Chunk-Speicherung in Containern:** Ein verschlüsselter Chunk hat 4 136 Byte und belegt einzeln gespeichert zwei 4-KiB-Blöcke einer SSD. Chunks einer Version deshalb gebündelt in Container-Dateien ablegen (vgl. `container_hash`, RFC-0105 geplant); Format festlegen. Einrichtung des Entwicklungsrechners: [docs/Entwicklungsrechner-Linux.md](../../docs/Entwicklungsrechner-Linux.md).
 14. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
 15. WebAuthn-PRF in Browser-Erweiterungen prüfen.
