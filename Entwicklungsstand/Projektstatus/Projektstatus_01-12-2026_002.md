@@ -39,7 +39,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
 | Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft | Lease-Script in sCrypt fehlt |
-| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 15); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |
@@ -74,15 +74,16 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Technik
 
-12. Lease-Script (RFC-0405) in sCrypt, Grundlage `boilerplate/contracts/cltv.scrypt`.
-13. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
-14. WebAuthn-PRF in Browser-Erweiterungen prüfen.
-15. **Format für Freigaben und Aussagen entscheiden:** 1Sat-Inschrift oder PushDrop. PushDrop hält Datenfelder an einem Schlüssel, der Output bleibt ausgebbar, und die Overlays des SDK nutzen es, auch die UHRP-Anzeigen ([BSV Docs: How Script works – Lock data with PushDrop](https://bsvblockchain.com/docs/concepts/script/#lock-data-with-pushdrop)). Reine, nicht ausgebbare Daten: `OP_FALSE OP_RETURN` ([Scripts that carry data](https://bsvblockchain.com/docs/concepts/script/#scripts-that-carry-data)). Hinweise aus dem [BSV AI Toolkit – 1Color tokens](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/tokens-1color.md): 1Color (BRC-162) ist der Standard für **austauschbare** Token und passt daher nicht für einzelne Freigaben; `@bsv/simple` erzeugt mit `createToken` PushDrop-Token. Das BRC-162-Muster `<Daten> OP_2DROP <beliebiges Script>` zeigt, wie BCAFS-Daten (z. B. `object_id`, `holder`) vor ein Lease-Script gestellt werden können.
+12. Lease-Script (RFC-0405) als ts-sdk-Template (Alternativen: Rúnar, sCrypt, Bitcoin-SX), Grundlage `boilerplate/contracts/cltv.scrypt`.
+13. **Chunk-Speicherung in Containern:** Ein verschlüsselter Chunk hat 4 136 Byte und belegt einzeln gespeichert zwei 4-KiB-Blöcke einer SSD. Chunks einer Version deshalb gebündelt in Container-Dateien ablegen (vgl. `container_hash`, RFC-0105 geplant); Format festlegen. Einrichtung des Entwicklungsrechners: [docs/Entwicklungsrechner-Linux.md](../../docs/Entwicklungsrechner-Linux.md).
+14. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
+15. WebAuthn-PRF in Browser-Erweiterungen prüfen.
+16. **Format für Freigaben und Aussagen entscheiden:** 1Sat-Inschrift oder PushDrop. PushDrop hält Datenfelder an einem Schlüssel, der Output bleibt ausgebbar, und die Overlays des SDK nutzen es, auch die UHRP-Anzeigen ([BSV Docs: How Script works – Lock data with PushDrop](https://bsvblockchain.com/docs/concepts/script/#lock-data-with-pushdrop)). Reine, nicht ausgebbare Daten: `OP_FALSE OP_RETURN` ([Scripts that carry data](https://bsvblockchain.com/docs/concepts/script/#scripts-that-carry-data)). Hinweise aus dem [BSV AI Toolkit – 1Color tokens](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/tokens-1color.md): 1Color (BRC-162) ist der Standard für **austauschbare** Token und passt daher nicht für einzelne Freigaben; `@bsv/simple` erzeugt mit `createToken` PushDrop-Token. Das BRC-162-Muster `<Daten> OP_2DROP <beliebiges Script>` zeigt, wie BCAFS-Daten (z. B. `object_id`, `holder`) vor ein Lease-Script gestellt werden können.
 
 ### Pflege
 
-16. Alte Branches auf GitHub löschen: `fix/konsistenz-und-testvektoren`, `ccr-56c8c62e-525ai4`.
-17. `Kernel-Module/Readme.md`, offener Punkt 6: Platzhalter des Maintainers.
+17. Alte Branches auf GitHub löschen: `fix/konsistenz-und-testvektoren`, `ccr-56c8c62e-525ai4`.
+18. `Kernel-Module/Readme.md`, offener Punkt 6: Platzhalter des Maintainers.
 
 ---
 

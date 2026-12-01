@@ -29,3 +29,4 @@ in eigenständige Schichten.
 - Referenzarchitektur
 - Datenflüsse
 - Zustandsmodelle
+- [Entwicklungsrechner unter Linux](Entwicklungsrechner-Linux.md) – Einrichtung für die Arbeit an BCAFS
