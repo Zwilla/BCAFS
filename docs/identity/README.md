@@ -20,3 +20,7 @@ Nachweise statt Offenlegung.
 - Wohnsitznachweis
 - Gerätebindung
 - 
+
+## Konzepte
+
+- [Registrierung post-quantensicherer Schlüssel auf BSV](PQ-Schluessel-Registrierung.md) – lokal erzeugter ML-DSA-65-Schlüssel, doppelt signiert, als PushDrop verankert, Widerruf durch Ausgeben

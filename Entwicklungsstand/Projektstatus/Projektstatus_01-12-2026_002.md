@@ -74,6 +74,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 9. RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“ – auf Basis von BRC-369 (Schlüssel-Zusage `key_digest`, Prüfreihenfolge, Übergabe nach BRC-78); offene Fragen im [Vergleich](../../docs/vergleich/BRC-369-und-BCAFS.md), Abschnitt 6.
 10. RFC-0105 „Lieferweg UHRP“.
 11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
+11a. Registrierung post-quantensicherer Schlüssel: Skizze [docs/identity/PQ-Schluessel-Registrierung.md](../../docs/identity/PQ-Schluessel-Registrierung.md); Kandidat für eine eigene BRC.
 
 ### Technik
 
