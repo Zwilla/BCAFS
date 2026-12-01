@@ -74,13 +74,14 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 ### Technik
 
 12. Lease-Script (RFC-0405) in sCrypt, Grundlage `boilerplate/contracts/cltv.scrypt`.
-13. Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` an aktuellem SV Node / Teranode bestätigen.
+13. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
 14. WebAuthn-PRF in Browser-Erweiterungen prüfen.
+15. **Format für Freigaben und Aussagen entscheiden:** 1Sat-Inschrift oder PushDrop. PushDrop hält Datenfelder an einem Schlüssel, der Output bleibt ausgebbar, und die Overlays des SDK nutzen es, auch die UHRP-Anzeigen ([BSV Docs: How Script works – Lock data with PushDrop](https://bsvblockchain.com/docs/concepts/script/#lock-data-with-pushdrop)). Reine, nicht ausgebbare Daten: `OP_FALSE OP_RETURN` ([Scripts that carry data](https://bsvblockchain.com/docs/concepts/script/#scripts-that-carry-data)).
 
 ### Pflege
 
-15. Alte Branches auf GitHub löschen: `fix/konsistenz-und-testvektoren`, `ccr-56c8c62e-525ai4`.
-16. `Kernel-Module/Readme.md`, offener Punkt 6: Platzhalter des Maintainers.
+16. Alte Branches auf GitHub löschen: `fix/konsistenz-und-testvektoren`, `ccr-56c8c62e-525ai4`.
+17. `Kernel-Module/Readme.md`, offener Punkt 6: Platzhalter des Maintainers.
 
 ---
 
