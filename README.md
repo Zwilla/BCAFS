@@ -184,7 +184,7 @@ Jede Version hat ihre eigene, inhaltsbasierte ObjectID (siehe [RFC-0102](RFC/RFC
 
 # BCAFS und Zahlungen
 
-BCAFS kann mit Zahlungsprotokollen wie x402 kombiniert werden.
+BCAFS kann mit Zahlungsprotokollen wie x402 oder BRC-121 (HTTP 402 auf BSV, [BSV Docs](https://bsvblockchain.com/docs/concepts/architecture/#how-an-api-charges-for-a-request)) kombiniert werden. Zahlungen sind nicht Teil des Dateisystem-Kerns (siehe [RFC-0402](RFC/RFC-0402.md)).
 
 Dann entsteht:
 

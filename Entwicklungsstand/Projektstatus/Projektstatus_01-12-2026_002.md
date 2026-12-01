@@ -39,8 +39,9 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
 | Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft | Lease-Script in sCrypt fehlt |
-| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals vorgesehen |
-| Locator | 🟡 Konzept | **über UHRP vorgesehen** (ts-sdk `StorageDownloader`, Overlay `ls_uhrp`); RFC-0105 geplant |
+| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 15); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
+| Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |
 | Browser-Erweiterung | 🟡 Konzept | Chrome zuerst, Safari mit Xcode |
 | Sitzungs-IDs (BCA) | 🟡 Konzept | Nutzungsrechte offen (Issue #5) |
