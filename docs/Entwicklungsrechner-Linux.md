@@ -41,7 +41,7 @@ Weniger reicht auch: Für BCAFS genügen 8 Kerne, 16 GB RAM und eine SSD. Die Gr
 
 - **Vollverschlüsselung (LUKS2)** für beide SSDs. Auf diesem Rechner liegen Schlüssel, Testdaten und Wallet-Dateien.
 - **Die zweite SSD ist keine Sicherung.** Sicherungen gehören auf ein externes Laufwerk oder einen anderen Rechner.
-- **Hinweis zu Chunks:** SSDs arbeiten in 4-KiB-Blöcken. Ein verschlüsselter BCAFS-Chunk ist 4 136 Byte groß (24 Byte Nonce + 4 096 + 16 Byte Tag, RFC-0101) und belegt einzeln gespeichert zwei Blöcke. Für Tests mit vielen Chunks lieber Container-Dateien verwenden (siehe Projektstatus).
+- **Hinweis zu Chunks:** SSDs arbeiten in 4-KiB-Blöcken. Ein verschlüsselter BCAFS-Chunk ist 4 112 Byte groß (4 096 + 16 Byte Tag, RFC-0101 v2.0) und belegt einzeln gespeichert zwei Blöcke. Für Tests mit vielen Chunks lieber Container-Dateien verwenden (siehe Projektstatus).
 
 Ordner auf SSD 2 anlegen:
 
@@ -76,16 +76,15 @@ sudo apt install -y \
   pkg-config cmake meson ninja-build \
   linux-headers-$(uname -r) dkms mokutil \
   fuse3 libfuse3-dev \
-  libssl-dev libsodium-dev libsecp256k1-dev \
+  libssl-dev libsecp256k1-dev \
   python3 \
   qemu-system-x86 virtme-ng
 ```
 
 | Paket | Wofür |
 |---|---|
-| `libsodium-dev` | XChaCha20-Poly1305 für die Chunk-Pipeline in C (`crypto_aead_xchacha20poly1305_ietf_*`) |
 | `libsecp256k1-dev` | Schlüssel und Signaturen (secp256k1, wie BSV) |
-| `libssl-dev` | SHA-256, HKDF |
+| `libssl-dev` | SHA-256, HKDF, AES-256-GCM für die Chunk-Pipeline in C (`EVP_aes_256_gcm`) |
 | `libfuse3-dev` | `bcafs-fuse` |
 | `linux-headers`, `dkms`, `mokutil` | Kernel-Modul `bcafs.ko` bauen und signieren |
 | `virtme-ng`, `qemu-system-x86` | Kernel-Modul in einer VM testen statt auf dem eigenen System |

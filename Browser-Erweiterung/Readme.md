@@ -253,7 +253,7 @@ Vorbild ist das HUSKY Web-Tool „Husky Hybrid Encryptor“ (`HUSKY/scratchpad/W
 
 ```text
 CEK         = 32 Byte Zufall (oder bei Lieferungen: der DEK)
-Daten       → XChaCha20-Poly1305 mit CEK, Header als AAD gebunden
+Daten       → AES-256-GCM nach RFC-0101 v2.0 (Chunks, IV = salt ‖ index)
 
 E           = frisches Einmal-Schlüsselpaar (secp256k1)
 Z           = ECDH( E_privat, S_öffentlich )
@@ -282,7 +282,7 @@ Ohne Touch ID kommt der PRF-Wert nicht aus der Secure Enclave. Auch dieser Wrap 
 |---|---|
 | Kurve P-256 (WebCrypto) | **secp256k1** (wie BSV und BCA), z. B. über ts-sdk (ECIES, BRC-78 `EncryptedMessage` mit frischem Absender-Schlüssel) |
 | HKDF-Kontexte `husky:v1:data-key`, `husky:v1:wrap-key` | eigene Kontexte `bcafs:v1:session-wrap`, `bcafs:v1:passkey-wrap`, damit Schlüssel beider Systeme nie verwechselt werden |
-| Daten mit AES-GCM | Chunks mit XChaCha20-Poly1305 nach RFC-0101; AES-GCM nur für den Wrap |
+| Daten mit AES-GCM | ebenfalls AES-256-GCM, aber im Chunk-Format nach RFC-0101 v2.0 (kompatibel mit BRC-369) |
 | Weg über Metanet/BSV Desktop (`/encrypt` mit `counterparty: "self"`) | entfällt im Normalfall (Handy offline); optional für Desktop-Nutzer |
 
 Hinweis: Die HUSKY-**App** (`HUSKY/src/app/services/crypto/encryption.service.ts`) wendet beim Empfänger-Wrap kein HKDF an (das erzeugte `salt` bleibt ungenutzt) und bildet den PRF-Wrap-Schlüssel als `PRF ⊕ salt1 ⊕ salt2`. Das **Web-Tool** macht beides korrekt mit HKDF. BCAFS folgt dem Web-Tool.

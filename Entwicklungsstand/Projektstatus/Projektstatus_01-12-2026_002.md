@@ -28,6 +28,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Zeitlich begrenzte Freigabe | **RFC-0405** (Draft v0.2): Lease mit Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte |
 | Zahlungen | RFC-0402 als optionale Erweiterung gekennzeichnet; Kaufablauf ausgelagert nach `docs/payments/Kauf-per-Bestellvertrag.md` |
 | BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) (noch offen; die `PATENTS`-Erklärung der BSV Association deckt BCA nicht ab) |
+| Verschlüsselung | **RFC-0101 v2.0: AES-256-GCM**, IV = `salt ‖ index`, kein AAD, Schlüssel-Zusage `key_digest`; Chiffrat byte-identisch mit BRC-369 (Testvektoren von BRC-369 nachgerechnet, eigene Vektoren mit `@bsv/sdk` gegengeprüft); RFC-0100 v1.4 mit neuen Pflichtfeldern |
 | Vergleich mit BRC-369 | [docs/vergleich/BRC-369-und-BCAFS.md](../../docs/vergleich/BRC-369-und-BCAFS.md): RFC-0404 soll auf BRC-369 aufbauen; RFC-0405 v0.9 mit neuem DEK pro Version und Hinweis zu BRC-234 |
 | Beitrag zum BSV-Ökosystem | Korrektur der Opcode-Tabelle von BRC-106 eingereicht: [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392) |
 
@@ -64,7 +65,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 4. Merkle-Baum ab 2 Chunks festlegen (RFC-0101 §10).
 5. Widerspruch Merkle-Pflicht RFC-0100 §11 / RFC-0101 §10.
-6. HKDF-Parameter eindeutig festlegen (RFC-0101 §5).
+6. ~~HKDF-Parameter festlegen~~ – entfällt mit RFC-0101 v2.0.
 7. Leere Datei: `merkle_root` bei 0 Chunks.
 8. RFC-0001: `valid_from`, `valid_until`, `exclusive` in `GRANT_ACCESS` (aus RFC-0405).
 
@@ -77,7 +78,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 ### Technik
 
 12. Lease-Script (RFC-0405): BCAFS-Lease-Template auf Basis des Deadline-Gates aus [BRC-215](https://github.com/bsv-blockchain/BRCs/blob/master/scripts/0215.md) plus Output-Bindung `OUT_O`; Bytes, Testvektoren, Testnet-Test; ggf. als eigene BRC einreichen.
-13. **Chunk-Speicherung in Containern:** Ein verschlüsselter Chunk hat 4 136 Byte und belegt einzeln gespeichert zwei 4-KiB-Blöcke einer SSD. Chunks einer Version deshalb gebündelt in Container-Dateien ablegen (vgl. `container_hash`, RFC-0105 geplant); Format festlegen. Einrichtung des Entwicklungsrechners: [docs/Entwicklungsrechner-Linux.md](../../docs/Entwicklungsrechner-Linux.md).
+13. **Chunk-Speicherung in Containern:** Ein verschlüsselter Chunk hat 4 112 Byte (RFC-0101 v2.0) und belegt einzeln gespeichert zwei 4-KiB-Blöcke einer SSD. Chunks einer Version deshalb gebündelt in Container-Dateien ablegen (vgl. `container_hash`, RFC-0105 geplant); Format festlegen. Einrichtung des Entwicklungsrechners: [docs/Entwicklungsrechner-Linux.md](../../docs/Entwicklungsrechner-Linux.md).
 14. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
 15. WebAuthn-PRF in Browser-Erweiterungen prüfen.
 16. **Format für Freigaben und Aussagen entscheiden:** 1Sat-Inschrift oder PushDrop. PushDrop hält Datenfelder an einem Schlüssel, der Output bleibt ausgebbar, und die Overlays des SDK nutzen es, auch die UHRP-Anzeigen ([BSV Docs: How Script works – Lock data with PushDrop](https://bsvblockchain.com/docs/concepts/script/#lock-data-with-pushdrop)). Reine, nicht ausgebbare Daten: `OP_FALSE OP_RETURN` ([Scripts that carry data](https://bsvblockchain.com/docs/concepts/script/#scripts-that-carry-data)). Hinweise aus dem [BSV AI Toolkit – 1Color tokens](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/tokens-1color.md): 1Color (BRC-162) ist der Standard für **austauschbare** Token und passt daher nicht für einzelne Freigaben; `@bsv/simple` erzeugt mit `createToken` PushDrop-Token. Das BRC-162-Muster `<Daten> OP_2DROP <beliebiges Script>` zeigt, wie BCAFS-Daten (z. B. `object_id`, `holder`) vor ein Lease-Script gestellt werden können.

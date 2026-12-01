@@ -249,8 +249,8 @@ Off-Chain:
 | RFC | Titel | Status |
 |---|---|---|
 | [RFC-0001](RFC/RFC-0001.md) | BCAFS Kernprotokoll | Review Candidate |
-| [RFC-0100](RFC/RFC-0100.md) | Manifest Format | FINAL v1.3 |
-| [RFC-0101](RFC/RFC-0101.md) | Chunk Format | FINAL v1.0 |
+| [RFC-0100](RFC/RFC-0100.md) | Manifest Format | FINAL v1.4 |
+| [RFC-0101](RFC/RFC-0101.md) | Chunk Format (AES-256-GCM, kompatibel mit BRC-369) | FINAL v2.0 |
 | [RFC-0102](RFC/RFC-0102.md) | Content Addressing | FINAL v1.0 |
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |

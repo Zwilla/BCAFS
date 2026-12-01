@@ -16,7 +16,7 @@ Konventionen im Beispiel:
 - `hash`: SHA-256 über die Bytes des Segments, Hex lowercase (wie RFC-0100).
 - `range`: absolute Byte-Offsets in der Datei, halboffen `[start, end)`. Die Segmente liegen lückenlos hintereinander und decken die ganze Datei ab (`0` bis `size`).
 - `content_hash`: SHA-256 über die gesamte Datei (RFC-0100 §15).
-- `merkle_root`: `null`. Der Merkle-Root wird nach RFC-0101 über die **verschlüsselten** Chunks gebildet und hängt von der zufälligen Nonce ab. Außerdem ist die Baumkonstruktion ab 2 Chunks noch offen (siehe [Testvektoren-0100-0102.md](../RFC/Testvektoren-0100-0102.md), „Offene Punkte“).
+- `merkle_root`: `null`. Der Merkle-Root wird nach RFC-0101 über die **verschlüsselten** Chunks gebildet und hängt vom DEK und vom Salt der Datei ab, die dieses Beispiel nicht festlegt. Außerdem ist die Baumkonstruktion ab 2 Chunks noch offen (siehe [Testvektoren-0100-0102.md](../RFC/Testvektoren-0100-0102.md), „Offene Punkte“).
 
 Die Werte gelten für `aa_bcafs_object.h` im Stand von Commit `daa4014`. Wer den Header ändert, muss das Manifest neu berechnen.
 

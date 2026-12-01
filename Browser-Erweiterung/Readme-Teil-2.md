@@ -45,9 +45,9 @@ Egal woher die Bytes kommen:
 ## 7. Entschlüsseln und Anzeigen
 
 ```text
-pro Chunk: ChunkKey = HKDF(DEK, "BCAFS-CHUNK", uint32_be(index))
-           AAD gemäß RFC-0101 §7
-           XChaCha20-Poly1305 entschlüsseln
+DEK gegen key_digest prüfen (RFC-0101 §6)
+K = SHA-256("metanet keyed content symmetric v1" || DEK)   (RFC-0101 §5)
+pro Chunk: AES-256-GCM entschlüsseln, IV = salt || uint64_be(index)   (RFC-0101 §7)
 Klartext nur im Arbeitsspeicher → Viewer-Tab
 ```
 
@@ -161,8 +161,7 @@ Bewusst nicht: dauerhaft `<all_urls>`, `externally_connectable` mit `"*"` (Fehle
 
 | Baustein | Quelle |
 |---|---|
-| SHA-256, HKDF, HMAC, AES-256-GCM (Wraps) | WebCrypto |
-| XChaCha20-Poly1305 | nicht in WebCrypto → geprüfte Bibliothek mitliefern (z. B. `@noble/ciphers`) |
+| SHA-256, HKDF, HMAC, AES-256-GCM (Chunks und Wraps) | WebCrypto, keine Zusatzbibliothek nötig |
 | secp256k1-ECDH für Empfänger-Wraps, BCA-Prüfung | ts-sdk (nur öffentliche Operationen im Browser) |
 | Passkey-PRF | WebAuthn (`prf`-Erweiterung) |
 | QR erzeugen und lesen | mitgelieferte Bibliothek |
@@ -177,7 +176,7 @@ Browser-Erweiterung/
  │   ├─ qr/          Sitzungs-QR, Öffnen-QR, Kamera
  │   ├─ viewer/      PDF, Bild, Sandbox für Webseiten
  │   ├─ wrap/        Empfänger-Wrap an S, Passkey-Wrap (Muster HUSKY Web-Tool)
- │   └─ bcafs/       Manifest, Chunks, Hash, XChaCha20-Poly1305, BCA-Prüfung
+ │   └─ bcafs/       Manifest, Chunks, Hash, AES-256-GCM, BCA-Prüfung
  ├─ chrome/          manifest.json, Chrome Web Store
  └─ safari/          Xcode-Projekt (safari-web-extension-converter)
 ```

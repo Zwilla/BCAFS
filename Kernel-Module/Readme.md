@@ -115,7 +115,7 @@ Bei `REVOKE_ACCESS` oder `TRANSFER_OBJECT` entfernt `bcafsd` den Schlüssel (`ke
 | `created` / `modified` | `ctime` / `mtime` | RFC3339 → Unix-Zeit |
 | Owner (secp256k1-Pubkey) | `uid`/`gid` per Mount-Option | Linux-Rechte sind nur Darstellung, maßgeblich ist das History Book |
 
-Gespeicherte Chunks sind 24 + 4096 + 16 = 4136 Byte groß (Nonce + Ciphertext + Tag, RFC-0101). Sie passen also **nicht** in eine Page. Das Modul liest sie in einen eigenen Puffer und entschlüsselt in die Ziel-Page.
+Gespeicherte Chunks sind 4096 + 16 = 4112 Byte groß (Ciphertext + Tag, RFC-0101 v2.0). Sie passen also **nicht** in eine Page. Das Modul liest sie in einen eigenen Puffer und entschlüsselt in die Ziel-Page.
 
 ---
 
@@ -125,10 +125,10 @@ Gespeicherte Chunks sind 24 + 4096 + 16 = 4136 Byte groß (Nonce + Ciphertext + 
 1. chunk_index = Seitenindex
 2. chunk_hash  = Manifest.chunks[chunk_index]
 3. Chunk-Datei aus dem Chunk-Speicher lesen (fehlt? → FETCH_CHUNK an bcafsd)
-4. SHA-256(nonce || ciphertext || tag) == chunk_hash ?   sonst: -EIO
-5. ChunkKey = HKDF(DEK, "BCAFS-CHUNK", uint32_be(chunk_index))
-6. AAD      = gemäß RFC-0101 §7
-7. XChaCha20-Poly1305 entschlüsseln                     sonst: -EBADMSG
+4. SHA-256(ciphertext || tag) == chunk_hash ?           sonst: -EIO
+5. K  = beim Öffnen der Datei einmal aus dem DEK (RFC-0101 §5), DEK vorher gegen key_digest geprüft
+6. IV = salt || uint64_be(chunk_index)                  (RFC-0101 §7)
+7. AES-256-GCM entschlüsseln, kein AAD                  sonst: -EBADMSG
 8. Klartext in die Page, Rest der letzten Page mit Nullen füllen
 ```
 
@@ -137,8 +137,7 @@ Alle Bausteine aus Schritt 4–7 bringt der Kernel mit:
 | Baustein | Kernel |
 |---|---|
 | SHA-256 | Crypto API / `lib/crypto` |
-| HKDF-SHA256 | vorhanden (u. a. von `fscrypt` genutzt) |
-| XChaCha20-Poly1305 | `xchacha20poly1305_decrypt()` in `lib/crypto` (auch von WireGuard genutzt) |
+| AES-256-GCM | Crypto API, Algorithmus `gcm(aes)` (u. a. von IPsec und kTLS genutzt), mit AES-Hardware der CPU |
 
 ---
 
@@ -229,7 +228,7 @@ Ein FUSE-Dateisystem (`bcafs-fuse`) läuft vollständig im Userspace und ist sch
 ## 11. Offene Punkte
 
 1. **Merkle-Baum ab 2 Chunks** ist in RFC-0101 noch nicht festgelegt (siehe [Testvektoren-0100-0102.md](../RFC/Testvektoren-0100-0102.md), „Offene Punkte“). Bis dahin prüft das Modul nur die einzelnen `chunk_hash`-Werte.
-2. **HKDF-Parameter:** Welche Werte genau als Salt und Info in `HKDF(DEK, "BCAFS-CHUNK", …)` eingehen, muss RFC-0101 eindeutig festlegen.
+2. ~~HKDF-Parameter~~ – entfällt mit RFC-0101 v2.0 (ein Schlüssel pro Datei, IV aus Salt und Index).
 3. **Große Dateien** (> 1024 Chunks, Chunk-Manifest nach RFC-0101 §11): Laden auf Abruf statt vollständig.
 4. **Inode-Nummern:** Kollisionsbehandlung beim Kürzen des Hashes auf 64 Bit.
 5. **Andere Seitengrößen:** Systeme mit 16-KiB- oder 64-KiB-Pages (z. B. manche ARM64-Systeme) brauchen mehrere Chunks pro Page.

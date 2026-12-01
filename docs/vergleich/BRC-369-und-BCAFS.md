@@ -1,6 +1,6 @@
 # BRC-369 und BCAFS – Vergleich
 
-**Stand: 1. Dezember 2026** · Verglichen: [BRC-369 „Keyed Content and Conditional Key Release“](https://github.com/bsv-blockchain/BRCs/blob/master/peer-to-peer/0369.md) (Crumbs, Elon Moist, Ty Everett, Deggen; gemergt am 28. August 2026, PR #233) mit [RFC-0101](../../RFC/RFC-0101.md), [RFC-0402](../../RFC/RFC-0402.md), [RFC-0405](../../RFC/RFC-0405.md) und der geplanten RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“.
+**Stand: 1. Dezember 2026** (nach RFC-0101 v2.0 aktualisiert) · Verglichen: [BRC-369 „Keyed Content and Conditional Key Release“](https://github.com/bsv-blockchain/BRCs/blob/master/peer-to-peer/0369.md) (Crumbs, Elon Moist, Ty Everett, Deggen; gemergt am 28. August 2026, PR #233) mit [RFC-0101](../../RFC/RFC-0101.md), [RFC-0402](../../RFC/RFC-0402.md), [RFC-0405](../../RFC/RFC-0405.md) und der geplanten RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“.
 
 ---
 
@@ -36,10 +36,10 @@ Die Grundhaltung ist also dieselbe. Das spricht dafür, BRC-369 zu nutzen statt 
 
 | Thema | BRC-369 | BCAFS | Folge |
 |---|---|---|---|
-| Verfahren | AES-256-GCM | XChaCha20-Poly1305 (RFC-0101 §6) | nicht byte-kompatibel |
-| IV/Nonce | fest: `salt (4 B) ‖ i (8 B)` | zufällig, 24 Byte, im Chunk gespeichert | nicht byte-kompatibel |
-| Schlüssel pro Stück | ein Schlüssel für alle Segmente | `ChunkKey = HKDF(DEK, …, index)` (RFC-0101 §5) | |
-| Hash über | **das ganze** Chiffrat (`content.hash`) | **jeden** Chunk, dazu Merkle-Wurzel | BCAFS kann einzelne Chunks prüfen, BRC-369 nicht |
+| Verfahren | AES-256-GCM | v1.0: XChaCha20-Poly1305 → **v2.0: AES-256-GCM** | seit RFC-0101 v2.0 byte-kompatibel |
+| IV/Nonce | fest: `salt (4 B) ‖ i (8 B)` | v1.0: zufällig, 24 Byte → v2.0: wie BRC-369 | seit v2.0 gleich |
+| Schlüssel pro Stück | ein Schlüssel für alle Segmente | v1.0: HKDF pro Chunk → v2.0: ein Schlüssel pro Datei | seit v2.0 gleich |
+| Hash über | **das ganze** Chiffrat (`content.hash`) | jeden Chunk, Merkle-Wurzel **und** seit v2.0 das ganze Chiffrat (`cipher_hash`) | BCAFS kann zusätzlich einzelne Chunks prüfen |
 | Schlüssel aufbewahrt | beim Verleger und bei benannten Freigebenden | beim Eigentümer, gewrappt im Secure Element / Passkey (RFC-0101 §4) | BCAFS schützt den Schlüssel stärker |
 | Schlüssel-Zusage | **ja**, `key.digest` vor jedem Empfänger (§2.2) | **nein** | Lücke in BCAFS |
 | Freigabe an Dritte | BRC-78 + BRC-42, Protokoll `keyed content release` (§5.2) | nicht festgelegt | Lücke in BCAFS |
@@ -95,7 +95,6 @@ Wer einen DEK einmal erhalten hat, behält ihn. Daraus folgt für RFC-0405:
 
 ## 5. Was BCAFS nicht übernehmen sollte
 
-- **AES-256-GCM statt XChaCha20-Poly1305:** RFC-0101 ist FINAL. Ein Wechsel nur wegen BRC-369 lohnt sich nicht. Für Freigaben reicht es, dass beide Seiten denselben DEK und dieselbe Prüfreihenfolge nutzen.
 - **Benannte Freigebende, die den Schlüssel halten (§6):** BCAFS hält den DEK im Secure Element des Eigentümers. Ein Dienst, der den DEK dauerhaft hält, ist genau die Schwäche, die BRC-369 in §9 selbst beschreibt. Für BCAFS höchstens als Option, mit Hinweis auf dieses Risiko.
 - **Preis- und Zahlungsprofil (§7):** gehört nicht in den BCAFS-Kern („Dateisystem, keine Bank“). Wer verkaufen will, nutzt BRC-369 §7 direkt; BCAFS verweist darauf über `settlement_ref`.
 
@@ -114,7 +113,7 @@ Begründung zum Pflichtfeld: Die Zusage steht ab dem ersten Tag fest und ist fü
 
 Begründung zum eigenen Namen: `keyed content release` setzt nach BRC-369 §5.2 einen `keyID` aus der `content id` eines BRC-369-Descriptors voraus. BCAFS-Objekte haben im Kern keinen solchen Descriptor. Die optionale Erweiterung nutzt für ihre Export-Objekte den Namen aus BRC-369.
 
-**Noch offen:** ob RFC-0101 auf das Segmentformat von BRC-369 (AES-256-GCM) umgestellt wird. Dann bräuchte die Erweiterung keine zweite Kopie. Abwägung im Gespräch vom 1. Dezember 2026; Entscheidung folgt.
+**Verschlüsselung:** RFC-0101 wird auf das Segmentformat von BRC-369 umgestellt (**AES-256-GCM**, entschieden am 1. Dezember 2026). Umgesetzt in [RFC-0101 v2.0](../../RFC/RFC-0101.md): Das Chiffrat ist byte-identisch mit BRC-369, die optionale Erweiterung braucht keine zweite Kopie, nur den Descriptor. Die frühere Einschätzung („Wechsel lohnt sich nicht“) ist damit überholt.
 
 ---
 
