@@ -1,0 +1,64 @@
+# Testumgebungen
+
+Gegenproben und Interpreter-Tests für die BCAFS-RFCs. Jede Umgebung prüft eine Aussage aus einem RFC mit einer **zweiten, unabhängigen** Implementierung oder mit einem echten Script-Interpreter.
+
+Die Testvektoren selbst erzeugt `tools/testvektoren.py` (Python, Paket `cryptography`). Die Umgebungen hier rechnen sie mit anderem Code nach.
+
+## Einrichten
+
+```bash
+cd Testumgebungen
+npm install            # installiert @bsv/sdk 4.2.1 (siehe package.json)
+```
+
+Voraussetzung: Node.js 22 oder neuer. Für `brc-106-opcodes` nur `bash` und `curl`.
+
+## Übersicht
+
+| Ordner | Prüft | Aufruf | Ergebnis (2. Dezember 2026) |
+|---|---|---|---|
+| `aes-gegenprobe/` | RFC-0101 §5–§9: Chunk-Verschlüsselung mit AES-256-GCM, IV = `salt ‖ index`, `chunk_hash`, `cipher_hash` | `node aes-gegenprobe/cross.mjs` | identisch mit TV-0101-001 und TV-0101-002 |
+| `merkle-gegenprobe/` | RFC-0101 §10: Merkle-Baum nach RFC 6962 | `node merkle-gegenprobe/merkle_cross.mjs` | identisch mit TV-0101-001, -002, -004 und den Referenzwurzeln von Certificate Transparency |
+| `pushtx-interpreter/` | RFC-0405 §5.5: OP_PUSH_TX-Makros im Interpreter `Spend` aus `@bsv/sdk` | `node pushtx-interpreter/pushtx_spend.mjs MAKROS.sx [LÄUFE]` | siehe unten |
+| `brc-106-opcodes/` | Opcode-Namen in Node und SDKs (Grundlage für [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392)) | `bash brc-106-opcodes/opcode_vergleich.sh` | Node v1.2.3, TS-, Go- und Py-SDK für `0xb1`–`0xbc` und `0xf9`–`0xff` |
+
+## Erwartete Werte
+
+**`aes-gegenprobe`** (vergleichen mit `RFC/Testvektoren-0100-0102.md`):
+
+```text
+Hallo Welt  chunk_hash[0] = cipher_hash = b4098793e6ed240711f65749eddafcc6e8425603f503a9b42be4c37433e4f5c9
+10500       cipher_hash   = 6f71d13b090f5abeaf2118a5641cc3fdaa1c64eb4dfc24e7f64d4a1c26b7dd27
+blob0 (Hallo Welt)        = 3cabcbf4b23ef6317ff25880ba961ab5212fa2875df51e3daf1a
+```
+
+**`merkle-gegenprobe`**:
+
+```text
+10     merkle_root = 0cfadbf9e54651656c9273fa38c143b72d5b05028cb3334a3adfc4e627d50c8d
+10500  merkle_root = e05fe0bb39bbdeb656aa85b86c382520484a810f808ac00c09aaa6cb855aeff7
+0      merkle_root = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+ct8 = 5dc9da79a70659a9ad559cb701ded9a2ab9d823aad2f4960cfe370eff4604328   (Referenz Certificate Transparency)
+```
+
+## `pushtx-interpreter`
+
+Das Skript übersetzt SX-Makros in Bitcoin Script, baut für jeden Lauf eine Transaktion mit zufälliger Herkunft und zufälligem `nLockTime`, legt das echte Preimage (BIP-143, Sighash `0x41`) in das Unlocking-Script und lässt `Spend` aus `@bsv/sdk` entscheiden. Getestet werden `nVersion = 1` und `nVersion = 2` (Relax) sowie manipulierte Preimages (ein Bit in `nLockTime` gekippt).
+
+**Die Makros selbst liegen nicht im Repository.** Sie stammen von Brendan Lee (RFC-0405, Quelle 14); eine Lizenz ist noch nicht angegeben. Wer sie hat, legt sie als `.sx`-Datei ab und übergibt den Pfad. Format: Blöcke `#name` … `end`.
+
+Ergebnis vom 2. Dezember 2026 (je 500 bis 1 000 Läufe, Einzelheiten in RFC-0405 §5.5, Fußnote ³):
+
+| Makro | `nVersion = 1` | `nVersion = 2` |
+|---|---|---|
+| `signCtxLowS` | ~1/2 gültig (nicht minimal kodierte Zahl nach `00 cat`) | immer gültig |
+| `signCtxLowS` mit `00 cat bin2num 1add` | **immer gültig** | immer gültig |
+| `signCtxAll`, `signCtx4Byte`, `signCtx2Byte` | ungültig (brauchen Relax) | immer gültig |
+| `signCtx1Byte` | ungültig | ~1/2⁸ Fehler |
+| `signCtxMinimal` | ~1/4 gültig | ~1/4 gültig |
+
+Manipulierte Preimages wurden in allen Fällen abgelehnt.
+
+## Grundsatz
+
+Jede neue Aussage über Bytes, Hashes oder Scripts in einem RFC bekommt hier eine Gegenprobe (vgl. Guardrail G-30 im [BSV AI Toolkit](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/guardrails.yaml): gegen eine zweite, unabhängige Implementierung prüfen).

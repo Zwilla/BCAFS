@@ -1,7 +1,7 @@
 // pushtx_spend.mjs – runs SX OP_PUSH_TX macros (e.g. Brendan Lee's signCtx*) in the
 // @bsv/sdk interpreter (Spend) against real BIP-143 preimages, for nVersion 1 and 2,
 // plus a tamper test (one bit of nLockTime flipped inside the pushed preimage).
-// Usage:  npm i @bsv/sdk && node tools/pushtx_spend.mjs MACROS.sx [RUNS]
+// Usage:  cd Testumgebungen && npm install && node pushtx-interpreter/pushtx_spend.mjs MACROS.sx [RUNS]
 // Result for RFC-0405 §5.5, footnote 3 (2 December 2026, @bsv/sdk 4.2.1).
 import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'

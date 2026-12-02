@@ -1,0 +1,9 @@
+{
+  "name": "bcafs-testumgebungen",
+  "private": true,
+  "type": "module",
+  "description": "Gegenproben und Interpreter-Tests für die BCAFS-RFCs",
+  "dependencies": {
+    "@bsv/sdk": "4.2.1"
+  }
+}
