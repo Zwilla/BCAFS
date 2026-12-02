@@ -71,7 +71,7 @@ Das ist direkt die Antwort auf zwei offene BCAFS-Themen:
 - **Notfall-Transfer / Schlüsselverlust:** Ein Recovery-Zweig am Lease- oder History-Output gibt dem Eigentümer `O` nach einer langen absoluten Frist den Zugriff zurück, ohne Mitwirkung Dritter.
 - **Hängende Freigabe:** Reagiert `U` bei einer 2-von-2-Verlängerung nie, fällt der Satoshi nach der Recovery-Frist an `O`.
 
-**Umgesetzt (2. Dezember 2026):** Das Lease-Template hat jetzt einen vierten Pfad `recovery` ([Lease-Template-RFC-0405.md](../../RFC/Lease-Template-RFC-0405.md) §4.3): absolute `nLockTime`-Frist `R` weit hinter `valid_until`, von der Recovery-Instanz `RA` signiert, Ziel frei wählbar (anders als `expire`, das an `O` bindet). Im Interpreter geprüft, 20/20 Testfälle, Vier-Pfad-Script 1673 Byte.
+**Umgesetzt und verlegt (2. Dezember 2026):** Der `recovery`-Zweig wurde zuerst als vierter Lease-Pfad gebaut, dann wieder entfernt: Im Lease ist er praktisch unerreichbar, weil `expire` ab `valid_until` ohne Signatur für jeden gültig ist und `R` dahinter liegt. Er lebt jetzt im History-Book-Seiten-Output ([RFC-0300](../../RFC/RFC-0300.md) §8; [Lease-Template](../../RFC/Lease-Template-RFC-0405.md) §4.3), wo er als Totmannschalter wirkt: 12/12 im Interpreter, 600 Byte.
 
 ### 4.5 Vorsignierter Recovery-Graph
 

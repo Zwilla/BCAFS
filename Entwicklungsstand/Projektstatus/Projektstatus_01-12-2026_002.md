@@ -43,9 +43,9 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
 | Chunk-Pipeline Phase 1 | ✅ Referenz | [reference/bcafs-pack](../../reference/bcafs-pack/README.md): Datei→Chunks→AES-256-GCM→Merkle→Manifest, Testvektoren reproduziert, Rundlauf |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
-| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template komplett geprüft (4 Pfade inkl. recovery, 21/21, 1673 B; recovery im Lease kaum erreichbar, siehe Lease-Template §4.3); Testnet offen |
+| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template geprüft (3 Pfade, 16/16, 1159 B); recovery aus dem Lease entfernt und ins History Book verlegt; Testnet offen |
 | Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
-| History Book | 🟡 Draft v0.1 ([RFC-0300](../../RFC/RFC-0300.md)) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| History Book | 🟡 Draft v0.2 ([RFC-0300](../../RFC/RFC-0300.md)); Seiten-Output geprüft (12/12, 600 B) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |

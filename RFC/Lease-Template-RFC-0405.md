@@ -67,21 +67,21 @@ Ergebnis (2. Dezember 2026), Lock-Script **558 Byte**:
 
 ## 4. `release` und `extend`
 
-Alle vier Pfade liegen in **einem** Locking-Script, über drei verschachtelte `OP_IF` ausgewählt:
+Alle drei Pfade liegen in **einem** Locking-Script, über zwei verschachtelte `OP_IF` ausgewählt:
 
 ```text
 OP_IF            // release
    <release>
 OP_ELSE OP_IF    // extend
    <extend>
-OP_ELSE OP_IF    // recovery
-   <recovery>
 OP_ELSE          // expire
    <expire, Abschnitt 2>
-OP_ENDIF OP_ENDIF OP_ENDIF
+OP_ENDIF OP_ENDIF
 ```
 
-Die Auswahl steht am Ende des Unlocking-Scripts: `… OP_1` wählt `release`, `… OP_1 OP_0` wählt `extend`, `… OP_1 OP_0 OP_0` wählt `recovery`, `… OP_0 OP_0 OP_0` wählt `expire`.
+Die Auswahl steht am Ende des Unlocking-Scripts: `… OP_1` wählt `release`, `… OP_1 OP_0` wählt `extend`, `… OP_0 OP_0` wählt `expire`.
+
+*(Vom 2. Dezember 2026 gab es kurzzeitig einen vierten Pfad `recovery`. Er ist wieder entfernt, siehe §4.3.)*
 
 ### 4.1 `release` (Nutzer `U` gibt vorzeitig zurück)
 
@@ -106,11 +106,13 @@ Script: `OP_2 <U> <O> OP_2 OP_CHECKMULTISIG`
 
 Reine 2-von-2-Signatur. Beide signieren die neue, verlängerte Lease-Transaktion mit `SIGHASH_ALL`; dadurch binden ihre Signaturen den neuen Output. Kein OP_PUSH_TX nötig, weil beide zustimmen müssen.
 
-### 4.3 `recovery` (Sicherheitsnetz, aus cardtable)
+### 4.3 Recovery-Baustein (nicht mehr im Lease, eingesetzt in RFC-0300)
 
-Übernommen aus cardtable (`spec/recovery-rules.md`, [Vergleich cardtable](../docs/vergleich/cardtable-und-BCAFS.md)): ein dritter Zustandszweig für den Fall, dass der normale Ablauf blockiert. Nach einer **langen absoluten Frist** `R` (weit hinter `valid_until`) darf eine vorab benannte **Recovery-Instanz** `RA` (Erbe, Notar, SESAM-Multisig) den Satoshi holen.
+**Entscheidung (2. Dezember 2026):** Der `recovery`-Zweig ist **aus dem Lease entfernt**. Er wird als Baustein für die Seiten-Outputs des History Books ([RFC-0300](RFC-0300.md) §8) weitergeführt und dort geprüft. Gründe stehen in der Korrektur unten.
 
-Unlocking: `<preimage> <0x41> <sig_RA> OP_1 OP_0 OP_0`
+Übernommen aus cardtable (`spec/recovery-rules.md`, [Vergleich cardtable](../docs/vergleich/cardtable-und-BCAFS.md)): ein Zustandszweig für den Fall, dass der normale Ablauf blockiert. Nach einer **langen absoluten Frist** `R` darf eine vorab benannte **Recovery-Instanz** `RA` (Erbe, Notar, SESAM-Multisig) den Output ausgeben.
+
+Unlocking (im Seiten-Output): `<preimage> <0x41> <sig_RA> OP_0`
 
 | Schritt | Script | Prüft |
 |---|---|---|
@@ -119,16 +121,19 @@ Unlocking: `<preimage> <0x41> <sig_RA> OP_1 OP_0 OP_0`
 | Sighash-Typ | letzte 4 Byte `== 41000000` | `SIGHASH_ALL\|FORKID` |
 | nicht final | `nSequence [-44:-40] == feffffff` | ohne das ignoriert der Konsens die `nLockTime`-Frist |
 | Recovery-Frist | `nLockTime [-8:-4] >= R` | erst ab der langen absoluten Frist |
+| Blockhöhe | `nLockTime [-8:-4] < 500000000` | kein Zeitstempel; sonst wäre ein vergangener Zeitstempel (z. B. `500000001`) größer als `R` und sofort final („type confusion“, BRC-215) |
+
+> **Korrektur (2. Dezember 2026): Die Obergrenze fehlte zunächst.** Die erste Fassung des Bausteins prüfte nur `nLockTime >= R`. Ein Test mit Zeitstempel im History-Book-Seiten-Output hat das aufgedeckt: Mit `nLockTime = 500000001` hätte `RA` die Frist `R` sofort umgehen können. Die Prüfung `< 500000000` ist jetzt Teil des Bausteins (`Testumgebungen/lib/script-lib.mjs`, `recoveryBranch`). Das frühere Vier-Pfad-Lease hatte denselben Fehler; es wurde nie eingesetzt und ist entfernt. `expire` war nicht betroffen.
 
 **Unterschied zu `expire`:** `expire` bindet den Output fest an `O` (`OUT_O`). `recovery` bindet **nicht**, `RA` wählt das Ziel frei. Die `nSequence`-Bindung ist nötig, damit der Konsens die `nLockTime`-Frist überhaupt erzwingt.
 
 > **Korrektur (2. Dezember 2026): Im Lease ist `recovery` praktisch unerreichbar.** Eine frühere Fassung begründete den Zweig mit dem Fall „`O` hat die Schlüssel zur `OUT_O`-Adresse verloren“. Das trägt nicht: `expire` braucht keine Signatur und ist ab `valid_until` für jeden gültig, und `R` liegt immer hinter `valid_until` (§4.5.1). Zwischen beiden Fristen kann also jeder `expire` auslösen; der Satoshi landet an `OUT_O`, bevor `recovery` gültig wird. `recovery` greift nur, wenn in dieser Zeit niemand `expire` sendet.
 >
-> Der Totmannschalter gehört deshalb in das History Book ([RFC-0300](RFC-0300.md) §8, §12): Dort gibt es neben dem Eigentümer keinen Zweig ohne Signatur, und dort liegt der Besitz. Im Lease ist der Satoshi nur eine Buchungsmarke; das Nutzungsrecht endet ohnehin bei `valid_until`. Ob der Zweig im Lease bleibt, ist offen (§5).
+> Der Totmannschalter gehört deshalb in das History Book ([RFC-0300](RFC-0300.md) §8, §12): Dort gibt es neben dem Eigentümer keinen Zweig ohne Signatur, und dort liegt der Besitz. Im Lease ist der Satoshi nur eine Buchungsmarke; das Nutzungsrecht endet ohnehin bei `valid_until`. Deshalb wurde der Zweig aus dem Lease entfernt; das Script schrumpft von 1673 auf 1159 Byte.
 
 ### 4.4 Im Interpreter geprüft
 
-Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Vier-Pfad-Script **1673 Byte**, 21/21 Testfälle (2. Dezember 2026):
+Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Drei-Pfad-Script **1159 Byte**, 16/16 Testfälle (2. Dezember 2026):
 
 | Pfad | Fall | Ergebnis |
 |---|---|---|
@@ -138,21 +143,23 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | extend | gültig (`U` + `O`) | ✅ gültig |
 | extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
 | extend | allein mit `nSequence = 0xFFFFFFFF` (ersetzt eine gehaltene `expire`, RFC-0405 §5.1) | ✅ gültig |
-| recovery | gültig (`RA` signiert, nach `R`, freies Ziel) | ✅ gültig |
-| recovery | vor `R`, falsche Instanz (`U` statt `RA`), finaler `nSequence` | ✅ je ungültig |
+
+Der Recovery-Baustein ist im History-Book-Seiten-Output geprüft ([`build_page.mjs`](../Testumgebungen/history-page/build_page.mjs), 12/12, 600 Byte): kooperativ durch den Eigentümer; Recovery durch `RA` nach `R`; abgelehnt vor `R`, durch Fremde, mit finalem `nSequence`, mit zukünftigem und mit vergangenem Zeitstempel; Totmannschalter (eine neuere Seite mit späterem `R` blockiert die alte Frist).
 
 ### 4.5 Recovery-Frist `R` und Recovery-Instanz `RA`
 
+Diese Regeln gelten für jeden Output, der den Recovery-Baustein trägt, heute die Seiten-Outputs des History Books (RFC-0300 §8, §12).
+
 #### 4.5.1 `R` ist ein freier Parameter
 
-Die Recovery-Frist `R` wird beim Anlegen des Lease-Outputs gewählt und als Konstante in den Script-Bytecode geschrieben. Danach ist sie **unveränderlich**: Wer `R` ändern will, muss den Lease-Output ausgeben und neu anlegen (Pfad `extend`, beide signieren).
+Die Recovery-Frist `R` wird beim Anlegen des Outputs gewählt und als Konstante in den Script-Bytecode geschrieben. Danach ist sie für diesen Output **unveränderlich**. Im History Book setzt jede neue Seite ein neues `R` (Totmannschalter, RFC-0300 §8).
 
 Regeln beim Anlegen (die Software lehnt sonst ab):
 
 1. `R` ist eine **absolute Blockhöhe**, kein Zeitstempel und keine Dauer: `R = aktuelle Höhe + gewählte Dauer in Blöcken`. Relative Fristen über `nSequence` gibt es auf BSV seit Genesis nicht mehr ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)).
 2. `R < 500 000 000` (Blockhöhen-Semantik von `nLockTime`, wie `valid_until`).
-3. `R > valid_until`. Der Recovery-Pfad darf erst greifen, wenn der normale Ablauf (`expire`) längst möglich war. Das entspricht der cardtable-Regel `t_decision < t_recovery` (`spec/timeout-rules.md` §3).
-4. Die Frist wird **nicht** mit `OP_CHECKLOCKTIMEVERIFY` geprüft (seit Genesis ein No-op), sondern über das authentifizierte Preimage: `nLockTime >= R` bei nicht finalem `nSequence` (§4.3).
+3. Wo es zusätzlich eine Nutzungsfrist gibt, gilt `R > valid_until` (cardtable `t_decision < t_recovery`, `spec/timeout-rules.md` §3).
+4. Die Frist wird **nicht** mit `OP_CHECKLOCKTIMEVERIFY` geprüft (seit Genesis ein No-op), sondern über das authentifizierte Preimage: `R <= nLockTime < 500000000` bei nicht finalem `nSequence` (§4.3).
 
 Umrechnung: rund 144 Blöcke pro Tag, also etwa 52 560 Blöcke pro Jahr. Das ist eine Schätzung; die tatsächliche Zeit bis `R` schwankt mit der Blockzeit.
 
@@ -168,7 +175,7 @@ Umrechnung: rund 144 Blöcke pro Tag, also etwa 52 560 Blöcke pro Jahr. Das ist
 **Warnungen:**
 
 - **`R` unter 6 Monaten (≈ 26 280 Blöcke) nach Anlegen:** Die Oberfläche warnt deutlich. Eine kurze Frist gibt der Recovery-Instanz früh Zugriff und macht `RA` faktisch zu einem zweiten Eigentümer.
-- **`R` nur knapp über `valid_until`:** Hinweis, dass `recovery` und `expire` dann fast gleichzeitig möglich werden.
+- **`R` nur knapp über einer Nutzungsfrist:** Hinweis, dass Recovery dann fast gleichzeitig mit dem normalen Ende möglich wird.
 - Die Oberfläche zeigt neben der Höhe immer das **geschätzte Datum** und kennzeichnet es als Schätzung.
 
 #### 4.5.3 Wahl der Recovery-Instanz `RA`
@@ -187,7 +194,7 @@ Grundsätze:
 2. Bei einer Multisig-`RA` sollte der Eigentümer **mitzeichnen können, aber nicht müssen** (2-von-3).
 3. `RA` wird wie `R` beim Anlegen festgelegt und ist danach unveränderlich.
 
-> **Stand der Implementierung:** Das geprüfte Template (20/20) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
+> **Stand der Implementierung:** Der geprüfte Baustein (History-Book-Seite, 12/12) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
 
 ---
 
@@ -196,8 +203,8 @@ Grundsätze:
 1. **Testnet:** eine echte Transaktion je Pfad auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
 2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
 3. **Makros:** `signCtxLowS` stammt von Brendan Lee; Nutzung informell erlaubt, keine förmliche Lizenz ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
-4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Vier-Pfad-Script 1673 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
-5a. **`recovery` im Lease behalten oder entfernen?** Wegen der Korrektur in §4.3 bringt der Zweig im Lease wenig und kostet rund 514 Byte (1673 statt 1159). Entscheidung des Maintainers.
+4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Drei-Pfad-Script 1159 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
+5a. ~~`recovery` im Lease behalten oder entfernen?~~ Entschieden am 2. Dezember 2026: entfernt (§4.3).
 5. **Multisig-`RA`:** `recovery`-Zweig von `<RA> OP_CHECKSIGVERIFY` auf eine 2-von-3-Multisig umstellen (§4.5.3), mit Testfällen (gültig mit 2 von 3, ungültig mit 1 von 3, ungültig vor `R`). Anbindung an das SESAM-Audit-Log folgt mit RFC-0300.
 6. **Herkunft:** Der `recovery`-Zweig stammt aus cardtable (`spec/recovery-rules.md`, MIT, prof-faustus/Zwilla); Muster übernommen, kein Code kopiert. Roadmap dieser Erweiterung mit DeepSeek erarbeitet.
 
