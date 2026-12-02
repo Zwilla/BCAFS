@@ -120,11 +120,15 @@ Unlocking: `<preimage> <0x41> <sig_RA> OP_1 OP_0 OP_0`
 | nicht final | `nSequence [-44:-40] == feffffff` | ohne das ignoriert der Konsens die `nLockTime`-Frist |
 | Recovery-Frist | `nLockTime [-8:-4] >= R` | erst ab der langen absoluten Frist |
 
-**Unterschied zu `expire`:** `expire` bindet den Output fest an `O` (`OUT_O`). `recovery` bindet **nicht**, `RA` wählt das Ziel frei. Das ist der entscheidende Fall: Hat `O` die Schlüssel zur `OUT_O`-Adresse verloren, schickt `expire` den Satoshi an eine Adresse, die `O` nicht mehr nutzen kann; `recovery` holt ihn über `RA` an ein frisches Ziel. Die `nSequence`-Bindung ist nötig, damit der Konsens die `nLockTime`-Frist überhaupt erzwingt.
+**Unterschied zu `expire`:** `expire` bindet den Output fest an `O` (`OUT_O`). `recovery` bindet **nicht**, `RA` wählt das Ziel frei. Die `nSequence`-Bindung ist nötig, damit der Konsens die `nLockTime`-Frist überhaupt erzwingt.
+
+> **Korrektur (2. Dezember 2026): Im Lease ist `recovery` praktisch unerreichbar.** Eine frühere Fassung begründete den Zweig mit dem Fall „`O` hat die Schlüssel zur `OUT_O`-Adresse verloren“. Das trägt nicht: `expire` braucht keine Signatur und ist ab `valid_until` für jeden gültig, und `R` liegt immer hinter `valid_until` (§4.5.1). Zwischen beiden Fristen kann also jeder `expire` auslösen; der Satoshi landet an `OUT_O`, bevor `recovery` gültig wird. `recovery` greift nur, wenn in dieser Zeit niemand `expire` sendet.
+>
+> Der Totmannschalter gehört deshalb in das History Book ([RFC-0300](RFC-0300.md) §8, §12): Dort gibt es neben dem Eigentümer keinen Zweig ohne Signatur, und dort liegt der Besitz. Im Lease ist der Satoshi nur eine Buchungsmarke; das Nutzungsrecht endet ohnehin bei `valid_until`. Ob der Zweig im Lease bleibt, ist offen (§5).
 
 ### 4.4 Im Interpreter geprüft
 
-Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Vier-Pfad-Script **1673 Byte**, 20/20 Testfälle (2. Dezember 2026):
+Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Vier-Pfad-Script **1673 Byte**, 21/21 Testfälle (2. Dezember 2026):
 
 | Pfad | Fall | Ergebnis |
 |---|---|---|
@@ -133,6 +137,7 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | release | falscher Output, zweiter Output, falscher Signierer (`O` statt `U`) | ✅ je ungültig |
 | extend | gültig (`U` + `O`) | ✅ gültig |
 | extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
+| extend | allein mit `nSequence = 0xFFFFFFFF` (ersetzt eine gehaltene `expire`, RFC-0405 §5.1) | ✅ gültig |
 | recovery | gültig (`RA` signiert, nach `R`, freies Ziel) | ✅ gültig |
 | recovery | vor `R`, falsche Instanz (`U` statt `RA`), finaler `nSequence` | ✅ je ungültig |
 
@@ -192,6 +197,7 @@ Grundsätze:
 2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
 3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
 4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Vier-Pfad-Script 1673 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
+5a. **`recovery` im Lease behalten oder entfernen?** Wegen der Korrektur in §4.3 bringt der Zweig im Lease wenig und kostet rund 514 Byte (1673 statt 1159). Entscheidung des Maintainers.
 5. **Multisig-`RA`:** `recovery`-Zweig von `<RA> OP_CHECKSIGVERIFY` auf eine 2-von-3-Multisig umstellen (§4.5.3), mit Testfällen (gültig mit 2 von 3, ungültig mit 1 von 3, ungültig vor `R`). Anbindung an das SESAM-Audit-Log folgt mit RFC-0300.
 6. **Herkunft:** Der `recovery`-Zweig stammt aus cardtable (`spec/recovery-rules.md`, MIT, prof-faustus/Zwilla); Muster übernommen, kein Code kopiert. Roadmap dieser Erweiterung mit DeepSeek erarbeitet.
 

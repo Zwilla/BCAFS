@@ -178,14 +178,15 @@ check('release two outputs', releaseCase({ outputs: [outOObj, wrongOut[0]] }).ok
 
 // --- EXTEND (selector 1,0) 2-of-2 ---
 const newLease = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_RETURN }]) }]  // stand-in for the extended lease output
-function extendCase ({ signers = [U, O] }) {
-  const ctx = { seq: 0xfffffffe, version: 1, outputs: newLease }
+function extendCase ({ signers = [U, O], seq = 0xfffffffe }) {
+  const ctx = { seq, version: 1, outputs: newLease }
   const sU = sign(signers[0], lock, ctx); const sO = sign(signers[1], lock, ctx)
   return run(lock, [{ op: OP.OP_0 }, push(sU), push(sO), { op: OP.OP_1 }, { op: OP.OP_0 }], ctx)
 }
 check('extend valid (U + O)', extendCase({ signers: [U, O] }).ok, true)
 check('extend only U signs (U + U)', extendCase({ signers: [U, U] }).ok, false)
 check('extend wrong signers (O + O)', extendCase({ signers: [O, O] }).ok, false)
+check('extend alone with seq FFFFFFFF (replaces held expire)', extendCase({ signers: [U, O], seq: 0xffffffff }).ok, true)
 
 // --- RECOVERY (selector 1,0,0) ---  cardtable recovery branch
 const raOut = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_DUP }, { op: OP.OP_HASH160 }, push([...raPriv.toPublicKey().toHash()]), { op: OP.OP_EQUALVERIFY }, { op: OP.OP_CHECKSIG }]) }]
