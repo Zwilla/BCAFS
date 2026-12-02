@@ -41,7 +41,8 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Architektur | ✅ | Grenze Dateisystem / Zahlung festgelegt |
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
-| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft | Lease-Script in sCrypt fehlt |
+| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template fehlt (Punkt 12) |
+| Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
 | History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
@@ -71,7 +72,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Neue RFCs
 
-9. RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“ – auf Basis von BRC-369 (Schlüssel-Zusage `key_digest`, Prüfreihenfolge, Übergabe nach BRC-78); offene Fragen im [Vergleich](../../docs/vergleich/BRC-369-und-BCAFS.md), Abschnitt 6.
+9. ~~RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“~~ – Entwurf v0.1 geschrieben: [RFC-0404](../../RFC/RFC-0404.md) (Übergabe des DEK nach BRC-78 mit `protocolID` `bcafs grant release`, Auslieferung über UHRP, `REDELIVERY`, „alle Käufe wiederherstellen“). Offene Punkte: Transport der Lieferung, Testvektoren.
 10. RFC-0105 „Lieferweg UHRP“.
 11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
 11a. Registrierung post-quantensicherer Schlüssel: Skizze [docs/identity/PQ-Schluessel-Registrierung.md](../../docs/identity/PQ-Schluessel-Registrierung.md); Kandidat für eine eigene BRC.

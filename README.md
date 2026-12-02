@@ -255,7 +255,8 @@ Off-Chain:
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |
 | [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
-| [RFC-0405](RFC/RFC-0405.md) | Zeitlich begrenzte, exklusive Freigabe | DRAFT v0.2 |
+| [RFC-0404](RFC/RFC-0404.md) | Freigabe, Auslieferung und Wiederherstellung (auf BRC-369) | DRAFT v0.1 |
+| [RFC-0405](RFC/RFC-0405.md) | Zeitlich begrenzte, exklusive Freigabe | DRAFT v0.10 |
 
 Testvektoren: [RFC/Testvektoren.md](RFC/Testvektoren.md), [RFC/Testvektoren-RFC-0403.md](RFC/Testvektoren-RFC-0403.md), berechnete Werte in [RFC/Testvektoren-0100-0102.md](RFC/Testvektoren-0100-0102.md)
 
