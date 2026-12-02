@@ -8,6 +8,12 @@ BCAFS entsteht als offenes Protokoll. An Idee, Spezifikation und Dokumentation h
 |---|---|
 | Michael Z. ([@Zwilla](https://github.com/Zwilla)) | Idee, Architektur, RFC-Autor, Maintainer |
 
+## Externe Beiträge
+
+| Name | Beitrag |
+|---|---|
+| Brendan Lee ([@Brendan_Lee__](https://x.com/Brendan_Lee__)) | SX-OP_PUSH_TX-Makros (`signCtx*`) für das Lease-Template (RFC-0405); freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)) |
+
 ## KI-Assistenten
 
 Bei der Arbeit an BCAFS wurden folgende KI-Assistenten eingesetzt (alphabetisch):

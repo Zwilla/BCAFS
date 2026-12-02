@@ -8,11 +8,9 @@ npm install
 node pushtx-interpreter/pushtx_spend.mjs MAKROS.sx [LÄUFE]
 ```
 
-## Makro-Datei selbst bereitstellen
+## Die Makros
 
-Die Makros stammen von **Brendan Lee** (RFC-0405, Quelle 14). **Ihre Lizenz ist noch nicht angegeben, deshalb liegen sie nicht im Repository.** Wer die Prüfung nachvollziehen will, legt sie als `.sx`-Datei ab (wird von `.gitignore` erfasst) und übergibt den Pfad. Format: Blöcke `#name` … `end`, eine Zeile pro Schritt.
-
-Lees Original enthält `#signCtxMinimal`, `#signCtx1Byte`, `#signCtx2Byte`, `#signCtx4Byte`, `#signCtxAll` und `#signCtxLowS`.
+Die Makros stammen von **Brendan Lee** ([@Brendan_Lee__](https://x.com/Brendan_Lee__)) und liegen mit seiner Erlaubnis im Repository (`lee-makros.sx`): er hat die freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)). Format: Blöcke `#name` … `end`, eine Zeile pro Schritt. Lees Original enthält `#signCtxMinimal`, `#signCtx1Byte`, `#signCtx2Byte`, `#signCtx4Byte`, `#signCtxAll` und `#signCtxLowS`.
 
 ## BCAFS-Korrektur an `signCtxLowS`
 
@@ -32,4 +30,4 @@ also
 
 Damit: 426 Byte, 1000/1000 gültig bei `nVersion = 1`, alle manipulierten Preimages abgelehnt (`pushtx_spend.mjs`, 2. Dezember 2026). Diese eine Änderung ist eine BCAFS-Anpassung; das umgebende Makro bleibt Lees Werk.
 
-Sobald Lee eine Lizenz nennt, kommen seine Makros mit dieser Lizenz ins Repository.
+Für eine eventuelle BRC-Einreichung wird die Quelle erneut sauber referenziert.

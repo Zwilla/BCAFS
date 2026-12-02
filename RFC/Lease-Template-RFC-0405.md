@@ -78,7 +78,7 @@ Beide sind unkritisch, weil sie eine Signatur verlangen. Testvektoren folgen.
 
 1. **Testnet:** eine echte `expire`-Transaktion auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
 2. **`release`/`extend`:** Bytes und Tests ergänzen.
-3. **Lizenz der Makros:** `signCtxLowS` stammt von Brendan Lee; Lizenz noch nicht angegeben (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Vor einer Einreichung als eigene BRC klären.
+3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
 4. **Größe:** 558 Byte sind kleiner als das BRC-215-Gate mit `PART_A` (942 Byte plus Bindung). Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
 
 ---
@@ -86,6 +86,6 @@ Beide sind unkritisch, weil sie eine Signatur verlangen. Testvektoren folgen.
 ## 6. Quellen
 
 1. RexStarBSV, „BRC-215: Block-Height Deadline Covenant Templates (OP_PUSH_TX)“, BRCs-Repository ([scripts/0215.md](https://github.com/bsv-blockchain/BRCs/blob/master/scripts/0215.md)).
-2. Brendan Lee, SX-Makro `signCtxLowS` ([`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)); BCAFS-Fix mit `OP_BIN2NUM` ([`lee-makros-bcafs-fix.sx`](../Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx)).
+2. Brendan Lee, SX-Makro `signCtxLowS` ([`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx); freie Nutzung öffentlich zugestanden, [Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)); BCAFS-Fix mit `OP_BIN2NUM` ([`lee-makros-bcafs-fix.sx`](../Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx)).
 3. RFC-0405 §5 (dieses Repo).
 4. BSV Association, „[Signature hashing](https://protocol.bsvblockchain.org/specification/signature-hashing)“ – Felder und Reihenfolge des Preimage.

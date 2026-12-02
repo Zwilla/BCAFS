@@ -45,7 +45,7 @@ ct8 = 5dc9da79a70659a9ad559cb701ded9a2ab9d823aad2f4960cfe370eff4604328   (Refere
 
 Das Skript übersetzt SX-Makros in Bitcoin Script, baut für jeden Lauf eine Transaktion mit zufälliger Herkunft und zufälligem `nLockTime`, legt das echte Preimage (BIP-143, Sighash `0x41`) in das Unlocking-Script und lässt `Spend` aus `@bsv/sdk` entscheiden. Getestet werden `nVersion = 1` und `nVersion = 2` (Relax) sowie manipulierte Preimages (ein Bit in `nLockTime` gekippt).
 
-**Die Makros selbst liegen nicht im Repository** (Brendan Lee, Lizenz noch offen). Wie man sie bereitstellt und was die BCAFS-Korrektur an `signCtxLowS` ist, steht in [`pushtx-interpreter/README.md`](pushtx-interpreter/README.md).
+Die Makros stammen von **Brendan Lee** und liegen mit seiner Erlaubnis im Repository ([`pushtx-interpreter/lee-makros.sx`](pushtx-interpreter/lee-makros.sx); freie Nutzung öffentlich zugestanden). Die BCAFS-Korrektur an `signCtxLowS` steht daneben; Einzelheiten in [`pushtx-interpreter/README.md`](pushtx-interpreter/README.md).
 
 Ergebnis vom 2. Dezember 2026 (je 500 bis 1 000 Läufe, Einzelheiten in RFC-0405 §5.5, Fußnote ³):
 
