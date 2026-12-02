@@ -32,6 +32,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Vergleich mit cardtable | [docs/vergleich/cardtable-und-BCAFS.md](../../docs/vergleich/cardtable-und-BCAFS.md): On-Chain-Zustandsautomat als Blaupause für RFC-0300 (History Book); drei Zweige kooperativ/timeout/recovery; Empfehlung: Recovery-Pfad für RFC-0405 |
 | Vergleich mit BRC-369 | [docs/vergleich/BRC-369-und-BCAFS.md](../../docs/vergleich/BRC-369-und-BCAFS.md): RFC-0404 soll auf BRC-369 aufbauen; RFC-0405 v0.9 mit neuem DEK pro Version und Hinweis zu BRC-234 |
 | Beitrag zum BSV-Ökosystem | Korrektur der Opcode-Tabelle von BRC-106 eingereicht: [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392) |
+| Fehlermeldung an cardtable | relative Locktime über `nSequence` seit Genesis nicht durchgesetzt: [prof-faustus/cardtable#1](https://github.com/prof-faustus/cardtable/issues/1) |
 
 ---
 
