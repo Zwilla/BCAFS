@@ -45,7 +45,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
 | Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template komplett geprüft (4 Pfade inkl. recovery, 20/20, 1673 B); Testnet offen |
 | Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
-| History Book | 🟡 Konzept | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| History Book | 🟡 Draft v0.1 ([RFC-0300](../../RFC/RFC-0300.md)) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |
@@ -77,7 +77,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 9. ~~RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“~~ – Entwurf v0.1 geschrieben: [RFC-0404](../../RFC/RFC-0404.md) (Übergabe des DEK nach BRC-78 mit `protocolID` `bcafs grant release`, Auslieferung über UHRP, `REDELIVERY`, „alle Käufe wiederherstellen“). Offene Punkte: Transport der Lieferung, Testvektoren.
 10. RFC-0105 „Lieferweg UHRP“.
 11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
-11b. **RFC-0300 (History Book)** schreiben, mit cardtable als Blaupause (Zustand = UTXO mit prev/hash-Kette, deterministischer Replay, drei Zweige); siehe [Vergleich cardtable](../../docs/vergleich/cardtable-und-BCAFS.md).
+11b. ~~RFC-0300 (History Book) schreiben~~ – Entwurf v0.1: [RFC-0300](../../RFC/RFC-0300.md) (eine Kette pro Objekt, Genesis als Anker, deterministischer Replay, Recovery als Totmannschalter, nur absolute Fristen). Offen: Trägerformat, Testvektoren, SESAM-Anbindung.
 11a. Registrierung post-quantensicherer Schlüssel: Skizze [docs/identity/PQ-Schluessel-Registrierung.md](../../docs/identity/PQ-Schluessel-Registrierung.md); Kandidat für eine eigene BRC.
 
 ### Technik

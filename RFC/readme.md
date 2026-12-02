@@ -205,9 +205,12 @@ RFC/
 ├─ RFC-0101.md                   Chunk Format
 ├─ RFC-0102.md, RFC-0102-Teil-2.md   Content Addressing
 ├─ RFC-0103.md, RFC-0103-Teil-2.md   Directory Manifest Format
+├─ RFC-0300.md                   History Book (Entwurf)
 ├─ RFC-0402.md                   Ökonomische Autorisierung (optional)
 ├─ RFC-0403.md                   Interest Layer
+├─ RFC-0404.md                   Freigabe, Auslieferung und Wiederherstellung
 ├─ RFC-0405.md                   Zeitlich begrenzte, exklusive Freigabe
+├─ Lease-Template-RFC-0405.md    Lease-Script, vier Pfade, im Interpreter geprüft
 ├─ Testvektoren.md               Übersicht Testvektoren
 ├─ Testvektoren-0100-0102.md     berechnete Werte
 ├─ Testvektoren-RFC-0402.md
