@@ -1,15 +1,19 @@
-// build_lease.mjs — builds and tests the BCAFS lease "expire" path (RFC-0405 §5.2) in the
-// @bsv/sdk interpreter. The expire path carries no signature, so it is the security-critical
-// one. It authenticates the sighash preimage with Brendan Lee's signCtxLowS (BCAFS +OP_BIN2NUM
-// fix), then enforces GATE(valid_until) from BRC-215 and the output binding OUT_O on the same
-// authenticated preimage. Run: cd Testumgebungen && npm install && node lease-template/build_lease.mjs
+// build_lease.mjs — builds and tests the full BCAFS lease covenant (RFC-0405 §5.2) in the
+// @bsv/sdk interpreter (Spend). Three spend paths:
+//   release: holder U signs; output bound to OUT_O (covenant). Early return.
+//   extend:  2-of-2 (U + O) multisig. New lease with a later valid_until.
+//   expire:  no signature; GATE(valid_until) from BRC-215 + OUT_O. After valid_until, anyone.
+// The expire path authenticates the sighash preimage with Brendan Lee's signCtxLowS
+// (BCAFS +OP_BIN2NUM fix, with the author's permission).
+// Run: cd Testumgebungen && npm install && node lease-template/build_lease.mjs
 import { createHash } from 'node:crypto'
-import { LockingScript, UnlockingScript, Spend, TransactionSignature, OP, PublicKey, PrivateKey } from '@bsv/sdk'
+import { LockingScript, UnlockingScript, Spend, TransactionSignature, OP, PrivateKey } from '@bsv/sdk'
 import { readFileSync } from 'node:fs'
 
-const H256 = b => createHash('sha256').update(createHash('sha256').update(b).digest()).digest()
-const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b }
-const varint = n => n < 0xfd ? Buffer.from([n]) : n <= 0xffff ? Buffer.concat([Buffer.from([0xfd]), (() => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b })()]) : (() => { const b = Buffer.alloc(5); b[0] = 0xfe; b.writeUInt32LE(n, 1); return b })()
+const sha256 = b => createHash('sha256').update(Buffer.from(b)).digest()
+const H256 = b => sha256(sha256(b))
+const u64 = n => { const x = Buffer.alloc(8); x.writeBigUInt64LE(BigInt(n)); return x }
+const varint = n => n < 0xfd ? Buffer.from([n]) : Buffer.concat([Buffer.from([0xfd]), (() => { const x = Buffer.alloc(2); x.writeUInt16LE(n); return x })()])
 
 // --- SX assembler (subset) ---
 const OPS = { toaltstack: OP.OP_TOALTSTACK, fromaltstack: OP.OP_FROMALTSTACK, hash256: OP.OP_HASH256,
@@ -22,7 +26,6 @@ function numBytes (n) { if (n === 0n) return []; const neg = n < 0n; let m = neg
   while (m > 0n) { o.push(Number(m & 0xffn)); m >>= 8n } if (o[o.length - 1] & 0x80) o.push(neg ? 0x80 : 0); else if (neg) o[o.length - 1] |= 0x80; return o }
 function push (d) { if (d.length === 0) return { op: OP.OP_0 }
   if (d.length === 1 && d[0] >= 1 && d[0] <= 16) return { op: OP.OP_1 + d[0] - 1 }
-  if (d.length === 1 && d[0] === 0x81) return { op: OP.OP_1NEGATE }
   if (d.length <= 75) return { op: d.length, data: d }
   if (d.length <= 255) return { op: OP.OP_PUSHDATA1, data: d }; return { op: OP.OP_PUSHDATA2, data: d } }
 function asm (tokens) { const out = []
@@ -38,77 +41,131 @@ function asm (tokens) { const out = []
 const sxPath = new URL('../pushtx-interpreter/lee-makros-bcafs-fix.sx', import.meta.url)
 let sx
 try { sx = readFileSync(sxPath, 'utf8') } catch {
-  console.error('Fehlt: Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx (Brendan Lees Makro + BCAFS-Fix, Lizenz offen).')
-  console.error('Siehe Testumgebungen/pushtx-interpreter/README.md: die Datei lokal anlegen (#signCtxLowSFix).')
-  process.exit(2)
+  console.error('Fehlt: Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx'); process.exit(2)
 }
 const signCtx = asm(sx.match(/#signCtxLowSFix\n([\s\S]*?)\n^end$/m)[1].split(/\s+/).filter(Boolean))
 
-// keep last n bytes of the buffer on top
 const lastN = n => [{ op: OP.OP_SIZE }, ...asm([`${n}n`]), { op: OP.OP_SUB }, { op: OP.OP_SPLIT }, { op: OP.OP_NIP }]
 const bytes = hex => push([...Buffer.from(hex, 'hex')])
+const pk = p => push([...p.toPublicKey().encode(true)])
 
-// Build the expire-path locking script. Unlocking script: <preimage> <0x41>
-function buildExpire (validUntil, outOHash) {
-  const s = []
-  // authenticate: stack in = [pre, 0x41]; make [pre(kept), pre, 0x41]
-  s.push({ op: OP.OP_SWAP }, { op: OP.OP_DUP }, { op: OP.OP_ROT })
-  s.push(...signCtx, { op: OP.OP_CHECKSIG }, { op: OP.OP_VERIFY })   // leaves [pre]
-  // sighashType (last 4) == 41000000
-  s.push({ op: OP.OP_DUP }, ...lastN(4), bytes('41000000'), { op: OP.OP_EQUALVERIFY })
-  // nSequence [-44:-40] == feffffff
-  s.push({ op: OP.OP_DUP }, ...lastN(44), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, bytes('feffffff'), { op: OP.OP_EQUALVERIFY })
-  // single input: hashPrevouts [4:36] == HASH256(outpoint [68:104])
-  s.push({ op: OP.OP_DUP }, { op: OP.OP_DUP })                       // [pre pre pre]
-  //   outpoint from top copy: skip 68, take 36
-  s.push(...asm(['68n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['36n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_HASH256 })  // [pre pre hpOut]
-  //   hashPrevouts from middle copy
-  s.push({ op: OP.OP_SWAP }, ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP })      // [pre hpOut hashPrevouts]
-  s.push({ op: OP.OP_EQUALVERIFY })                                  // [pre]
-  // hashOutputs [-40:-8] == outOHash
-  s.push({ op: OP.OP_DUP }, ...lastN(40), ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, push([...outOHash]), { op: OP.OP_EQUALVERIFY })
-  // nLockTime [-8:-4] >= D  and  < 500000000
-  s.push({ op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm([`${validUntil}n`]), { op: OP.OP_GREATERTHANOREQUAL }, { op: OP.OP_VERIFY })
-  s.push({ op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm(['500000000n']), { op: OP.OP_LESSTHAN }, { op: OP.OP_VERIFY })
-  s.push({ op: OP.OP_DROP }, { op: OP.OP_1 })
-  return new LockingScript(s)
+// checks on the authenticated preimage copy that is on top of the stack
+const checkSighash41 = () => [{ op: OP.OP_DUP }, ...lastN(4), bytes('41000000'), { op: OP.OP_EQUALVERIFY }]
+const checkOutO = outO => [{ op: OP.OP_DUP }, ...lastN(40), ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, push([...outO]), { op: OP.OP_EQUALVERIFY }]
+const authenticate = () => [{ op: OP.OP_SWAP }, { op: OP.OP_DUP }, { op: OP.OP_ROT }, ...signCtx, { op: OP.OP_CHECKSIG }, { op: OP.OP_VERIFY }]
+
+function gateExpire (D) {
+  return [
+    ...checkSighash41(),
+    // nSequence [-44:-40] == feffffff
+    { op: OP.OP_DUP }, ...lastN(44), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, bytes('feffffff'), { op: OP.OP_EQUALVERIFY },
+    // single input: hashPrevouts [4:36] == HASH256(outpoint [68:104])
+    { op: OP.OP_DUP }, { op: OP.OP_DUP },
+    ...asm(['68n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['36n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_HASH256 },
+    { op: OP.OP_SWAP }, ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP },
+    { op: OP.OP_EQUALVERIFY },
+    // nLockTime [-8:-4] in [D, 5e8)
+    { op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm([`${D}n`]), { op: OP.OP_GREATERTHANOREQUAL }, { op: OP.OP_VERIFY },
+    { op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm(['500000000n']), { op: OP.OP_LESSTHAN }, { op: OP.OP_VERIFY }
+  ]
+}
+
+// Full three-path lease locking script.
+export function buildLease (D, outO, U, O) {
+  const release = [
+    // stack: preimage, 0x41, sig_U
+    pk(U), { op: OP.OP_CHECKSIGVERIFY },          // U authorises
+    ...authenticate(),                            // -> preimage
+    ...checkSighash41(), ...checkOutO(outO),      // output bound to O
+    { op: OP.OP_DROP }, { op: OP.OP_1 }
+  ]
+  const extend = [
+    // stack: OP_0, sig_U, sig_O
+    { op: OP.OP_2 }, pk(U), pk(O), { op: OP.OP_2 }, { op: OP.OP_CHECKMULTISIG }
+  ]
+  const expire = [
+    // stack: preimage, 0x41
+    ...authenticate(), ...gateExpire(D), ...checkOutO(outO),
+    { op: OP.OP_DROP }, { op: OP.OP_1 }
+  ]
+  return new LockingScript([
+    { op: OP.OP_IF }, ...release,
+    { op: OP.OP_ELSE }, { op: OP.OP_IF }, ...extend, { op: OP.OP_ELSE }, ...expire, { op: OP.OP_ENDIF },
+    { op: OP.OP_ENDIF }
+  ])
 }
 
 // ---- test harness ----
-const oPriv = PrivateKey.fromRandom(); const oPub = oPriv.toPublicKey()
-const oLock = new LockingScript([{ op: OP.OP_DUP }, { op: OP.OP_HASH160 }, push([...oPub.toHash()]), { op: OP.OP_EQUALVERIFY }, { op: OP.OP_CHECKSIG }])
-const V_OUT = 1  // release satoshi to O
-const outO = { satoshis: V_OUT, lockingScript: oLock }
-const outOHash = H256(Buffer.concat([u64(V_OUT), varint(oLock.toBinary().length), Buffer.from(oLock.toBinary())]))
+const uPriv = PrivateKey.fromRandom(); const U = uPriv
+const oPriv = PrivateKey.fromRandom(); const O = oPriv
+const oLock = new LockingScript([{ op: OP.OP_DUP }, { op: OP.OP_HASH160 }, push([...oPriv.toPublicKey().toHash()]), { op: OP.OP_EQUALVERIFY }, { op: OP.OP_CHECKSIG }])
+const V_OUT = 1
+const outOObj = { satoshis: V_OUT, lockingScript: oLock }
+const OUT_O = H256(Buffer.concat([u64(V_OUT), varint(oLock.toBinary().length), Buffer.from(oLock.toBinary())]))
+const D = 950000
+const SRC = 'ab'.repeat(32)
 
-function tryExpire ({ seq = 0xfffffffe, lockTime, version = 1, outputs, badOut = false, extraInputs = [] }) {
-  const sourceTXID = 'ab'.repeat(32); const outs = outputs || [outO]
-  const D = 950000
-  const lock = buildExpire(D, badOut ? H256(Buffer.from('wrong')) : outOHash)
-  const p = { sourceTXID, sourceOutputIndex: 0, sourceSatoshis: 1000, transactionVersion: version,
-    otherInputs: extraInputs, outputs: outs, inputIndex: 0, subscript: lock, inputSequence: seq, lockTime, scope: 0x41 }
-  const pre = [...TransactionSignature.formatBytes(p)]
-  const unlock = new UnlockingScript([push(pre), push([0x41])])
-  const spend = new Spend({ sourceTXID, sourceOutputIndex: 0, sourceSatoshis: 1000, lockingScript: lock,
-    transactionVersion: version, otherInputs: extraInputs, outputs: outs, unlockingScript: unlock, inputSequence: seq, inputIndex: 0, lockTime })
-  try { return { ok: spend.validate(), size: lock.toBinary().length } } catch (e) { return { ok: false, size: lock.toBinary().length, err: e.message.split('\n')[0].slice(0, 70) } }
+function preimage (lock, { seq, lockTime, version, outputs, extraInputs = [] }) {
+  return [...TransactionSignature.formatBytes({ sourceTXID: SRC, sourceOutputIndex: 0, sourceSatoshis: 1000,
+    transactionVersion: version, otherInputs: extraInputs, outputs, inputIndex: 0, subscript: lock, inputSequence: seq, lockTime, scope: 0x41 })]
+}
+function sign (priv, lock, ctx) {
+  const pre = preimage(lock, ctx); const raw = priv.sign(sha256(pre))
+  const sig = new TransactionSignature(raw.r, raw.s, 0x41)
+  return sig.toChecksigFormat()
+}
+function run (lock, unlockChunks, ctx) {
+  const unlock = new UnlockingScript(unlockChunks)
+  const spend = new Spend({ sourceTXID: SRC, sourceOutputIndex: 0, sourceSatoshis: 1000, lockingScript: lock,
+    transactionVersion: ctx.version, otherInputs: ctx.extraInputs || [], outputs: ctx.outputs, unlockingScript: unlock,
+    inputSequence: ctx.seq, inputIndex: 0, lockTime: ctx.lockTime })
+  try { return { ok: spend.validate() } } catch (e) { return { ok: false, err: e.message.split('\n')[0].slice(0, 62) } }
 }
 
+const lock = buildLease(D, OUT_O, U, O)
+const SIZE = lock.toBinary().length
 const wrongOut = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_1 }]) }]
-const cases = [
-  ['valid expire (D=950000, nLockTime=950010, seq=FFFFFFFE)', { lockTime: 950010 }, true],
-  ['nLockTime too early (949999 < D)', { lockTime: 949999 }, false],
-  ['nLockTime as timestamp (>=5e8)', { lockTime: 1800000000, version: 2 }, false],
-  ['finality bypass (seq=FFFFFFFF)', { seq: 0xffffffff, lockTime: 950010 }, false],
-  ['other non-final seq (FFFFFFFD)', { seq: 0xfffffffd, lockTime: 950010 }, false],
-  ['wrong output (not OUT_O)', { lockTime: 950010, outputs: wrongOut }, false],
-  ['two outputs', { lockTime: 950010, outputs: [outO, wrongOut[0]] }, false],
-  ['pin via second input', { lockTime: 950010, extraInputs: [{ sourceTXID: 'cd'.repeat(32), sourceOutputIndex: 1, sequence: 0xfffffffe }] }, false],
-]
-let pass = 0
-for (const [name, opt, expect] of cases) {
-  const r = tryExpire(opt); const good = r.ok === expect
-  if (good) pass++
-  console.log(`${good ? 'OK  ' : 'FAIL'}  ${name.padEnd(48)} -> valid=${String(r.ok).padEnd(5)} (erwartet ${expect})  ${r.size}B${r.err ? '  ' + r.err : ''}`)
+let pass = 0; const cases = []
+const check = (name, got, want) => { const ok = got === want; if (ok) pass++; cases.push([ok, name, got, want]) }
+
+// --- EXPIRE (selector 0,0) ---
+function expireCase (opt) {
+  const ctx = { seq: 0xfffffffe, version: 1, outputs: [outOObj], ...opt }
+  const pre = preimage(lock, ctx)
+  return run(lock, [push(pre), push([0x41]), { op: OP.OP_0 }, { op: OP.OP_0 }], ctx)
 }
-console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Lock-Script ${tryExpire({ lockTime: 950010 }).size} Byte.`)
+check('expire valid', expireCase({ lockTime: 950010 }).ok, true)
+check('expire nLockTime too early', expireCase({ lockTime: 949999 }).ok, false)
+check('expire timestamp nLockTime', expireCase({ lockTime: 1800000000, version: 2 }).ok, false)
+check('expire finality bypass FFFFFFFF', expireCase({ seq: 0xffffffff, lockTime: 950010 }).ok, false)
+check('expire other seq FFFFFFFD', expireCase({ seq: 0xfffffffd, lockTime: 950010 }).ok, false)
+check('expire wrong output', expireCase({ lockTime: 950010, outputs: wrongOut }).ok, false)
+check('expire two outputs', expireCase({ lockTime: 950010, outputs: [outOObj, wrongOut[0]] }).ok, false)
+check('expire pin second input', expireCase({ lockTime: 950010, extraInputs: [{ sourceTXID: 'cd'.repeat(32), sourceOutputIndex: 1, sequence: 0xfffffffe }] }).ok, false)
+
+// --- RELEASE (selector 1) ---
+function releaseCase (opt) {
+  const ctx = { seq: 0xffffffff, version: 1, outputs: [outOObj], ...opt }
+  const pre = preimage(lock, ctx)
+  const sigU = sign(opt.signer || U, lock, ctx)
+  return run(lock, [push(pre), push([0x41]), push(sigU), { op: OP.OP_1 }], ctx)
+}
+check('release valid (U signs, output=OUT_O)', releaseCase({}).ok, true)
+check('release wrong output', releaseCase({ outputs: wrongOut }).ok, false)
+check('release wrong signer (O instead of U)', releaseCase({ signer: O }).ok, false)
+check('release two outputs', releaseCase({ outputs: [outOObj, wrongOut[0]] }).ok, false)
+
+// --- EXTEND (selector 1,0) 2-of-2 ---
+const newLease = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_RETURN }]) }]  // stand-in for the extended lease output
+function extendCase ({ signers = [U, O] }) {
+  const ctx = { seq: 0xfffffffe, version: 1, outputs: newLease }
+  const sU = sign(signers[0], lock, ctx); const sO = sign(signers[1], lock, ctx)
+  return run(lock, [{ op: OP.OP_0 }, push(sU), push(sO), { op: OP.OP_1 }, { op: OP.OP_0 }], ctx)
+}
+check('extend valid (U + O)', extendCase({ signers: [U, O] }).ok, true)
+check('extend only U signs (U + U)', extendCase({ signers: [U, U] }).ok, false)
+check('extend wrong signers (O + O)', extendCase({ signers: [O, O] }).ok, false)
+
+for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(42)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
+console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Lock-Script ${SIZE} Byte (drei Pfade).`)
+process.exit(pass === cases.length ? 0 : 1)

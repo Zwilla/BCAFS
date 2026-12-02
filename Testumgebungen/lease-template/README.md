@@ -8,8 +8,8 @@ npm install
 node lease-template/build_lease.mjs
 ```
 
-`build_lease.mjs` setzt den `expire`-Pfad zusammen (Authentifizierung des Preimage mit `signCtxLowS` + BCAFS-Fix, dann GATE aus BRC-215 und Output-Bindung `OUT_O`), erzeugt für jeden Testfall eine echte Transaktion und lässt `Spend` entscheiden.
+`build_lease.mjs` setzt alle drei Pfade (`release`, `extend`, `expire`) in ein Script zusammen, erzeugt für jeden Testfall eine echte Transaktion mit echten Signaturen und lässt `Spend` aus `@bsv/sdk` entscheiden.
 
-Erwartetes Ergebnis: 8 von 8 Testfällen wie vorgesehen, Lock-Script 558 Byte. Einzelheiten in der RFC-Beilage.
+Erwartetes Ergebnis: 15 von 15 Testfällen wie vorgesehen (release, extend, expire), Drei-Pfad-Script 1159 Byte. Einzelheiten in der RFC-Beilage.
 
 `build_lease.mjs` liest das Makro `signCtxLowSFix` aus [`../pushtx-interpreter/lee-makros-bcafs-fix.sx`](../pushtx-interpreter/lee-makros-bcafs-fix.sx) (Brendan Lees Makro + BCAFS-Fix, mit seiner Erlaubnis im Repo).

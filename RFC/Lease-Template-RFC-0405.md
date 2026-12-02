@@ -65,21 +65,65 @@ Ergebnis (2. Dezember 2026), Lock-Script **558 Byte**:
 
 ---
 
-## 4. `release` und `extend` (Skizze)
+## 4. `release` und `extend`
 
-- **`release`** (Nutzer `U` gibt vorzeitig zurück): Zweig mit `<U> OP_CHECKSIG`, Lease-Output **allein** ausgegeben mit `nSequence = 0xFFFFFFFF` (RFC-0405 §5.1). **Entscheidung (2. Dezember 2026): `release` trägt denselben `OUT_O`-Zwang wie `expire`**, damit beide Pfade denselben Ausgang an `O` haben; der Nutzer wählt den Output nicht frei. Da `U` signiert, genügt eine gewöhnliche Signatur plus die `OUT_O`-Prüfung (OP_PUSH_TX nur für die Output-Bindung, nicht für die Authentifizierung).
-- **`extend`** (Nutzer und Eigentümer verlängern): 2-von-2 `OP_CHECKMULTISIG` über `<U> <O>`.
+Alle drei Pfade liegen in **einem** Locking-Script, über zwei verschachtelte `OP_IF` ausgewählt:
 
-Beide sind unkritisch, weil sie eine Signatur verlangen. Testvektoren folgen.
+```text
+OP_IF            // release
+   <release>
+OP_ELSE OP_IF    // extend
+   <extend>
+OP_ELSE          // expire
+   <expire, Abschnitt 2>
+OP_ENDIF OP_ENDIF
+```
+
+Die Auswahl steht am Ende des Unlocking-Scripts: `… OP_1` wählt `release`, `… OP_1 OP_0` wählt `extend`, `… OP_0 OP_0` wählt `expire`.
+
+### 4.1 `release` (Nutzer `U` gibt vorzeitig zurück)
+
+**Entscheidung (2. Dezember 2026):** `release` trägt denselben `OUT_O`-Zwang wie `expire`, damit beide Pfade denselben Ausgang an `O` haben; `U` wählt den Output nicht frei.
+
+Unlocking: `<preimage> <0x41> <sig_U> OP_1`
+
+| Schritt | Script | Prüft |
+|---|---|---|
+| `U` autorisiert | `<U> OP_CHECKSIGVERIFY` | nur `U` darf vorzeitig zurückgeben |
+| Authentifizierung | `OP_SWAP OP_DUP OP_ROT signCtxLowS OP_CHECKSIG OP_VERIFY` | Preimage echt |
+| Sighash-Typ | letzte 4 Byte `== 41000000` | `SIGHASH_ALL\|FORKID` |
+| Output-Bindung | `hashOutputs [-40:-8] == OUT_O` | genau ein Output an `O` |
+
+Die Output-Bindung ist nötig, obwohl `U` signiert: ohne sie könnte `U` den Satoshi woanders hinlenken. Der Lease-Output wird allein ausgegeben (`nSequence = 0xFFFFFFFF`, final; RFC-0405 §5.1).
+
+### 4.2 `extend` (Nutzer und Eigentümer verlängern)
+
+Unlocking: `OP_0 <sig_U> <sig_O> OP_1 OP_0`
+
+Script: `OP_2 <U> <O> OP_2 OP_CHECKMULTISIG`
+
+Reine 2-von-2-Signatur. Beide signieren die neue, verlängerte Lease-Transaktion mit `SIGHASH_ALL`; dadurch binden ihre Signaturen den neuen Output. Kein OP_PUSH_TX nötig, weil beide zustimmen müssen.
+
+### 4.3 Im Interpreter geprüft
+
+Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Drei-Pfad-Script **1159 Byte**, 15/15 Testfälle (2. Dezember 2026):
+
+| Pfad | Fall | Ergebnis |
+|---|---|---|
+| expire | die 8 Fälle aus Abschnitt 3 | ✅ |
+| release | gültig (`U` signiert, Output = `OUT_O`) | ✅ gültig |
+| release | falscher Output, zweiter Output, falscher Signierer (`O` statt `U`) | ✅ je ungültig |
+| extend | gültig (`U` + `O`) | ✅ gültig |
+| extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
 
 ---
 
 ## 5. Offene Punkte
 
-1. **Testnet:** eine echte `expire`-Transaktion auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
-2. **`release`/`extend`:** Bytes und Tests ergänzen.
+1. **Testnet:** eine echte Transaktion je Pfad auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
+2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
 3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
-4. **Größe:** 558 Byte sind kleiner als das BRC-215-Gate mit `PART_A` (942 Byte plus Bindung). Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
+4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Drei-Pfad-Script 1159 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
 
 ---
 
