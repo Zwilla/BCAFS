@@ -121,6 +121,7 @@ Unlocking (im Seiten-Output): `<preimage> <0x41> <sig_RA> OP_0`
 | Sighash-Typ | letzte 4 Byte `== 41000000` | `SIGHASH_ALL\|FORKID` |
 | nicht final | `nSequence [-44:-40] == feffffff` | ohne das ignoriert der Konsens die `nLockTime`-Frist |
 | Recovery-Frist | `nLockTime [-8:-4] >= R` | erst ab der langen absoluten Frist |
+| ein Eingang | `hashPrevouts [4:36] == HASH256(outpoint [68:104])` | verhindert den Pin: sonst könnte `RA` vor `R` eine Recovery mit eigenem Zusatzeingang einstellen, die der Eigentümer nicht ersetzen kann (Prüfbefund M-01) |
 | Blockhöhe | `nLockTime [-8:-4] < 500000000` | kein Zeitstempel; sonst wäre ein vergangener Zeitstempel (z. B. `500000001`) größer als `R` und sofort final („type confusion“, BRC-215) |
 
 > **Korrektur (2. Dezember 2026): Die Obergrenze fehlte zunächst.** Die erste Fassung des Bausteins prüfte nur `nLockTime >= R`. Ein Test mit Zeitstempel im History-Book-Seiten-Output hat das aufgedeckt: Mit `nLockTime = 500000001` hätte `RA` die Frist `R` sofort umgehen können. Die Prüfung `< 500000000` ist jetzt Teil des Bausteins (`Testumgebungen/lib/script-lib.mjs`, `recoveryBranch`). Das frühere Vier-Pfad-Lease hatte denselben Fehler; es wurde nie eingesetzt und ist entfernt. `expire` war nicht betroffen.
@@ -144,7 +145,7 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
 | extend | allein mit `nSequence = 0xFFFFFFFF` (ersetzt eine gehaltene `expire`, RFC-0405 §5.1) | ✅ gültig |
 
-Der Recovery-Baustein ist im History-Book-Seiten-Output geprüft ([`build_page.mjs`](../Testumgebungen/history-page/build_page.mjs), 12/12, 600 Byte): kooperativ durch den Eigentümer; Recovery durch `RA` nach `R`; abgelehnt vor `R`, durch Fremde, mit finalem `nSequence`, mit zukünftigem und mit vergangenem Zeitstempel; Totmannschalter (eine neuere Seite mit späterem `R` blockiert die alte Frist).
+Der Recovery-Baustein ist im History-Book-Seiten-Output geprüft ([`build_page.mjs`](../Testumgebungen/history-page/build_page.mjs), 14/14, 620 Byte): kooperativ durch den Eigentümer, auch allein mit `0xFFFFFFFF`; Recovery durch `RA` nach `R`; abgelehnt vor `R`, durch Fremde, mit finalem `nSequence`, mit zusätzlichem Eingang, mit zukünftigem und mit vergangenem Zeitstempel; Totmannschalter (eine neuere Seite mit späterem `R` blockiert die alte Frist).
 
 ### 4.5 Recovery-Frist `R` und Recovery-Instanz `RA`
 
@@ -194,7 +195,7 @@ Grundsätze:
 2. Bei einer Multisig-`RA` sollte der Eigentümer **mitzeichnen können, aber nicht müssen** (2-von-3).
 3. `RA` wird wie `R` beim Anlegen festgelegt und ist danach unveränderlich.
 
-> **Stand der Implementierung:** Der geprüfte Baustein (History-Book-Seite, 12/12) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
+> **Stand der Implementierung:** Der geprüfte Baustein (History-Book-Seite, 14/14) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
 
 ---
 

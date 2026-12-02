@@ -50,16 +50,21 @@ const checkSighash41 = () => [{ op: OP.OP_DUP }, ...lastN(4), bytes('41000000'),
 const checkOutO = outO => [{ op: OP.OP_DUP }, ...lastN(40), ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, push([...outO]), { op: OP.OP_EQUALVERIFY }]
 const authenticate = () => [{ op: OP.OP_SWAP }, { op: OP.OP_DUP }, { op: OP.OP_ROT }, ...signCtx, { op: OP.OP_CHECKSIG }, { op: OP.OP_VERIFY }]
 
+// single input: hashPrevouts [4:36] == HASH256(outpoint [68:104]). Prevents the 'pin' (BRC-215):
+// a held non-final tx with extra inputs cannot be replaced by the other party.
+const requireSingleInput = () => [
+  { op: OP.OP_DUP }, { op: OP.OP_DUP },
+  ...asm(['68n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['36n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_HASH256 },
+  { op: OP.OP_SWAP }, ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP },
+  { op: OP.OP_EQUALVERIFY }
+]
+
 function gateExpire (D) {
   return [
     ...checkSighash41(),
     // nSequence [-44:-40] == feffffff
     { op: OP.OP_DUP }, ...lastN(44), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, bytes('feffffff'), { op: OP.OP_EQUALVERIFY },
-    // single input: hashPrevouts [4:36] == HASH256(outpoint [68:104])
-    { op: OP.OP_DUP }, { op: OP.OP_DUP },
-    ...asm(['68n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['36n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_HASH256 },
-    { op: OP.OP_SWAP }, ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_NIP }, ...asm(['32n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP },
-    { op: OP.OP_EQUALVERIFY },
+    ...requireSingleInput(),
     // nLockTime [-8:-4] in [D, 5e8)
     { op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm([`${D}n`]), { op: OP.OP_GREATERTHANOREQUAL }, { op: OP.OP_VERIFY },
     { op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm(['500000000n']), { op: OP.OP_LESSTHAN }, { op: OP.OP_VERIFY }
@@ -83,7 +88,7 @@ function recoveryBranch (R, RA) {
   return [
     pk(RA), { op: OP.OP_CHECKSIGVERIFY },
     ...authenticate(), ...checkSighash41(),
-    ...requireNonFinalSeq(), ...requireLockTimeAtLeast(R), ...requireBlockHeightLockTime(),
+    ...requireNonFinalSeq(), ...requireSingleInput(), ...requireLockTimeAtLeast(R), ...requireBlockHeightLockTime(),
     { op: OP.OP_DROP }, { op: OP.OP_1 }
   ]
 }
@@ -108,4 +113,4 @@ function run (lock, unlockChunks, ctx) {
 }
 
 
-export { sha256, H256, u64, varint, push, asm, lastN, bytes, pk, checkSighash41, checkOutO, authenticate, gateExpire, requireNonFinalSeq, requireLockTimeAtLeast, requireBlockHeightLockTime, recoveryBranch, preimage, sign, run }
+export { sha256, H256, u64, varint, push, asm, lastN, bytes, pk, checkSighash41, checkOutO, authenticate, gateExpire, requireNonFinalSeq, requireLockTimeAtLeast, requireBlockHeightLockTime, requireSingleInput, recoveryBranch, preimage, sign, run }

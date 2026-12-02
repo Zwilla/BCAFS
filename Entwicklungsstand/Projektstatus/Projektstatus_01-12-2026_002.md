@@ -46,7 +46,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
 | Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template geprüft (3 Pfade, 16/16, 1159 B); recovery aus dem Lease entfernt und ins History Book verlegt; Testnet offen |
 | Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
-| History Book | 🟡 Draft v0.2 ([RFC-0300](../../RFC/RFC-0300.md)); Seiten-Output geprüft (12/12, 600 B) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| History Book | 🟡 Draft v0.3 ([RFC-0300](../../RFC/RFC-0300.md)); Seiten-Output geprüft (14/14, 620 B, inkl. Pin-Schutz M-01) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |

@@ -21,7 +21,7 @@ Voraussetzung: Node.js 22 oder neuer. Für `brc-106-opcodes` nur `bash` und `cur
 | `merkle-gegenprobe/` | RFC-0101 §10: Merkle-Baum nach RFC 6962 | `node merkle-gegenprobe/merkle_cross.mjs` | identisch mit TV-0101-001, -002, -004 und den Referenzwurzeln von Certificate Transparency |
 | `pushtx-interpreter/` | RFC-0405 §5.5: OP_PUSH_TX-Makros im Interpreter `Spend` aus `@bsv/sdk` | `node pushtx-interpreter/pushtx_spend.mjs MAKROS.sx [LÄUFE]` | siehe unten |
 | `lease-template/` | RFC-0405: Lease-Script mit drei Pfaden (`release`, `extend`, `expire`) | `node lease-template/build_lease.mjs` | 16/16, 1159 Byte |
-| `history-page/` | RFC-0300 §8: Seiten-Output (kooperativ + Recovery, Totmannschalter) | `node history-page/build_page.mjs` | 12/12, 600 Byte |
+| `history-page/` | RFC-0300 §8: Seiten-Output (kooperativ + Recovery, Totmannschalter) | `node history-page/build_page.mjs` | 14/14, 620 Byte |
 | `lib/` | gemeinsame Bausteine (SX-Assembler, OP_PUSH_TX-Authentifizierung, Preimage-Prüfungen, Recovery-Zweig) | – | von den beiden oberen genutzt |
 | `brc-106-opcodes/` | Opcode-Namen in Node und SDKs (Grundlage für [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392)) | `bash brc-106-opcodes/opcode_vergleich.sh` | Node v1.2.3, TS-, Go- und Py-SDK für `0xb1`–`0xbc` und `0xf9`–`0xff` |
 

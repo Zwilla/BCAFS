@@ -49,6 +49,8 @@ check('recovery: RA after R, free target', recover(page, RA, { lockTime: R + 10 
 check('recovery: RA before R', recover(page, RA, { lockTime: R - 1 }).ok, false)
 check('recovery: stranger after R', recover(page, stranger, { lockTime: R + 10 }).ok, false)
 check('recovery: final seq bypass (FFFFFFFF)', recover(page, RA, { lockTime: R + 10, seq: 0xffffffff }).ok, false)
+check('recovery: pin via second input (M-01)', recover(page, RA, { lockTime: R + 10, extraInputs: [{ sourceTXID: 'cd'.repeat(32), sourceOutputIndex: 1, sequence: 0xfffffffe }] }).ok, false)
+check('cooperative: owner alone with seq FFFFFFFF (replaces held recovery)', coop(page, owner, { seq: 0xffffffff }).ok, true)
 check('recovery: future timestamp nLockTime', recover(page, RA, { lockTime: 1800000000 }).ok, false)
 check('recovery: past timestamp 500000001 (type confusion)', recover(page, RA, { lockTime: 500000001 }).ok, false)
 
