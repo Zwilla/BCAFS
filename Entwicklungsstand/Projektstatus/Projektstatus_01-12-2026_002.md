@@ -67,7 +67,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 5. ~~Widerspruch Merkle-Pflicht~~ – erledigt: `merkle_root` für jede Datei (RFC-0100 v1.5 §11).
 6. ~~HKDF-Parameter festlegen~~ – entfällt mit RFC-0101 v2.0.
 7. ~~Leere Datei~~ – erledigt: RFC-0101 §12a.
-8. RFC-0001: `valid_from`, `valid_until`, `exclusive` in `GRANT_ACCESS` (aus RFC-0405).
+8. ~~RFC-0001: `valid_from`, `valid_until`, `exclusive` in `GRANT_ACCESS`~~ – erledigt: [RFC-0001 §4.7.1](../../RFC/RFC-0001.md) (v1.1).
 
 ### Neue RFCs
 
