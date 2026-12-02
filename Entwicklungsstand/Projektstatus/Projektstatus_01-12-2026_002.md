@@ -63,10 +63,10 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Lücken in den RFCs
 
-4. Merkle-Baum ab 2 Chunks festlegen (RFC-0101 §10).
-5. Widerspruch Merkle-Pflicht RFC-0100 §11 / RFC-0101 §10.
+4. ~~Merkle-Baum ab 2 Chunks festlegen~~ – erledigt: RFC 6962 (RFC-0101 v2.1 §10), Testvektoren mit Referenzwerten von Certificate Transparency.
+5. ~~Widerspruch Merkle-Pflicht~~ – erledigt: `merkle_root` für jede Datei (RFC-0100 v1.5 §11).
 6. ~~HKDF-Parameter festlegen~~ – entfällt mit RFC-0101 v2.0.
-7. Leere Datei: `merkle_root` bei 0 Chunks.
+7. ~~Leere Datei~~ – erledigt: RFC-0101 §12a.
 8. RFC-0001: `valid_from`, `valid_until`, `exclusive` in `GRANT_ACCESS` (aus RFC-0405).
 
 ### Neue RFCs

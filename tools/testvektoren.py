@@ -35,6 +35,46 @@ def encrypt(data, dek, salt, segment=CHUNK):
     return [a.encrypt(salt + i.to_bytes(8, 'big'), data[o:o + segment], None)
             for i, o in enumerate(range(0, len(data), segment))]
 
+def mth(leaves):
+    """RFC 6962 §2.1 Merkle Tree Hash (RFC-0101 §10); leaves are raw bytes."""
+    n = len(leaves)
+    if n == 0:
+        return hashlib.sha256(b'').digest()
+    if n == 1:
+        return hashlib.sha256(b'\x00' + leaves[0]).digest()
+    k = 1
+    while k * 2 < n:
+        k *= 2
+    return hashlib.sha256(b'\x01' + mth(leaves[:k]) + mth(leaves[k:])).digest()
+
+def audit_path(m, leaves):
+    """RFC 6962 §2.1.1 PATH(m, D[n])."""
+    n = len(leaves)
+    if n == 1:
+        return []
+    k = 1
+    while k * 2 < n:
+        k *= 2
+    if m < k:
+        return audit_path(m, leaves[:k]) + [mth(leaves[k:])]
+    return audit_path(m - k, leaves[k:]) + [mth(leaves[:k])]
+
+def verify_path(m, n, leaf, path):
+    """Recompute the root from one leaf and its audit path (RFC 9162 §2.1.3.2)."""
+    fn, sn = m, n - 1
+    r = hashlib.sha256(b'\x00' + leaf).digest()
+    for p_ in path:
+        if sn == 0:
+            return None
+        if fn & 1 or fn == sn:
+            r = hashlib.sha256(b'\x01' + p_ + r).digest()
+            while fn & 1 == 0 and fn != 0:
+                fn >>= 1; sn >>= 1
+        else:
+            r = hashlib.sha256(b'\x01' + r + p_).digest()
+        fn >>= 1; sn >>= 1
+    return r if sn == 0 else None
+
 # Feste Testparameter (nur für Testvektoren, niemals produktiv)
 TEST_DEK = hashlib.sha256(b"BCAFS test DEK v1").digest()
 TEST_SALT = hashlib.sha256(b"BCAFS test salt v1").digest()[:4]
@@ -92,8 +132,7 @@ def file_vectors(title, data):
         p(f'chunk_hash[{i}] = {H(bl)}   (Blob {len(bl)} Byte, IV {(TEST_SALT + i.to_bytes(8, "big")).hex()})')
     p(f'cipher_hash   = {H(cipher)}')
     p(f'cipher_length = {len(cipher)}')
-    if len(blobs) == 1:
-        p(f'merkle_root   = {H(blobs[0])}   (1 Chunk: = chunk_hash[0])')
+    p(f'merkle_root   = {mth([hashlib.sha256(b).digest() for b in blobs]).hex()}')
     p('```\n')
     return blobs
 
@@ -115,7 +154,14 @@ big = b'a' * 10500
 p('---\n\n## TV-0101-002 – Beispiel aus RFC-0101 §2 (10.500 Bytes)\n')
 p('Eingabe: 10.500 × Byte `0x61` (`a`)\n')
 file_vectors('10500', big)
-p('`merkle_root` für mehr als einen Chunk ist noch nicht festgelegt (siehe „Offene Punkte“).\n')
+hs = [hashlib.sha256(b).digest() for b in encrypt(big, TEST_DEK, TEST_SALT)]
+p('Zwischenschritte des Merkle-Baums (RFC-0101 §10, k = 2):\n')
+p('```text')
+p(f'leaf[i]        = SHA-256(0x00 || chunk_hash[i])')
+p(f'MTH(D[0:2])    = {mth(hs[:2]).hex()}')
+p(f'MTH(D[2:3])    = {mth(hs[2:]).hex()}   (= leaf[2], rückt unverändert hoch)')
+p(f'merkle_root    = SHA-256(0x01 || MTH(D[0:2]) || MTH(D[2:3])) = {mth(hs).hex()}')
+p('```\n')
 p('**Gegenprobe:** TV-0101-001 und TV-0101-002 wurden mit einer zweiten Implementierung nachgerechnet (`AESGCM` aus `@bsv/sdk` 2.8.11, Node.js 22); alle `chunk_hash`- und `cipher_hash`-Werte und der Blob von TV-0101-001 sind identisch.\n')
 
 # Grenzfälle
@@ -154,17 +200,53 @@ p(f'directory_id      = bcafs:directory:{H(c)}')
 p('```\n')
 
 # Leere Datei
-p('---\n\n## TV-0102-003 – Leere Datei\n')
+blobs0 = encrypt(b'', TEST_DEK, TEST_SALT)
+assert blobs0 == []
+p('---\n\n## TV-0101-004 – Leere Datei (RFC-0101 §12a)\n')
 p('```text')
+p('size = chunk_count = cipher_length = 0, chunks = []')
 p(f'content_hash = {H(b"")}')
-p('chunk_count  = 0   (ceil(0 / 4096))')
+p(f'cipher_hash  = {H(b"")}')
+p(f'merkle_root  = {mth([]).hex()}')
+p(f'key_digest   = {H(COMMIT_DOMAIN + TEST_DEK)}   (mit TEST_DEK; DEK und Salt werden auch hier erzeugt)')
 p('```\n')
-p('`merkle_root` für 0 Chunks ist in RFC-0101 nicht definiert (siehe „Offene Punkte“).\n')
 
-p('---\n\n## Offene Punkte\n')
-p('1. **Merkle-Baum ab 2 Chunks (RFC-0101 §10):** Nur „Verketten → merkle_root“ ist beschrieben. Offen: paarweiser Binärbaum? Verhalten bei ungerader Anzahl (letzten Knoten duplizieren wie Bitcoin oder hochreichen)? Domain-Separation zwischen Blatt und innerem Knoten (Präfix `0x00`/`0x01`, schützt vor Second-Preimage-Angriffen)?')
-p('2. **Widerspruch Merkle-Pflicht:** RFC-0100 §11 verlangt den Merkle-Baum erst ab 1024 Chunks, RFC-0101 §10 und das Pflichtfeld `merkle_root` (RFC-0100 §5.1) immer.')
-p('3. **Leere Datei:** `chunk_count = 0` – `merkle_root`, `chunks[]` und `cipher_hash` (SHA-256 der leeren Folge?) undefiniert.')
+# Merkle-Referenzwerte
+ct_leaves = [bytes.fromhex(x) for x in ['', '00', '10', '2021', '3031', '40414243', '5051525354555657', '606162636465666768696a6b6c6d6e6f']]
+ct_roots = ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+            '6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d',
+            'fac54203e7cc696cf0dfcb42c92a1d9dbaf70ad9e621f4bd8d98662f00e3c125',
+            'aeb6bcfe274b70a14fb067a5e5578264db0fa9b51af5e0ba159158f329e06e77',
+            'd37ee418976dd95753c1c73862b9398fa2a2cf9b4ff0fdfe8b30cd95209614b7',
+            '4e3bbb1f7b478dcfe71fb631631519a3bca12c9aefca1612bfce4c13a86264d4',
+            '76e67dadbcdf1e10e1b74ddc608abd2f98dfb16fbce75277b5232a127f2087ef',
+            'ddb89be403809e325750d3d263cd78929c2942b7942a34b77e122c9594a74c8c',
+            '5dc9da79a70659a9ad559cb701ded9a2ab9d823aad2f4960cfe370eff4604328']
+for n in range(9):
+    assert mth(ct_leaves[:n]).hex() == ct_roots[n], n
+p('---\n\n## TV-0101-005 – Merkle-Baum nach RFC 6962\n')
+p('Referenz-Blätter aus den Testdaten von Certificate Transparency (RFC 6962), Blattdaten als Hex: `""`, `00`, `10`, `2021`, `3031`, `40414243`, `5051525354555657`, `606162636465666768696a6b6c6d6e6f`. Das Werkzeug prüft alle neun Wurzeln und bricht bei einer Abweichung ab.\n')
+p('| Blätter n | MTH(D[0:n]) |')
+p('|---|---|')
+for n in range(9):
+    p(f'| {n} | `{ct_roots[n]}` |')
 p('')
-p('Erledigt mit RFC-0101 v2.0: HKDF-Parameter (entfallen) und feste Testparameter (oben).')
+path = audit_path(5, ct_leaves[:8])
+assert verify_path(5, 8, ct_leaves[5], path) == mth(ct_leaves[:8])
+assert verify_path(5, 8, ct_leaves[4], path) is None or verify_path(5, 8, ct_leaves[4], path) != mth(ct_leaves[:8])
+p('Prüfpfad für Blatt 5 (`40414243`) bei 8 Blättern (RFC 6962 §2.1.1), von unten nach oben:\n')
+p('```text')
+for i, h_ in enumerate(path):
+    p(f'path[{i}] = {h_.hex()}')
+p(f'→ Wurzel  = {mth(ct_leaves[:8]).hex()}')
+p('```\n')
+p('Das Werkzeug rechnet die Wurzel aus Blatt und Pfad nach und prüft, dass ein falsches Blatt nicht zur Wurzel führt.\n')
+p('**Gegenprobe:** Alle `merkle_root`-Werte dieser Datei (TV-0101-001, -002, -004) und die Referenzwurzeln für 5 und 8 Blätter wurden mit einer zweiten, unabhängig geschriebenen Implementierung (Node.js, Aufbau von unten nach oben) nachgerechnet und sind identisch.\n')
+
+p('---\n\n## Erledigte Punkte\n')
+p('- HKDF-Parameter: entfallen mit RFC-0101 v2.0.')
+p('- Feste Testparameter: oben.')
+p('- Merkle-Baum ab 2 Chunks: RFC 6962 (RFC-0101 v2.1, §10).')
+p('- Widerspruch zur Merkle-Pflicht: `merkle_root` für jede Datei (RFC-0100 v1.5, §11).')
+p('- Leere Datei: RFC-0101 §12a.')
 print('\n'.join(out))
