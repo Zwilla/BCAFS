@@ -67,19 +67,21 @@ Ergebnis (2. Dezember 2026), Lock-Script **558 Byte**:
 
 ## 4. `release` und `extend`
 
-Alle drei Pfade liegen in **einem** Locking-Script, über zwei verschachtelte `OP_IF` ausgewählt:
+Alle vier Pfade liegen in **einem** Locking-Script, über drei verschachtelte `OP_IF` ausgewählt:
 
 ```text
 OP_IF            // release
    <release>
 OP_ELSE OP_IF    // extend
    <extend>
+OP_ELSE OP_IF    // recovery
+   <recovery>
 OP_ELSE          // expire
    <expire, Abschnitt 2>
-OP_ENDIF OP_ENDIF
+OP_ENDIF OP_ENDIF OP_ENDIF
 ```
 
-Die Auswahl steht am Ende des Unlocking-Scripts: `… OP_1` wählt `release`, `… OP_1 OP_0` wählt `extend`, `… OP_0 OP_0` wählt `expire`.
+Die Auswahl steht am Ende des Unlocking-Scripts: `… OP_1` wählt `release`, `… OP_1 OP_0` wählt `extend`, `… OP_1 OP_0 OP_0` wählt `recovery`, `… OP_0 OP_0 OP_0` wählt `expire`.
 
 ### 4.1 `release` (Nutzer `U` gibt vorzeitig zurück)
 
@@ -104,9 +106,25 @@ Script: `OP_2 <U> <O> OP_2 OP_CHECKMULTISIG`
 
 Reine 2-von-2-Signatur. Beide signieren die neue, verlängerte Lease-Transaktion mit `SIGHASH_ALL`; dadurch binden ihre Signaturen den neuen Output. Kein OP_PUSH_TX nötig, weil beide zustimmen müssen.
 
-### 4.3 Im Interpreter geprüft
+### 4.3 `recovery` (Sicherheitsnetz, aus cardtable)
 
-Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Drei-Pfad-Script **1159 Byte**, 15/15 Testfälle (2. Dezember 2026):
+Übernommen aus cardtable (`spec/recovery-rules.md`, [Vergleich cardtable](../docs/vergleich/cardtable-und-BCAFS.md)): ein dritter Zustandszweig für den Fall, dass der normale Ablauf blockiert. Nach einer **langen absoluten Frist** `R` (weit hinter `valid_until`) darf eine vorab benannte **Recovery-Instanz** `RA` (Erbe, Notar, SESAM-Multisig) den Satoshi holen.
+
+Unlocking: `<preimage> <0x41> <sig_RA> OP_1 OP_0 OP_0`
+
+| Schritt | Script | Prüft |
+|---|---|---|
+| `RA` autorisiert | `<RA> OP_CHECKSIGVERIFY` | nur die benannte Recovery-Instanz |
+| Authentifizierung | `OP_SWAP OP_DUP OP_ROT signCtxLowS OP_CHECKSIG OP_VERIFY` | Preimage echt |
+| Sighash-Typ | letzte 4 Byte `== 41000000` | `SIGHASH_ALL\|FORKID` |
+| nicht final | `nSequence [-44:-40] == feffffff` | ohne das ignoriert der Konsens die `nLockTime`-Frist |
+| Recovery-Frist | `nLockTime [-8:-4] >= R` | erst ab der langen absoluten Frist |
+
+**Unterschied zu `expire`:** `expire` bindet den Output fest an `O` (`OUT_O`). `recovery` bindet **nicht**, `RA` wählt das Ziel frei. Das ist der entscheidende Fall: Hat `O` die Schlüssel zur `OUT_O`-Adresse verloren, schickt `expire` den Satoshi an eine Adresse, die `O` nicht mehr nutzen kann; `recovery` holt ihn über `RA` an ein frisches Ziel. Die `nSequence`-Bindung ist nötig, damit der Konsens die `nLockTime`-Frist überhaupt erzwingt.
+
+### 4.4 Im Interpreter geprüft
+
+Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Vollständiges Vier-Pfad-Script **1673 Byte**, 20/20 Testfälle (2. Dezember 2026):
 
 | Pfad | Fall | Ergebnis |
 |---|---|---|
@@ -115,6 +133,8 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | release | falscher Output, zweiter Output, falscher Signierer (`O` statt `U`) | ✅ je ungültig |
 | extend | gültig (`U` + `O`) | ✅ gültig |
 | extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
+| recovery | gültig (`RA` signiert, nach `R`, freies Ziel) | ✅ gültig |
+| recovery | vor `R`, falsche Instanz (`U` statt `RA`), finaler `nSequence` | ✅ je ungültig |
 
 ---
 
@@ -123,7 +143,9 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 1. **Testnet:** eine echte Transaktion je Pfad auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
 2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
 3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
-4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Drei-Pfad-Script 1159 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
+4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Vier-Pfad-Script 1673 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
+5. **Recovery-Instanz `RA`:** festlegen, wie `RA` gewählt wird (einzelner Schlüssel, SESAM-Multisig, Erbe/Notar) und wie die Frist `R` bemessen wird. Anbindung an SESAM-Audit noch offen (cardtable-Vergleich, Empfehlung 2).
+6. **Herkunft:** Der `recovery`-Zweig stammt aus cardtable (`spec/recovery-rules.md`, MIT, prof-faustus/Zwilla); Muster übernommen, kein Code kopiert. Roadmap dieser Erweiterung mit DeepSeek erarbeitet.
 
 ---
 

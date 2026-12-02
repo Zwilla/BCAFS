@@ -71,7 +71,12 @@ function gateExpire (D) {
 }
 
 // Full three-path lease locking script.
-export function buildLease (D, outO, U, O) {
+// enforce nSequence == 0xFFFFFFFE so consensus actually applies the nLockTime gate
+const requireNonFinalSeq = () => [{ op: OP.OP_DUP }, ...lastN(44), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, bytes('feffffff'), { op: OP.OP_EQUALVERIFY }]
+// nLockTime [-8:-4] >= R
+const requireLockTimeAtLeast = R => [{ op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm([`${R}n`]), { op: OP.OP_GREATERTHANOREQUAL }, { op: OP.OP_VERIFY }]
+
+export function buildLease (D, outO, U, O, R, RA) {
   const release = [
     // stack: preimage, 0x41, sig_U
     pk(U), { op: OP.OP_CHECKSIGVERIFY },          // U authorises
@@ -83,6 +88,18 @@ export function buildLease (D, outO, U, O) {
     // stack: OP_0, sig_U, sig_O
     { op: OP.OP_2 }, pk(U), pk(O), { op: OP.OP_2 }, { op: OP.OP_CHECKMULTISIG }
   ]
+  // recovery (from cardtable, spec/recovery-rules.md): after the long absolute deadline R,
+  // the designated recovery authority RA takes over. RA chooses the output (true recovery),
+  // so OUT_O is NOT bound here; only the time gate is enforced via the covenant.
+  const recovery = [
+    // stack: preimage, 0x41, sig_RA
+    pk(RA), { op: OP.OP_CHECKSIGVERIFY },         // recovery authority authorises
+    ...authenticate(),                            // -> preimage
+    ...checkSighash41(),
+    ...requireNonFinalSeq(),                      // nLockTime gate must be enforceable
+    ...requireLockTimeAtLeast(R),                 // only at/after the recovery deadline
+    { op: OP.OP_DROP }, { op: OP.OP_1 }
+  ]
   const expire = [
     // stack: preimage, 0x41
     ...authenticate(), ...gateExpire(D), ...checkOutO(outO),
@@ -90,8 +107,10 @@ export function buildLease (D, outO, U, O) {
   ]
   return new LockingScript([
     { op: OP.OP_IF }, ...release,
-    { op: OP.OP_ELSE }, { op: OP.OP_IF }, ...extend, { op: OP.OP_ELSE }, ...expire, { op: OP.OP_ENDIF },
-    { op: OP.OP_ENDIF }
+    { op: OP.OP_ELSE }, { op: OP.OP_IF }, ...extend,
+    { op: OP.OP_ELSE }, { op: OP.OP_IF }, ...recovery,
+    { op: OP.OP_ELSE }, ...expire,
+    { op: OP.OP_ENDIF }, { op: OP.OP_ENDIF }, { op: OP.OP_ENDIF }
   ])
 }
 
@@ -103,6 +122,8 @@ const V_OUT = 1
 const outOObj = { satoshis: V_OUT, lockingScript: oLock }
 const OUT_O = H256(Buffer.concat([u64(V_OUT), varint(oLock.toBinary().length), Buffer.from(oLock.toBinary())]))
 const D = 950000
+const R = 1050000                              // recovery deadline, far beyond valid_until
+const raPriv = PrivateKey.fromRandom(); const RA = raPriv   // recovery authority (heir / notary / SESAM multisig)
 const SRC = 'ab'.repeat(32)
 
 function preimage (lock, { seq, lockTime, version, outputs, extraInputs = [] }) {
@@ -122,17 +143,17 @@ function run (lock, unlockChunks, ctx) {
   try { return { ok: spend.validate() } } catch (e) { return { ok: false, err: e.message.split('\n')[0].slice(0, 62) } }
 }
 
-const lock = buildLease(D, OUT_O, U, O)
+const lock = buildLease(D, OUT_O, U, O, R, RA)
 const SIZE = lock.toBinary().length
 const wrongOut = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_1 }]) }]
 let pass = 0; const cases = []
 const check = (name, got, want) => { const ok = got === want; if (ok) pass++; cases.push([ok, name, got, want]) }
 
-// --- EXPIRE (selector 0,0) ---
+// --- EXPIRE (selector 0,0,0) ---
 function expireCase (opt) {
   const ctx = { seq: 0xfffffffe, version: 1, outputs: [outOObj], ...opt }
   const pre = preimage(lock, ctx)
-  return run(lock, [push(pre), push([0x41]), { op: OP.OP_0 }, { op: OP.OP_0 }], ctx)
+  return run(lock, [push(pre), push([0x41]), { op: OP.OP_0 }, { op: OP.OP_0 }, { op: OP.OP_0 }], ctx)
 }
 check('expire valid', expireCase({ lockTime: 950010 }).ok, true)
 check('expire nLockTime too early', expireCase({ lockTime: 949999 }).ok, false)
@@ -166,6 +187,20 @@ check('extend valid (U + O)', extendCase({ signers: [U, O] }).ok, true)
 check('extend only U signs (U + U)', extendCase({ signers: [U, U] }).ok, false)
 check('extend wrong signers (O + O)', extendCase({ signers: [O, O] }).ok, false)
 
+// --- RECOVERY (selector 1,0,0) ---  cardtable recovery branch
+const raOut = [{ satoshis: 1, lockingScript: new LockingScript([{ op: OP.OP_DUP }, { op: OP.OP_HASH160 }, push([...raPriv.toPublicKey().toHash()]), { op: OP.OP_EQUALVERIFY }, { op: OP.OP_CHECKSIG }]) }]
+function recoveryCase (opt) {
+  const ctx = { seq: 0xfffffffe, version: 1, outputs: raOut, ...opt }
+  const pre = preimage(lock, ctx)
+  const sigRA = sign(opt.signer || RA, lock, ctx)
+  return run(lock, [push(pre), push([0x41]), push(sigRA), { op: OP.OP_1 }, { op: OP.OP_0 }, { op: OP.OP_0 }], ctx)
+}
+check('recovery valid (RA signs, after R)', recoveryCase({ lockTime: R + 10 }).ok, true)
+check('recovery before R (nLockTime < R)', recoveryCase({ lockTime: R - 1 }).ok, false)
+check('recovery wrong authority (U not RA)', recoveryCase({ lockTime: R + 10, signer: U }).ok, false)
+check('recovery final seq bypass (FFFFFFFF)', recoveryCase({ lockTime: R + 10, seq: 0xffffffff }).ok, false)
+check('recovery authority picks own output', recoveryCase({ lockTime: R + 10 }).ok, true)
+
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(42)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
-console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Lock-Script ${SIZE} Byte (drei Pfade).`)
+console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Lock-Script ${SIZE} Byte (vier Pfade: release, extend, recovery, expire).`)
 process.exit(pass === cases.length ? 0 : 1)
