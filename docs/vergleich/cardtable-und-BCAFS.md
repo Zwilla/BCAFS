@@ -29,11 +29,11 @@ cardtable gibt jedem werthaltigen UTXO drei Ausgänge (`spec/script-templates.md
 | Zweig | Wann | Zeit-Gate | BCAFS-Entsprechung (RFC-0405) |
 |---|---|---|---|
 | **cooperative** | normaler Fortschritt | sofort | `release`, `extend` |
-| **timeout-default** (dead-man) | Schweigen über die Frist hinaus | relative Frist über `nSequence` | `expire` |
-| **recovery** | alle verschwinden / nicht behebbarer Fehler | absolute Frist über `nLockTime` | **fehlt noch** |
+| **timeout-default** (dead-man) | Schweigen über die Frist hinaus | bei cardtable relativ über `nSequence` – **auf BSV nicht durchsetzbar**, siehe 4.3 | `expire` (absolute Frist) |
+| **recovery** | alle verschwinden / nicht behebbarer Fehler | absolute Frist über `nLockTime` | `recovery` (umgesetzt, siehe 4.4) |
 
 Zwei Grundsätze, die BCAFS teilt:
-1. **Kein Timelock-Opcode im Script.** Das Zeit-Gate steckt in der ausgebenden Transaktion (`nLockTime` absolut, `nSequence` relativ); der Konsens erzwingt es. Genau wie in RFC-0405 §5.1 (CLTV/CSV sind seit Genesis No-ops).
+1. **Kein Timelock-Opcode im Script.** Das Zeit-Gate steckt in der ausgebenden Transaktion; der Konsens erzwingt es. Genau wie in RFC-0405 §5.1 (CLTV/CSV sind seit Genesis No-ops). **Einschränkung:** Seit Genesis ist nur noch die **absolute** Frist über `nLockTime` durchsetzbar; `nSequence` dient nur noch als Final-Flag (4.3).
 2. **Schweigen ist kein Fehler, sondern ein definiertes Ereignis** (`spec/timeout-rules.md` §1). In RFC-0405 ist das `expire`.
 
 ---
@@ -59,7 +59,9 @@ cardtable trennt (`spec/timeout-rules.md` §3):
 - **recovery deadline** – absolut, über `nLockTime` (z. B. 144 Blöcke ab Sitzungsstart),
 - Pflichtbedingung `t_decision < t_recovery`, von der Engine bei Sitzungsstart geprüft.
 
-Für BCAFS: RFC-0405 kennt bisher nur eine absolute Frist (`valid_until`). Eine **zweite, längere Recovery-Frist** gäbe dem Eigentümer ein Sicherheitsnetz, falls der normale Ablauf hängt.
+> **Korrektur (2. Dezember 2026): Die relative Frist funktioniert auf BSV nicht.** Die BSV-Protokoll-Spezifikation sagt: „The BIP68 relative-locktime interpretation of nSequence … applied only before Genesis … After Genesis, nSequence carries no relative-locktime meaning“ ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)). Ein Wert unter `0xFFFFFFFF` markiert einen Eingang nur noch als nicht final und aktiviert damit die `nLockTime`-Prüfung. cardtable nimmt laut `spec/script-templates.md` den Post-Genesis-Opcode-Satz an, setzt aber für die Entscheidungsfrist `relative_blocks(N)` über `nSequence` ein – dieser Teil wird vom Konsens nicht erzwungen.
+
+**Für BCAFS heißt das:** Alle Fristen sind **absolute Blockhöhen**. Die Entscheidungsfrist (`valid_until`) und die Recovery-Frist (`R`) werden beim Anlegen als absolute Höhen festgelegt und über `nLockTime` mit nicht finalem `nSequence` geprüft (RFC-0405 §5.1, Lease-Template §4.5). Die Regel `Entscheidungsfrist < Recovery-Frist` übernimmt BCAFS als `valid_until < R`.
 
 ### 4.4 Der Recovery-Zweig – das Sicherheitsnetz, das BCAFS fehlt
 
@@ -113,4 +115,4 @@ Kein Code von cardtable wird kopiert; übernommen werden Muster und Methodik. ca
 
 1. prof-faustus / Zwilla, „cardtable – Dealerless Distributed Card-Game Protocol on BSV“, MIT, [github.com/Zwilla/cardtable](https://github.com/Zwilla/cardtable) (Commit `b86e434`). Insbesondere `spec/state-machine.md`, `spec/timeout-rules.md`, `spec/recovery-rules.md`, `spec/script-templates.md`, `docs/adr/000-source-of-truth.md`.
 2. RFC-0405 (dieses Repo), §5 Lease-Template; RFC-0001 §4.2 History Book.
-3. BSV Association, „[Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)“ – relative und absolute Zeit-Gates.
+3. BSV Association, „[Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)“ – nach Genesis nur noch absolute Zeit-Gates über `nLockTime`; `nSequence` ohne relative Bedeutung.

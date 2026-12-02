@@ -136,6 +136,54 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | recovery | gültig (`RA` signiert, nach `R`, freies Ziel) | ✅ gültig |
 | recovery | vor `R`, falsche Instanz (`U` statt `RA`), finaler `nSequence` | ✅ je ungültig |
 
+### 4.5 Recovery-Frist `R` und Recovery-Instanz `RA`
+
+#### 4.5.1 `R` ist ein freier Parameter
+
+Die Recovery-Frist `R` wird beim Anlegen des Lease-Outputs gewählt und als Konstante in den Script-Bytecode geschrieben. Danach ist sie **unveränderlich**: Wer `R` ändern will, muss den Lease-Output ausgeben und neu anlegen (Pfad `extend`, beide signieren).
+
+Regeln beim Anlegen (die Software lehnt sonst ab):
+
+1. `R` ist eine **absolute Blockhöhe**, kein Zeitstempel und keine Dauer: `R = aktuelle Höhe + gewählte Dauer in Blöcken`. Relative Fristen über `nSequence` gibt es auf BSV seit Genesis nicht mehr ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)).
+2. `R < 500 000 000` (Blockhöhen-Semantik von `nLockTime`, wie `valid_until`).
+3. `R > valid_until`. Der Recovery-Pfad darf erst greifen, wenn der normale Ablauf (`expire`) längst möglich war. Das entspricht der cardtable-Regel `t_decision < t_recovery` (`spec/timeout-rules.md` §3).
+4. Die Frist wird **nicht** mit `OP_CHECKLOCKTIMEVERIFY` geprüft (seit Genesis ein No-op), sondern über das authentifizierte Preimage: `nLockTime >= R` bei nicht finalem `nSequence` (§4.3).
+
+Umrechnung: rund 144 Blöcke pro Tag, also etwa 52 560 Blöcke pro Jahr. Das ist eine Schätzung; die tatsächliche Zeit bis `R` schwankt mit der Blockzeit.
+
+#### 4.5.2 Vorgaben für die Oberfläche (HUSKY)
+
+| Voreinstellung | Dauer | Blöcke (≈) | Gedacht für |
+|---|---|---|---|
+| Persönlich | 1 Jahr | 52 560 | eigene Backups, private Dateien |
+| Firma | 5 Jahre | 262 800 | Archive mit Aufbewahrungsfristen |
+| Vererbung | 10 Jahre | 525 600 | Nachlass, langfristige Übergabe |
+| Eigene Eingabe | frei | frei | Sonderfälle |
+
+**Warnungen:**
+
+- **`R` unter 6 Monaten (≈ 26 280 Blöcke) nach Anlegen:** Die Oberfläche warnt deutlich. Eine kurze Frist gibt der Recovery-Instanz früh Zugriff und macht `RA` faktisch zu einem zweiten Eigentümer.
+- **`R` nur knapp über `valid_until`:** Hinweis, dass `recovery` und `expire` dann fast gleichzeitig möglich werden.
+- Die Oberfläche zeigt neben der Höhe immer das **geschätzte Datum** und kennzeichnet es als Schätzung.
+
+#### 4.5.3 Wahl der Recovery-Instanz `RA`
+
+`RA` darf nach `R` das Ziel des Satoshis **frei wählen** (§4.3). Wer `RA` hält, hat nach Ablauf von `R` volle Kontrolle. Die Wahl von `RA` ist deshalb eine Vertrauensentscheidung.
+
+| Variante | Vorteil | Risiko |
+|---|---|---|
+| **SESAM-Multisig 2-von-3** (Eigentümer, Erbe, Notar) – **Empfehlung** | kein einzelner Ausfallpunkt; geht auch, wenn der Eigentümer seine Schlüssel verloren hat (Erbe + Notar) | drei Parteien müssen ihre Schlüssel verwahren |
+| eigener Backup-Schlüssel (kalt gelagert, z. B. Papier oder Hardware) | einfach, keine Dritten | Verlust oder Diebstahl dieses einen Schlüssels |
+| einzelne dritte Person (Erbe oder Notar allein) | einfach für Vererbung | diese Person kann nach `R` allein verfügen |
+
+Grundsätze:
+
+1. `RA` sollte **nicht derselbe Schlüssel** sein wie der des Eigentümers. Sonst hilft `recovery` gerade im Hauptfall (Schlüsselverlust) nicht.
+2. Bei einer Multisig-`RA` sollte der Eigentümer **mitzeichnen können, aber nicht müssen** (2-von-3).
+3. `RA` wird wie `R` beim Anlegen festgelegt und ist danach unveränderlich.
+
+> **Stand der Implementierung:** Das geprüfte Template (20/20) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
+
 ---
 
 ## 5. Offene Punkte
@@ -144,7 +192,7 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
 3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
 4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Vier-Pfad-Script 1673 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
-5. **Recovery-Instanz `RA`:** festlegen, wie `RA` gewählt wird (einzelner Schlüssel, SESAM-Multisig, Erbe/Notar) und wie die Frist `R` bemessen wird. Anbindung an SESAM-Audit noch offen (cardtable-Vergleich, Empfehlung 2).
+5. **Multisig-`RA`:** `recovery`-Zweig von `<RA> OP_CHECKSIGVERIFY` auf eine 2-von-3-Multisig umstellen (§4.5.3), mit Testfällen (gültig mit 2 von 3, ungültig mit 1 von 3, ungültig vor `R`). Anbindung an das SESAM-Audit-Log folgt mit RFC-0300.
 6. **Herkunft:** Der `recovery`-Zweig stammt aus cardtable (`spec/recovery-rules.md`, MIT, prof-faustus/Zwilla); Muster übernommen, kein Code kopiert. Roadmap dieser Erweiterung mit DeepSeek erarbeitet.
 
 ---
