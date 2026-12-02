@@ -29,6 +29,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Zahlungen | RFC-0402 als optionale Erweiterung gekennzeichnet; Kaufablauf ausgelagert nach `docs/payments/Kauf-per-Bestellvertrag.md` |
 | BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) (noch offen; die `PATENTS`-Erklärung der BSV Association deckt BCA nicht ab) |
 | Verschlüsselung | **RFC-0101 v2.0: AES-256-GCM**, IV = `salt ‖ index`, kein AAD, Schlüssel-Zusage `key_digest`; Chiffrat byte-identisch mit BRC-369 (Testvektoren von BRC-369 nachgerechnet, eigene Vektoren mit `@bsv/sdk` gegengeprüft); RFC-0100 v1.4 mit neuen Pflichtfeldern |
+| Vergleich mit cardtable | [docs/vergleich/cardtable-und-BCAFS.md](../../docs/vergleich/cardtable-und-BCAFS.md): On-Chain-Zustandsautomat als Blaupause für RFC-0300 (History Book); drei Zweige kooperativ/timeout/recovery; Empfehlung: Recovery-Pfad für RFC-0405 |
 | Vergleich mit BRC-369 | [docs/vergleich/BRC-369-und-BCAFS.md](../../docs/vergleich/BRC-369-und-BCAFS.md): RFC-0404 soll auf BRC-369 aufbauen; RFC-0405 v0.9 mit neuem DEK pro Version und Hinweis zu BRC-234 |
 | Beitrag zum BSV-Ökosystem | Korrektur der Opcode-Tabelle von BRC-106 eingereicht: [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392) |
 
@@ -76,6 +77,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 9. ~~RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“~~ – Entwurf v0.1 geschrieben: [RFC-0404](../../RFC/RFC-0404.md) (Übergabe des DEK nach BRC-78 mit `protocolID` `bcafs grant release`, Auslieferung über UHRP, `REDELIVERY`, „alle Käufe wiederherstellen“). Offene Punkte: Transport der Lieferung, Testvektoren.
 10. RFC-0105 „Lieferweg UHRP“.
 11. Objekt-Verankerung über 1Sat Ordinals (Arbeitstitel RFC-0104).
+11b. **RFC-0300 (History Book)** schreiben, mit cardtable als Blaupause (Zustand = UTXO mit prev/hash-Kette, deterministischer Replay, drei Zweige); siehe [Vergleich cardtable](../../docs/vergleich/cardtable-und-BCAFS.md).
 11a. Registrierung post-quantensicherer Schlüssel: Skizze [docs/identity/PQ-Schluessel-Registrierung.md](../../docs/identity/PQ-Schluessel-Registrierung.md); Kandidat für eine eigene BRC.
 
 ### Technik
