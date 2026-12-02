@@ -261,6 +261,7 @@ Off-Chain:
 Testvektoren: [RFC/Testvektoren.md](RFC/Testvektoren.md), [RFC/Testvektoren-RFC-0403.md](RFC/Testvektoren-RFC-0403.md), berechnete Werte in [RFC/Testvektoren-0100-0102.md](RFC/Testvektoren-0100-0102.md)
 
 Gegenproben und Interpreter-Tests: [Testumgebungen/](Testumgebungen/README.md)
+Referenz-Implementierung (Chunk-Pipeline): [reference/bcafs-pack/](reference/bcafs-pack/README.md)
 
 ---
 

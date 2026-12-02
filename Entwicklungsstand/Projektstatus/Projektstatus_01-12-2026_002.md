@@ -40,6 +40,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 |---|---|---|
 | Architektur | ✅ | Grenze Dateisystem / Zahlung festgelegt |
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
+| Chunk-Pipeline Phase 1 | ✅ Referenz | [reference/bcafs-pack](../../reference/bcafs-pack/README.md): Datei→Chunks→AES-256-GCM→Merkle→Manifest, Testvektoren reproduziert, Rundlauf |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
 | Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | `expire`-Template geprüft (8/8, 558 B); `release`/`extend` offen |
 | Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
