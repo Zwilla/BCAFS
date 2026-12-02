@@ -3,15 +3,16 @@
 # Quelle:  Brendan Lee, SX-Makros für OP_PUSH_TX, überarbeitete Fassung, dem BCAFS-
 #          Maintainer übermittelt am 1. Dezember 2026. Vgl. "Any-S PushTx" in der
 #          Bitcoin-SX-Dokumentation (https://www.bitcoinsx.io/docs).
-# LIZENZ:  Der Autor hat die freie Nutzung öffentlich zugestanden
-#          ("You can just use it. It's just a script function. No license.",
-#          https://x.com/Brendan_Lee__/status/2128089817166860428). Aufgenommen mit seiner Erlaubnis und Namensnennung.
+# NUTZUNG: Informelle Erlaubnis des Autors, kein Lizenztext. Vollständiges Zitat:
+#          "You can just use it. It's just a script function. No license.
+#          Actually wait. It's under the 'pay me lots of $$$ license'...."
+#          (mit einem GIF als Scherz), https://x.com/Brendan_Lee__/status/2128089817166860428
+#          Aufgenommen auf Grundlage dieser Aussage, mit Namensnennung. Eine
+#          ausdrückliche Lizenz (z. B. MIT) ist beim Autor angefragt.
 # Geprüft: Größen und Public Keys mit tools/pushtx_check.py; Ausführung im Interpreter
 #          mit pushtx-interpreter/pushtx_spend.mjs (RFC-0405 §5.5).
 # Hinweis: signCtxLowS ist bei nVersion = 1 nur in ~1/2 der Fälle gültig; die BCAFS-
 #          Korrektur steht in lee-makros-bcafs-fix.sx (#signCtxLowSFix).
-
-#signCtxLowSFix), nicht in diesem Original.
 
 #signCtxLowS
 toAltStack hash256

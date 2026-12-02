@@ -195,7 +195,7 @@ Grundsätze:
 
 1. **Testnet:** eine echte Transaktion je Pfad auf dem Testnet senden (G-29), Mindestwert und Gebühr messen.
 2. **`extend`-Ziel:** festlegen, ob `extend` den neuen Lease-Output zusätzlich byteweise binden soll (derzeit genügt die 2-von-2-Zustimmung).
-3. **Makros:** `signCtxLowS` stammt von Brendan Lee; freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
+3. **Makros:** `signCtxLowS` stammt von Brendan Lee; Nutzung informell erlaubt, keine förmliche Lizenz ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)), aufgenommen mit Namensnennung (siehe [`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx)). Bei einer BRC-Einreichung erneut sauber referenzieren.
 4. **Größe:** Der `expire`-Pfad allein ist 558 Byte, das Vier-Pfad-Script 1673 Byte. Prüfen, ob eine eigene BCAFS-BRC neben BRC-215 sinnvoll ist.
 5a. **`recovery` im Lease behalten oder entfernen?** Wegen der Korrektur in §4.3 bringt der Zweig im Lease wenig und kostet rund 514 Byte (1673 statt 1159). Entscheidung des Maintainers.
 5. **Multisig-`RA`:** `recovery`-Zweig von `<RA> OP_CHECKSIGVERIFY` auf eine 2-von-3-Multisig umstellen (§4.5.3), mit Testfällen (gültig mit 2 von 3, ungültig mit 1 von 3, ungültig vor `R`). Anbindung an das SESAM-Audit-Log folgt mit RFC-0300.
@@ -206,6 +206,6 @@ Grundsätze:
 ## 6. Quellen
 
 1. RexStarBSV, „BRC-215: Block-Height Deadline Covenant Templates (OP_PUSH_TX)“, BRCs-Repository ([scripts/0215.md](https://github.com/bsv-blockchain/BRCs/blob/master/scripts/0215.md)).
-2. Brendan Lee, SX-Makro `signCtxLowS` ([`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx); freie Nutzung öffentlich zugestanden, [Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)); BCAFS-Fix mit `OP_BIN2NUM` ([`lee-makros-bcafs-fix.sx`](../Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx)).
+2. Brendan Lee, SX-Makro `signCtxLowS` ([`lee-makros.sx`](../Testumgebungen/pushtx-interpreter/lee-makros.sx); Nutzung informell erlaubt, keine förmliche Lizenz, [Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)); BCAFS-Fix mit `OP_BIN2NUM` ([`lee-makros-bcafs-fix.sx`](../Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx)).
 3. RFC-0405 §5 (dieses Repo).
 4. BSV Association, „[Signature hashing](https://protocol.bsvblockchain.org/specification/signature-hashing)“ – Felder und Reihenfolge des Preimage.

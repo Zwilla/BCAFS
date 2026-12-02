@@ -10,7 +10,7 @@ node pushtx-interpreter/pushtx_spend.mjs MAKROS.sx [LÄUFE]
 
 ## Die Makros
 
-Die Makros stammen von **Brendan Lee** ([@Brendan_Lee__](https://x.com/Brendan_Lee__)) und liegen mit seiner Erlaubnis im Repository (`lee-makros.sx`): er hat die freie Nutzung öffentlich zugestanden ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)). Format: Blöcke `#name` … `end`, eine Zeile pro Schritt. Lees Original enthält `#signCtxMinimal`, `#signCtx1Byte`, `#signCtx2Byte`, `#signCtx4Byte`, `#signCtxAll` und `#signCtxLowS`.
+Die Makros stammen von **Brendan Lee** ([@Brendan_Lee__](https://x.com/Brendan_Lee__)) und liegen mit seiner Erlaubnis im Repository (`lee-makros.sx`): er hat die Nutzung informell erlaubt, eine förmliche Lizenz gibt es nicht ([Beleg](https://x.com/Brendan_Lee__/status/2128089817166860428)). Format: Blöcke `#name` … `end`, eine Zeile pro Schritt. Lees Original enthält `#signCtxMinimal`, `#signCtx1Byte`, `#signCtx2Byte`, `#signCtx4Byte`, `#signCtxAll` und `#signCtxLowS`.
 
 ## BCAFS-Korrektur an `signCtxLowS`
 

@@ -5,7 +5,8 @@
 # das bei nVersion = 1 zu "non-minimally encoded script number" führt.
 # Ergebnis (pushtx-interpreter/pushtx_spend.mjs, 2. Dezember 2026): 426 Byte,
 # 1000/1000 gültig bei nVersion = 1, alle manipulierten Preimages abgelehnt.
-# Grundlage ist Lees Makro (freie Nutzung öffentlich zugestanden, https://x.com/Brendan_Lee__/status/2128089817166860428).
+# Grundlage ist Lees Makro; Nutzung auf Grundlage seiner informellen Erlaubnis
+# (https://x.com/Brendan_Lee__/status/2128089817166860428), siehe Kopf von lee-makros.sx.
 
 #signCtxLowSFix
 toAltStack hash256

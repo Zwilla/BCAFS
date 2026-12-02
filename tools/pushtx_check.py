@@ -6,7 +6,8 @@ Befehle:
   python3 tools/pushtx_check.py size DATEI.sx  Script-Bytes von SX-Makros zählen
   python3 tools/pushtx_check.py keys           Public Keys der Varianten gegen d·G prüfen
 
-Die SX-Makros selbst stammen von Brendan Lee (RFC-0405, Quelle 14) und liegen nicht in diesem Repo.
+Die SX-Makros stammen von Brendan Lee (RFC-0405, Quelle 14) und liegen in
+Testumgebungen/pushtx-interpreter/lee-makros.sx (informelle Erlaubnis des Autors).
 """
 import collections
 import hashlib
