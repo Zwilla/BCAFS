@@ -16,3 +16,7 @@ Sicherheitsmodell von BCAFS.
 - Sichere Hardware
 
 Diese Bereiche gehören zu höheren Schichten.
+
+## Bedrohungsmodelle
+
+- [Passiver Mithörer](Bedrohungsmodell-passiver-Mithoerer.md) – was ein Lauscher auf der Leitung von BCAFS-Verkehr liest (Inhalt nein, Metadaten ja) und was dagegen hilft.
