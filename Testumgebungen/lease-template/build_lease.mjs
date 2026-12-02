@@ -35,7 +35,13 @@ function asm (tokens) { const out = []
     else if (/^[0-9a-fA-F]+$/.test(t) && t.length % 2 === 0) out.push(push([...Buffer.from(t, 'hex')]))
     else throw new Error('token ' + t) }
   return out }
-const sx = readFileSync(new URL('../pushtx-interpreter/lee-makros-bcafs-fix.sx', import.meta.url), 'utf8')
+const sxPath = new URL('../pushtx-interpreter/lee-makros-bcafs-fix.sx', import.meta.url)
+let sx
+try { sx = readFileSync(sxPath, 'utf8') } catch {
+  console.error('Fehlt: Testumgebungen/pushtx-interpreter/lee-makros-bcafs-fix.sx (Brendan Lees Makro + BCAFS-Fix, Lizenz offen).')
+  console.error('Siehe Testumgebungen/pushtx-interpreter/README.md: die Datei lokal anlegen (#signCtxLowSFix).')
+  process.exit(2)
+}
 const signCtx = asm(sx.match(/#signCtxLowSFix\n([\s\S]*?)\n^end$/m)[1].split(/\s+/).filter(Boolean))
 
 // keep last n bytes of the buffer on top

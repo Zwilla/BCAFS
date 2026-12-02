@@ -67,7 +67,7 @@ Ergebnis (2. Dezember 2026), Lock-Script **558 Byte**:
 
 ## 4. `release` und `extend` (Skizze)
 
-- **`release`** (Nutzer `U` gibt vorzeitig zurück): Zweig mit `<U> OP_CHECKSIG`, Lease-Output **allein** ausgegeben mit `nSequence = 0xFFFFFFFF` (RFC-0405 §5.1). Gewöhnliche Signatur, kein OP_PUSH_TX nötig. Kann denselben `OUT_O`-Zwang tragen oder `U` die Wahl des Outputs lassen.
+- **`release`** (Nutzer `U` gibt vorzeitig zurück): Zweig mit `<U> OP_CHECKSIG`, Lease-Output **allein** ausgegeben mit `nSequence = 0xFFFFFFFF` (RFC-0405 §5.1). **Entscheidung (2. Dezember 2026): `release` trägt denselben `OUT_O`-Zwang wie `expire`**, damit beide Pfade denselben Ausgang an `O` haben; der Nutzer wählt den Output nicht frei. Da `U` signiert, genügt eine gewöhnliche Signatur plus die `OUT_O`-Prüfung (OP_PUSH_TX nur für die Output-Bindung, nicht für die Authentifizierung).
 - **`extend`** (Nutzer und Eigentümer verlängern): 2-von-2 `OP_CHECKMULTISIG` über `<U> <O>`.
 
 Beide sind unkritisch, weil sie eine Signatur verlangen. Testvektoren folgen.

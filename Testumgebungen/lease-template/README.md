@@ -12,4 +12,4 @@ node lease-template/build_lease.mjs
 
 Erwartetes Ergebnis: 8 von 8 Testfällen wie vorgesehen, Lock-Script 558 Byte. Einzelheiten in der RFC-Beilage.
 
-Die Makros stammen von Brendan Lee (Lizenz noch offen, siehe [`../pushtx-interpreter/lee-makros.sx`](../pushtx-interpreter/lee-makros.sx)).
+`build_lease.mjs` liest das Makro `signCtxLowSFix` aus einer lokalen `.sx`-Datei (Brendan Lees Makro + BCAFS-Fix; Lizenz noch offen, nicht im Repo). Siehe [`../pushtx-interpreter/README.md`](../pushtx-interpreter/README.md). Ohne die Datei meldet das Werkzeug, welche Datei fehlt.
