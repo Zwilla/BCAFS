@@ -84,12 +84,16 @@ export function packFile (data, { dek = newDEK(), salt = randomBytes(4), name = 
   return { manifest, blobs, dek }
 }
 
-/** Prüfung in fester Reihenfolge (RFC-0101 §15): Chiffrat, dann DEK, dann Tags. */
+/** Prüfung in fester Reihenfolge (RFC-0101 §15): chunk_hash, cipher_hash, merkle_root, dann
+ *  key_digest, dann GCM-Tags; zum Schluss content_hash des Klartexts. */
 export function verifyAndDecrypt (manifest, blobs, dek) {
   for (let i = 0; i < blobs.length; i++)
     if (hex(sha256(blobs[i])) !== manifest.chunks[i]) throw new Error(`chunk_hash[${i}] stimmt nicht (Speicher/Lieferweg)`)
   if (hex(sha256(Buffer.concat(blobs))) !== manifest.cipher_hash) throw new Error('cipher_hash stimmt nicht')
+  if (hex(merkleRoot(blobs.map(b => sha256(b)))) !== manifest.merkle_root) throw new Error('merkle_root stimmt nicht')
   if (hex(keyDigest(dek)) !== manifest.key_digest) throw new Error('DEK passt nicht zur Zusage (Lieferer)')
   const salt = Buffer.from(manifest.salt, 'hex')
-  return Buffer.concat(blobs.map((b, i) => decryptChunk(b, dek, salt, i)))   // wirft bei falschem Tag (Eigentümer)
+  const data = Buffer.concat(blobs.map((b, i) => decryptChunk(b, dek, salt, i)))   // wirft bei falschem Tag (Eigentümer)
+  if (hex(sha256(data)) !== manifest.content_hash) throw new Error('content_hash stimmt nicht (Klartext weicht vom Manifest ab)')
+  return data
 }

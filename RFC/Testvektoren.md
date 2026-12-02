@@ -232,7 +232,7 @@ Eingabe:
 ```json
 {
   "type": "ANNOUNCE",
-  "objectId": "bcafs:test",
+  "object_id": "bcafs:test",
   "lifetime": 300
 }
 ```

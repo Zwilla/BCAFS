@@ -10,6 +10,8 @@ Dieses Dokument legt das Script eines BCAFS-Lease-Outputs fest: die konkrete Ums
 
 Der `expire`-Pfad ist der sicherheitskritische, weil er **ohne Signatur** auskommt: Nach `valid_until` darf ihn jeder auslösen. Er muss deshalb selbst erzwingen, dass die Transaktion genau an den Eigentümer `O` zurückgeht und nicht als „Pin“ missbraucht wird.
 
+> **Verhältnis zu BRC-215:** Die *Prüfungen* (`nSequence`, ein Eingang, `nLockTime`-Grenzen) sind die von BRC-215. Die *Authentifizierung* des Preimage nutzt hier `signCtxLowS` (Lee) statt des BRC-215-`PART_A`. Das Script ist deshalb **keine** der BRC-215-Vorlagen, und die BRC-215-Testvektoren gelten nicht byteweise für dieses Template. Die Prüfungen sind dieselben, die Bytes nicht.
+
 ---
 
 ## 2. Aufbau des `expire`-Pfades

@@ -27,7 +27,7 @@ BCAFS schützt **Vertraulichkeit des Inhalts**, nicht **Verkehrsmetadaten**. Das
 | **DNS-Anfragen** | Welche Hosts aufgelöst werden: Overlay-Dienste, UHRP-Speicheranbieter. Klartext, sofern nicht DoH/DoT genutzt wird. |
 | **TLS-SNI** | Der Servername im `ClientHello` ist Klartext. Die Ziel-Domains sind sichtbar. |
 | **IP-Adressen, Zeitpunkt, Datenmenge** | Mit wem, wann, wie viel. |
-| **Dateigröße** | Ein verschlüsselter Chunk ist immer 4112 Byte (RFC-0101 §8). Aus der übertragenen Gesamtmenge ergibt sich `cipher_length = size + 16 · chunk_count`, also die Dateigröße fast byte-genau. |
+| **Dateigröße** | Jeder volle Chunk ist 4112 Byte, der letzte kleiner (RFC-0101 §8). Aus der übertragenen Gesamtmenge ergibt sich `cipher_length = size + 16 · chunk_count`, also die Dateigröße fast byte-genau. |
 | **Alles auf der BSV-Kette** | History Book, Leases (RFC-0405), PushDrop-Registrierungen. Das ist ohnehin öffentlich; das Abfangen bringt hier nichts Zusätzliches. |
 
 ---

@@ -19,7 +19,7 @@ Danach sieht Linux BCAFS wie einen ganz normalen Ordner.
 
 ```bash
 sudo insmod bcafs.ko
-sudo mount -t bcafs -o root=bcafs:dir:<hash> none /mnt/alice
+sudo mount -t bcafs -o root=bcafs:directory:<hash> none /mnt/alice
 ls /mnt/alice
 ```
 
@@ -171,7 +171,7 @@ sudo insmod bcafs.ko chunk_dir=/var/lib/bcafs/chunks strict_freshness=1
 
 ```bash
 sudo bcafsd &                                       # Daemon zuerst starten
-sudo mount -t bcafs -o root=bcafs:dir:<hash>,ro none /mnt/bcafs
+sudo mount -t bcafs -o root=bcafs:directory:<hash>,ro none /mnt/bcafs
 ```
 
 `root=` darf auch weggelassen werden. Dann fragt das Modul per `RESOLVE_ROOT` die aktuelle Version beim Daemon an.

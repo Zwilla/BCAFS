@@ -4,7 +4,7 @@
 - **Kategorie:** Referenzimplementierung / Browser
 - **Datum:** 30. November 2026
 - **Voraussetzungen:** RFC-0100, RFC-0101, RFC-0102, RFC-0402
-- **Geplant / Bezug:** RFC-0404 „Freigabe, Auslieferung und Wiederherstellung“, RFC-0105 „Lieferweg UHRP“ (beide noch nicht geschrieben)
+- **Bezug:** [RFC-0404](../RFC/RFC-0404.md) „Freigabe, Auslieferung und Wiederherstellung“ (geschrieben, v0.1); RFC-0105 „Lieferweg UHRP“ (geplant)
 - **Baut auf:** HUSKY Web-Tool „Husky Hybrid Encryptor“ (Empfänger-Wraps, Passkey-PRF), HUSKY Offline Signer (`husky.txreq@1`, `husky.txres@1`), SESAM (Twist, Wallet-Index, Serial-Finder, Ownership Transfer), Bitcoin-Certified Addresses (BCA, siehe [Quellen](Readme-Teil-2.md#15-quellen))
 
 - **Umfang:** Teil 1 von 2 (Abschnitte 1–4). Fortsetzung: [Teil 2 – Abschnitte 5–15](Readme-Teil-2.md)
