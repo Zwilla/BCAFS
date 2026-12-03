@@ -8,6 +8,8 @@
 // Run: cd Testumgebungen && npm install && node history-page/build_page.mjs
 import { LockingScript, OP, PrivateKey } from '@bsv/sdk'
 import { push, pk, recoveryBranch, preimage, sign, run, sha256 } from '../lib/script-lib.mjs'
+import { pathToFileURL } from 'node:url'
+const isMain = import.meta.url === pathToFileURL(process.argv[1] ?? '').href   // tests print and exit only when run directly
 
 export function buildPage (pageHash, owner, R, RA, { validUntil } = {}) {
   // R > valid_until where a usage deadline exists (Lease-Template §4.5.1 rule 3)
@@ -69,6 +71,6 @@ check('builder: R = 0 rejected', throws(() => buildPage(sha256(Buffer.from('x'))
 check('builder: R <= valid_until rejected', throws(() => buildPage(sha256(Buffer.from('x')), owner, 950000, RA, { validUntil: 950000 })), true)
 check('builder: R > valid_until accepted', throws(() => buildPage(sha256(Buffer.from('x')), owner, 950001, RA, { validUntil: 950000 })), false)
 
-for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(46)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
-console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Seiten-Output ${page.toBinary().length} Byte (kooperativ + recovery).`)
-process.exit(pass === cases.length ? 0 : 1)
+if (isMain) for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(46)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
+if (isMain) console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Seiten-Output ${page.toBinary().length} Byte (kooperativ + recovery).`)
+if (isMain) process.exit(pass === cases.length ? 0 : 1)
