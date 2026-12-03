@@ -10,8 +10,8 @@
 // Check order is fixed (Testvektoren-RFC-0300.md §4). Every sub-condition stands on its own line with a
 // "CHECK:<name>" marker; mutate.mjs disables them one by one (mutation probe, criterion A2).
 // Rules decided by Michael (3 December 2026): the founding GENESIS page carries book_id null (else FIELDS,
-// reported with failed_in "genesis"); later GENESIS only by the book owner; RA and R mandatory on every page except
-// DELETE_OBJECT; CREATE_OBJECT owner == actor; permissions are never delegated implicitly.
+// reported with failed_in "genesis"); later GENESIS by the book owner or, after R, its RA; RA and R mandatory on every page except
+// DELETE_OBJECT, GENESIS included; CREATE_OBJECT owner == actor; permissions are never delegated implicitly.
 import { pageHash, verifyPage } from './page.mjs'
 
 const CLASSES = ['GENESIS', 'CREATE_OBJECT', 'UPDATE_OBJECT', 'TRANSFER_OBJECT', 'GRANT_ACCESS', 'REVOKE_ACCESS', 'DELETE_OBJECT', 'RECOVERY']
@@ -35,7 +35,9 @@ const intOk = v => Number.isSafeInteger(v)
 // 3 December 2026): the book is determined by its founding hash. The founding page is the GENESIS entry whose
 // page_hash is bookId; its book_id must be present and null, otherwise the book is invalid (FIELDS at that entry).
 // Later GENESIS pages of the book count after it in the order (height, page_hash), each only if signed by the owner
-// of the last counted one. Entries failing a check and GENESIS pages of other books are ignored; list order is not used.
+// of the last counted one, or by its recovery_authority in a block after its recovery_deadline. Decision B: every GENESIS
+// page carries recovery_authority and recovery_deadline (founding page: else FIELDS; later page: else ignored).
+// Entries failing a check and GENESIS pages of other books are ignored; list order is not used.
 const gOk = (e, h) => {
   const p = e.page
   if (!intOk(e.height)) return false                                               // CHECK:G_ENTRY_HEIGHT
@@ -58,13 +60,25 @@ export function genesisAt (genesis, h, bookId) {
   const ok = genesis.map((e, gi) => ({ e, gi })).filter(x => gOk(x.e, h)).sort(byHeightHash)
   const f = ok.find(x => x.e.page.page_hash === bookId)
   if (!f) return { writers: null }
-  if (f.e.page.book_id !== null) return { error: { at: f.gi, reason: 'FIELDS' } }   // CHECK:G_FIRST_BOOK
-  let last = f.e.page
+  const fp = f.e.page; const bad = { error: { at: f.gi, reason: 'FIELDS' } }
+  if (fp.book_id !== null) return bad                                               // CHECK:G_FIRST_BOOK
+  if (!keyOk(fp.recovery_authority)) return bad                                     // CHECK:G_FIRST_RA
+  if (!Number.isInteger(fp.recovery_deadline)) return bad                           // CHECK:G_FIRST_R
+  if (fp.recovery_deadline < 1) return bad                                          // CHECK:G_FIRST_R_MIN
+  if (fp.recovery_deadline >= 500000000) return bad                                 // CHECK:G_FIRST_R_MAX
+  let last = fp
   for (const { e } of ok) {
     if (e === f.e) continue
     if (e.height < f.e.height) continue                                             // CHECK:G_LATER_HEIGHT
     if (e.page.book_id !== bookId) continue                                         // CHECK:G_LATER_BOOK
-    if (e.page.actor !== last.owner) continue                                       // CHECK:G_LATER_OWNER
+    if (!keyOk(e.page.recovery_authority)) continue                                 // CHECK:G_LATER_RA
+    if (!Number.isInteger(e.page.recovery_deadline)) continue                       // CHECK:G_LATER_R
+    if (e.page.recovery_deadline < 1) continue                                      // CHECK:G_LATER_R_MIN
+    if (e.page.recovery_deadline >= 500000000) continue                             // CHECK:G_LATER_R_MAX
+    if (e.page.actor !== last.owner) {   // decision B: otherwise only RA of the last counted page, after its R
+      if (e.page.actor !== last.recovery_authority) continue                        // CHECK:G_LATER_OWNER
+      if (!(e.height > last.recovery_deadline)) continue                            // CHECK:G_RECOVERY_HEIGHT
+    }
     last = e.page
   }
   return { writers: last.payload.writers }

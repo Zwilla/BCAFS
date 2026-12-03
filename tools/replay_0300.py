@@ -105,6 +105,11 @@ def g_ok(e, h):
     if not isinstance(pl.get("writers"), list) or not all(key_ok(w) for w in pl["writers"]): return False
     return key_ok(p["owner"]) and key_ok(pl.get("default_recovery_authority"))
 
+def rec_ok(p):
+    """recovery_authority and recovery_deadline as on every page except DELETE_OBJECT (decision B: GENESIS included)."""
+    rd = p.get("recovery_deadline")
+    return key_ok(p.get("recovery_authority")) and isinstance(rd, int) and not isinstance(rd, bool) and 1 <= rd < 500000000
+
 def genesis_at(genesis, h, book_id):
     """§10.3, decision E (3 Dec 2026): the founding page is the GENESIS entry whose page_hash is book_id; it needs
     book_id present and null (else FIELDS at that entry). Later GENESIS pages of the book count after it in the order
@@ -113,12 +118,15 @@ def genesis_at(genesis, h, book_id):
     f = next((x for x in ok if x[0]["page"]["page_hash"] == book_id), None)
     if f is None: return None, None
     fe, fi = f
-    if fe["page"].get("book_id", 0) is not None: return None, fi
+    if fe["page"].get("book_id", 0) is not None or not rec_ok(fe["page"]): return None, fi
     last = fe["page"]
     for e, gi in ok:
         if gi == fi or e["height"] < fe["height"]: continue
-        if e["page"].get("book_id") != book_id or e["page"]["actor"] != last["owner"]: continue
-        last = e["page"]
+        p = e["page"]
+        if p.get("book_id") != book_id or not rec_ok(p): continue
+        # decision B: by the owner of the last counted page, or by its recovery_authority after its recovery_deadline
+        if p["actor"] != last["owner"] and not (p["actor"] == last["recovery_authority"] and e["height"] > last["recovery_deadline"]): continue
+        last = p
     return last["payload"]["writers"], None
 
 def has(o, k): return isinstance(o, dict) and k in o

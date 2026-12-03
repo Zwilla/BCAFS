@@ -33,7 +33,7 @@ const testKey = n => new PrivateKey(hex(sha256(Buffer.from('BCAFS archive test k
 const owner = testKey('W'); const RA = testKey('RA'); const G = testKey('G')
 const mkPage = (signer, fields) => { const p = { version: 1, manifest_ref: null, ...fields }; p.page_hash = pageHash(p); p.actor_sig = signPage(signer, p.page_hash); return p }
 const gen0 = mkPage(G, { book_id: null, chain_id: null, page_class: 'GENESIS', page_number: 0, prev_page_hash: null, actor: G.toPublicKey().toString(), owner: G.toPublicKey().toString(),
-  recovery_authority: null, recovery_deadline: null, payload: { writers: [owner.toPublicKey().toString()], default_recovery_blocks: 150000, default_recovery_authority: RA.toPublicKey().toString() } })
+  recovery_authority: RA.toPublicKey().toString(), recovery_deadline: 1049999, payload: { writers: [owner.toPublicKey().toString()], default_recovery_blocks: 150000, default_recovery_authority: RA.toPublicKey().toString() } })
 const GENESIS = [{ height: 899999, carried_by: 'ab'.repeat(32), page_vout: 0, spends_output_of: null, page: gen0 }]
 const bodyOutput = page => new LockingScript([{ op: OP.OP_FALSE }, { op: OP.OP_RETURN }, { op: jcsPage(page).length < 76 ? jcsPage(page).length : OP.OP_PUSHDATA2, data: [...Buffer.from(jcsPage(page))] }])
 const placeholderUnlock = () => new UnlockingScript([{ op: OP.OP_1 }])

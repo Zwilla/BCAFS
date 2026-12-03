@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export const EQUIVALENT2 = {
-  'replay.mjs:56:79:>->>=': 'sort order of GENESIS entries; differs only for equal page_hash, i.e. byte-identical pages at the same height, which give the same writers and owner in either order',
-  'replay.mjs:56:123:<-><=': 'as above (equal page_hash only)',
+  'replay.mjs:58:79:>->>=': 'sort order of GENESIS entries; differs only for equal page_hash, i.e. byte-identical pages at the same height, which give the same writers and owner in either order',
+  'replay.mjs:58:123:<-><=': 'as above (equal page_hash only)',
   'replay.mjs:30:49:<-><=': 'differs only at x = p: then y^2 = 7, and 7 is not a square mod p, so keyOk rejects either way',
   'page.mjs:37:21:>=->>': 'admits r = n only; ECDSA.verify rejects it (SIG_ECDSA), like the disabled SIG_RANGE_R in stage 1 (pair killed, S06)',
   'page.mjs:37:16:||->&&': 'the r range check can no longer fire; same as disabling SIG_RANGE_R in stage 1 (redundant with SIG_ECDSA, pair killed)',

@@ -1,6 +1,6 @@
 // mutate.mjs — mutation probe for replay.mjs and page.mjs (RFC-0300 P1-A, criterion A2).
 // Every sub-condition carries a "CHECK:<name>" marker on its own line. For each marker a copy of the file is
-// written with that check disabled ("return fail(" -> "void (", "return false" -> "void 0", "continue" -> "{}"),
+// written with that check disabled ("return fail(" -> "void (", "return bad" -> "void bad", "return false" -> "void 0", "continue" -> "{}"),
 // and all cases of RFC/Testvektoren-RFC-0300.json are replayed with it (page.mjs mutants also run the signature vectors). Each mutant must change the result of
 // at least one vector, except the listed equivalent mutants (with reason). Copies are deleted afterwards.
 // Run: cd Testumgebungen && node history-replay/mutate.mjs
@@ -17,7 +17,7 @@ export const EQUIVALENT = {
 const PAIRS = { 'page.mjs': [['SIG_RANGE_R', 'SIG_ECDSA'], ['SIG_RANGE_S', 'SIG_ECDSA']] }
 const dir = new URL('./', import.meta.url)
 const doc = JSON.parse(readFileSync(new URL('../../RFC/Testvektoren-RFC-0300.json', dir), 'utf8'))
-const disable = l => l.replace('return fail(', 'void (').replace('return { error', 'void { error').replace('return false', 'void 0').replace(/\bcontinue\b/, '{}')
+const disable = l => l.replace('return fail(', 'void (').replace('return { error', 'void { error').replace('return bad', 'void bad').replace('return false', 'void 0').replace(/\bcontinue\b/, '{}')
 const markers = file => readFileSync(new URL(file, dir), 'utf8').split('\n').map(l => l.match(/CHECK:([A-Z_]+)/)?.[1]).filter(Boolean)
 const results = []
 // direct signature vectors (P1d §7): verifyPage(pub, digest, signature) alone

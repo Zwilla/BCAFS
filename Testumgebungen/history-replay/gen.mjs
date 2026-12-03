@@ -27,7 +27,7 @@ const mkLoose = (signer, page) => { const { page_hash, actor_sig, ...b } = page;
   return { ...b, page_hash: h, actor_sig: signPage(K[signer], h) } }
 
 // ---- book: GENESIS at height 100, writer W ----
-const genPage = (signer, fields) => mk(signer, { chain_id: null, page_class: 'GENESIS', actor: P[signer], owner: P.G, ...fields })
+const genPage = (signer, fields) => mk(signer, { chain_id: null, page_class: 'GENESIS', actor: P[signer], owner: P.G, recovery_authority: P.RA, recovery_deadline: 300, ...fields })
 const gen0 = genPage('G', { book_id: null, page_number: 0, prev_page_hash: null, payload: { writers: [P.W], default_recovery_blocks: 200, default_recovery_authority: P.RA } })
 const BOOK = gen0.page_hash
 const genesis = [{ height: 100, carried_by: sha('tx genesis 0'), page_vout: 0, spends_output_of: null, page: gen0 }]
@@ -220,6 +220,24 @@ add('TV-0300-127', 'spätere GENESIS unterhalb der Gründungshöhe (Block 99) z�
   const add1 = genX(); let drop; for (let b = 201; ; b++) { drop = genX({ payload: { writers: [P.W], default_recovery_blocks: b, default_recovery_authority: P.RA } }); if (drop.page_hash > add1.page_hash) break }
   add('TV-0300-128', 'zwei spätere GENESIS im selben Block: es gilt die Reihenfolge (Höhe, page_hash), nicht die Liste', { genesis: [...clone(G), gx(drop), gx(add1)], chain: createX }) }
 
+// ---- decision B (Michael, 3 December 2026): GENESIS carries recovery_authority and recovery_deadline like every page ----
+gCase('TV-0300-129', 'Gründungsseite ohne recovery_authority: Buch ungültig', gOnly(pl0, { recovery_authority: null }))
+gCase('TV-0300-130', 'Gründungsseite mit recovery_deadline "300": Buch ungültig', gOnly(pl0, { recovery_deadline: '300' }))
+gCase('TV-0300-131', 'Gründungsseite mit recovery_deadline 0: Buch ungültig', gOnly(pl0, { recovery_deadline: 0 }))
+gCase('TV-0300-132', 'Gründungsseite mit recovery_deadline 500000000: Buch ungültig', gOnly(pl0, { recovery_deadline: 500000000 }))
+add('TV-0300-133', 'spätere GENESIS ohne recovery_authority zählt nicht', { genesis: withGen(genX({ recovery_authority: null })), chain: createX })
+add('TV-0300-134', 'spätere GENESIS mit recovery_deadline "300" zählt nicht', { genesis: withGen(genX({ recovery_deadline: '300' })), chain: createX })
+add('TV-0300-135', 'spätere GENESIS mit recovery_deadline 0 zählt nicht', { genesis: withGen(genX({ recovery_deadline: 0 })), chain: createX })
+add('TV-0300-136', 'spätere GENESIS mit recovery_deadline 500000000 zählt nicht', { genesis: withGen(genX({ recovery_deadline: 500000000 })), chain: createX })
+gCase('TV-0300-140', 'gültig: Gründungsseite mit recovery_deadline 1 (untere Grenze)', gOnly(pl0, { recovery_deadline: 1 }))
+gCase('TV-0300-141', 'gültig: Gründungsseite mit recovery_deadline 499 999 999 (obere Grenze)', gOnly(pl0, { recovery_deadline: 499999999 }))
+add('TV-0300-142', 'gültig: spätere GENESIS mit recovery_deadline 1 zählt', { genesis: withGen(genX({ recovery_deadline: 1 })), chain: createX })
+add('TV-0300-143', 'gültig: spätere GENESIS mit recovery_deadline 499 999 999 zählt', { genesis: withGen(genX({ recovery_deadline: 499999999 })), chain: createX })
+const createX302 = at(main, 0, e => { e.page = resign('X', { ...e.page, actor: P.X, owner: P.X }); e.height = 302 })
+add('TV-0300-137', 'gültig: RA schreibt nach R (Block 301) eine GENESIS mit Writer X, CREATE von X in 302', { genesis: [...clone(G), gx(genX({ owner: P.C }, 'RA'), 301)], chain: createX302 })
+add('TV-0300-138', 'RA schreibt die GENESIS schon in Block R = 300', { genesis: [...clone(G), gx(genX({ owner: P.C }, 'RA'), 300)], chain: createX302 })
+add('TV-0300-139', 'Fremder X schreibt nach R (Block 301) eine GENESIS', { genesis: [...clone(G), gx(genX({ owner: P.X }, 'X'), 301)], chain: createX302 })
+
 // ---- P1d §7: verifyPage tested directly (pub, digest, signature). Keys marked "forged" are recovered from a
 // chosen (r, s, recovery_id); nobody knows their private key. They show what each signature check catches. ----
 const h64 = v => v.toString(16).padStart(64, '0'); const SH = '22'.repeat(32)
@@ -253,7 +271,10 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '102': 'BOOK', '103': 'BOOK', '104': 'valid', '105': 'valid', '106': 'BOOK', '107': 'BOOK', '108': 'BOOK', '109': 'FIELDS', '110': 'FIELDS', '111': 'BOOK', '112': 'BOOK',
   '113': 'FIELDS', '114': 'FIELDS', '115': 'valid', '116': 'FIELDS', '117': 'FIELDS', '118': 'NOT_AUTHORIZED',
   '119': 'FIELDS', '120': 'valid', '121': 'valid', '122': 'NOT_AUTHORIZED', '123': 'NOT_AUTHORIZED',
-  '124': 'valid', '125': 'valid', '126': 'valid', '127': 'NOT_WRITER', '128': 'NOT_WRITER' }
+  '124': 'valid', '125': 'valid', '126': 'valid', '127': 'NOT_WRITER', '128': 'NOT_WRITER',
+  '129': 'FIELDS', '130': 'FIELDS', '131': 'FIELDS', '132': 'FIELDS', '133': 'NOT_WRITER', '134': 'NOT_WRITER', '135': 'NOT_WRITER', '136': 'NOT_WRITER',
+  '137': 'valid', '138': 'NOT_WRITER', '139': 'NOT_WRITER',
+  '140': 'valid', '141': 'valid', '142': 'valid', '143': 'valid' }
 // Full expected results written by hand for security-relevant cases (ChatGPT-Nachtrag P1d §9): valid, reason,
 // failed_at, failed_in, state and warnings do not come from replay(); hashes are taken from the input pages only.
 const hashAt = (inp, k) => inp.chain[k].page.page_hash
@@ -275,7 +296,9 @@ const FIXED = {
   '113': inp => ({ valid: false, failed_at: 2, reason: 'FIELDS', state: st(P.W, false, inp, 1), warnings: [] }),
   '124': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
   '125': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
-  '128': () => ({ valid: false, failed_at: 0, reason: 'NOT_WRITER', state: null, warnings: [] })
+  '128': () => ({ valid: false, failed_at: 0, reason: 'NOT_WRITER', state: null, warnings: [] }),
+  '129': () => ({ valid: false, failed_in: 'genesis', failed_at: 0, reason: 'FIELDS', state: null, warnings: [] }),
+  '137': inp => ({ valid: true, state: st(P.X, false, inp, 0), warnings: [] })
 }
 for (const c of cases) {
   c.expected = replay(clone(c.input))
