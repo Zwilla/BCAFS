@@ -1,24 +1,24 @@
 # Testvektoren RFC-0300 (History Book, Replay §10.1)
 
-- **Stand:** 3. Dezember 2026, Arbeitspaket P1-A (Startdokument von Grok und Michael, Repo-Stand `af8cc6f`)
-- **Datei:** [Testvektoren-RFC-0300.json](Testvektoren-RFC-0300.json), ein Vektor pro Zeile
-- **Auftrag und Richtung:** Michael Z. (Zwilla); Arbeitspakete und Abnahmekriterien: Grok. Umsetzung: Claude Code.
+- **Stand:** 3. Dezember 2026, Arbeitspaket P1-A mit Nachtrag P1b (Grok und Michael)
+- **Datei:** [Testvektoren-RFC-0300.json](Testvektoren-RFC-0300.json), ein Vektor pro Zeile, byte-gleich bei jedem Lauf
+- **Auftrag und Richtung:** Michael Z. (Zwilla); Arbeitspakete, Abnahmekriterien und Prüfbefunde: Grok. Umsetzung: Claude Code.
 - **Bezug:** [RFC-0300](RFC-0300.md) §6.1, §6.2, §7, §10.1–§10.3, §11, §15
 
 ---
 
-## 1. Zwei Implementierungen
+## 1. Zwei Fassungen, noch nicht unabhängig
 
-| Implementierung | Datei | Signaturprüfung | Aufruf |
+| Fassung | Datei | Signaturprüfung | Aufruf |
 |---|---|---|---|
 | Referenz (JavaScript) | `Testumgebungen/history-replay/replay.mjs`, `page.mjs`; Generator `gen.mjs`; Mutationsprobe `mutate.mjs` | `@bsv/sdk` 4.2.1 (`ECDSA.verify`, `RecoverPublicKey`) | `cd Testumgebungen && node history-replay/gen.mjs` |
 | Gegenprobe (Python) | `tools/replay_0300.py` | `cryptography` (ECDSA über den vorab gehashten `page_hash`) und eigene secp256k1-Punktrückgewinnung für die `recovery_id` | `python3 tools/replay_0300.py` |
 
-Die Python-Fassung liest nur die JSON-Datei. JCS, `page_hash`, Zahlenprüfung und Signaturprüfung sind eigener Code. Sie vergleicht das **ganze** Ergebnis (`valid`, `failed_at`, `reason`, `state`, `warnings`) und die `page_hash`-Werte byte-genau. Signaturen erzeugt nur die Referenz (RFC 6979, niedriges `s`, im SDK geprüft: zweimal signiert, gleiches Ergebnis); Python prüft sie nur.
+Die Python-Fassung liest nur die JSON-Datei. JCS, `page_hash`, Werteprüfung und Signaturprüfung sind eigener Code. Sie vergleicht das **ganze** Ergebnis (`valid`, `failed_at`, `reason`, `state`, `warnings`) und die `page_hash`-Werte byte-genau. Signaturen erzeugt nur die Referenz (RFC 6979, niedriges `s`); Python prüft sie nur.
 
-**Grenze der Unabhängigkeit:** Beide Fassungen stammen vom selben Verfasser (Claude Code) und setzen dieselbe Lesart um. Unabhängig sind Kryptografie, JCS und Code, nicht die Auslegung. Eine Prüfung durch eine dritte Partei steht aus.
+**Nicht unabhängig:** Die Python-Fassung ist eine Zeile-für-Zeile-Übertragung der Referenz vom selben Verfasser (Claude Code) und teilt deren Lesart. Grok hat gezeigt, dass beide Fassungen dieselben Regelfehler hatten (N1, N2, N4, Nachtrag P1b). Unabhängig sind nur Kryptografie und JCS. Als „zwei unabhängige Implementierungen" nach RFC-0300 §15 Punkt 3 gilt P1 erst nach einer dritten Prüfung (Grok, DeepSeek oder eine neue Fassung nur aus Text und Vektoren); **Michael entscheidet**, wer sie macht.
 
-**Gegenprobe der Gegenprobe:** Drei absichtlich verfälschte Einträge (ein Bit in `actor_sig`, ein falscher `page_count` in der Erwartung, Blockhöhe der Recovery von 300 auf 301) meldet die Python-Fassung als Abweichung (34/37).
+**Gegenprobe der Gegenprobe:** Drei verfälschte Einträge (ein Bit in `actor_sig`, ein falscher `page_count` in der Erwartung, Recovery-Höhe 300 statt 301) meldet die Python-Fassung als Abweichung.
 
 ---
 
@@ -30,62 +30,76 @@ eintrag = { height, carried_by, page_vout, spends_output_of, page }
 ```
 
 - `carried_by`: txid der Transaktion, die die Seite trägt; `page_vout`: Index ihres Seiten-Outputs.
-- `spends_output_of`: `"txid:vout"` des Seiten-Outputs der Vorgängerin, den diese Transaktion ausgibt; bei der `CREATE_OBJECT`-Seite `null`. So ist die Output-Bindung (§10.2) **ohne Netz** prüfbar. Die txids sind modelliert (`SHA-256("tx …")`); die Bindung an echten Transaktionen prüft `archive-beef/archive_verify.mjs` Schritt 4.
-- Ergebnis nach RFC-0300 §10.1 („Ergebnis und Fehlercodes"): gültig `{valid: true, state, warnings}`, ungültig `{valid: false, failed_at, reason, state, warnings}`, `state = {owner, ended, last_page_hash, page_count}` nach der letzten gültigen Seite, vor der ersten `null`. `failed_at` ist die Position in der Kette (ab 0).
+- `spends_output_of`: `"txid:vout"` des Seiten-Outputs der Vorgängerin; bei der `CREATE_OBJECT`-Seite `null`. So ist die Output-Bindung (§10.2) **ohne Netz** prüfbar. Die txids sind modelliert; an echten Transaktionen prüft sie `archive-beef/archive_verify.mjs` Schritt 4.
+- Ergebnis (RFC-0300 §10.1): gültig `{valid: true, state, warnings}`, ungültig `{valid: false, failed_at, reason, state, warnings}`, `state = {owner, ended, last_page_hash, page_count}` nach der letzten gültigen Seite, davor `null`. `failed_at` ist die Position in der Kette (ab 0).
+- `genesis` wird in der gegebenen Reihenfolge gelesen; ungültige Einträge werden übergangen.
 
 ---
 
 ## 3. Testschlüssel
 
-`priv = SHA-256("BCAFS TV-0300 key <Name>")` für `G` (Buchgründer), `W` (Writer), `B`, `C` (spätere Eigentümer), `RA`, `X` (Fremder). **Wegwerf-Schlüssel, nur für Tests, nie für echte Coins.** Die Datei ist bei jedem Lauf byte-gleich.
+`priv = SHA-256("BCAFS TV-0300 key <Name>")` für `G` (Buch-Eigentümer), `W` (Writer), `B`, `C` (spätere Eigentümer), `RA`, `X` (Fremder). **Wegwerf-Schlüssel, nur für Tests, nie für echte Coins.**
 
 ---
 
-## 4. Fehlercodes in fester Reihenfolge
+## 4. Prüfreihenfolge und Codes
 
-| Nr. | Code | Prüfung | Marke in `replay.mjs` |
-|---|---|---|---|
-| 1 | `VERSION` | `version` ≠ 1 (§11 Punkt 5) | `VERSION` |
-| 2 | `FIELDS` | unbekannte Klasse oder `GENESIS` in einer Objekt-Kette | `FIELDS_CLASS` |
-| 3 | `FIELDS` | Zahl mit Bruch oder Betrag ≥ 2^53 (§6.1) | `FIELDS_NUMBER` |
-| 4 | `OUTPUT_BINDING` | `spends_output_of` ≠ `carried_by:page_vout` der Vorgängerin | `OUTPUT_BINDING` |
-| 5 | `PREV_HASH` | `prev_page_hash` ≠ `page_hash` der Vorgängerin | `PREV_HASH` |
-| 6 | `PAGE_NUMBER` | `page_number` ≠ Vorgängerin + 1 (Seite 0: 0) | `PAGE_NUMBER` |
-| 7 | `CHAIN_ID` | Seite 0 nicht `CREATE_OBJECT` oder `chain_id` ≠ `null` | `CHAIN_ID_FIRST` |
-| 8 | `CHAIN_ID` | Folgeseite: `chain_id` ≠ `page_hash` der Seite 0 | `CHAIN_ID` |
-| 9 | `BOOK` | Folgeseite: `book_id` ≠ der Vorgängerin | `BOOK` |
-| 10 | `PAGE_HASH` | `page_hash` passt nicht (§6.2) | `PAGE_HASH` |
-| 11 | `SIGNATURE` | kein 130-Zeichen-Hex, ECDSA über `page_hash` ungültig oder `recovery_id` führt nicht auf `actor` | `SIGNATURE` |
-| 12 | `BOOK` | CREATE: Buch in `genesis_at(h − 1)` fehlt oder `book_id` passt nicht | `BOOK_GENESIS` |
-| 13 | `NOT_WRITER` | CREATE: `actor` nicht in `genesis_at(h − 1)` (§10.3) | `NOT_WRITER` |
-| 14 | `NOT_AUTHORIZED` | RECOVERY: `actor` ≠ `vorige.recovery_authority` | `RECOVERY_ACTOR` |
-| 15 | `RECOVERY_TOO_EARLY` | RECOVERY: nicht `höhe > vorige.recovery_deadline` | `RECOVERY_HEIGHT` |
-| 16 | `NOT_AUTHORIZED` | übrige Klassen: `actor` ≠ Eigentümer | `NOT_OWNER` |
-| 17 | `FIELDS` | Klassenfelder (§7) oder Eigentümerregel (§5 unten) | `FIELDS` |
-| 18 | `ENDED` | Seite nach `DELETE_OBJECT` | `ENDED` |
-| – | `R_DECREASE` | Warnung: `recovery_deadline` kleiner als bei der Vorgängerin (§10.1) | – |
+Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `page.mjs`.
+
+| Code | Marken (in dieser Reihenfolge) |
+|---|---|
+| `VERSION` | `VERSION` (`version` ≠ 1, §11 Punkt 5) |
+| `FIELDS` | `CLASS_UNKNOWN`, `CLASS_GENESIS` (GENESIS in Objekt-Kette), `CLASS_CREATE_LATE` (CREATE nicht als Seite 0), `VALUES` (Bruch, Betrag ≥ 2^53, `true`/`false`; §6.1) |
+| `OUTPUT_BINDING` | `BINDING_FIRST` (Seite 0 nicht `null`), `BINDING` (≠ `carried_by:page_vout` der Vorgängerin) |
+| `ENDED` | `ENDED` (Seite nach `DELETE_OBJECT`, auch RECOVERY) |
+| `PREV_HASH` | `PREV_FIRST`, `PREV` |
+| `PAGE_NUMBER` | `NUMBER_FIRST`, `NUMBER` |
+| `CHAIN_ID` | `CHAIN_FIRST_CLASS` (Seite 0 nicht CREATE), `CHAIN_FIRST_NULL`, `CHAIN_ID` |
+| `BOOK` | `BOOK` (Folgeseite ≠ Vorgängerin) |
+| `PAGE_HASH` | `PAGE_HASH` |
+| `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
+| `BOOK` | `BOOK_MISSING` (kein Buch in `genesis_at(h − 1)`), `BOOK_GENESIS` (CREATE-`book_id` ≠ Buch) |
+| `NOT_WRITER` | `NOT_WRITER` |
+| `NOT_AUTHORIZED` | `RECOVERY_ACTOR` (≠ `vorige.recovery_authority`) |
+| `RECOVERY_TOO_EARLY` | `RECOVERY_NO_R`, `RECOVERY_HEIGHT` (nicht `höhe > R`) |
+| `NOT_AUTHORIZED` | `NOT_OWNER` (übrige Klassen) |
+| `UNSUPPORTED` | `UNSUPPORTED`: `GRANT_ACCESS`, `REVOKE_ACCESS` – Felder nicht festgelegt (RFC-0001 §4.7.1); „nicht festgelegt", nicht „ungültig" |
+| `FIELDS` | `F_RA`, `F_R`, `F_R_MIN`, `F_R_MAX` (außer DELETE: `recovery_authority` Zeichenkette, `1 <= R < 500 000 000`); CREATE `F_CREATE_TYPE`, `F_CREATE_TYPE_VALUE`, `F_CREATE_OWNER`; UPDATE `F_UPDATE_VERSION`, `F_UPDATE_OWNER`; TRANSFER/RECOVERY `F_NEW_OWNER`, `F_NEW_OWNER_SET`; DELETE `F_DELETE_OWNER`, `F_DELETE_RA`, `F_DELETE_R` |
+| Warnung `R_DECREASE` | `recovery_deadline` kleiner als bei der Vorgängerin |
+
+`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_FIRST_BOOK` (erste mit `book_id` ≠ `null`), `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer).
 
 ---
 
-## 5. Festlegungen und ihre Vektoren (Kriterium A3)
+## 5. Festlegungen und Regeln
 
-| Festlegung | im RFC | Vektor |
+**Im RFC-Text, mit Vektor (Kriterium A3):**
+
+| Festlegung | RFC | Vektor |
 |---|---|---|
-| Signaturdigest = `page_hash` selbst, ohne weiteres Hashen | §6.2 | 001–003 gültig; 024 (über `SHA-256(page_hash)`) abgelehnt |
-| `recovery_id` muss auf `actor` führen | §6.2 | 023 |
-| `book_id` der ersten GENESIS-Seite ist `null` | §6.1 | 001 (`book_id: null`); 043 |
-| `chain_id` jeder GENESIS-Seite ist `null` | §6.1 | 044 |
-| Zahlen ganzzahlig, Betrag < 2^53 | §6.1 | 036, 037 |
-| `page_number` wird geprüft | §10.1 | 038 |
-| Recovery frühestens bei Höhe `R + 1` | §10.1 | 013 (`R − 1`), 012 (`R`), 011 (`R + 1`) gültig |
-| Ergebnisformat, Codes, Reihenfolge | §10.1 | alle |
+| Signaturdigest = `page_hash` selbst | §6.2 | 001–003 gültig; 024 abgelehnt |
+| `recovery_id` führt auf `actor`; lowercase Hex | §6.2, RFC-0100 §9 | 023, 079, 080 |
+| `book_id` der ersten GENESIS-Seite `null` | §6.1 | 001; 043, 084 |
+| `chain_id` jeder GENESIS-Seite `null` | §6.1 | 044 |
+| nur ganze Zahlen unter 2^53 | §6.1 | 036, 037, 060; Wahrheitswerte 082 |
+| `page_number` geprüft | §10.1 | 038, 052 |
+| Recovery frühestens bei `R + 1` | §10.1 | 013 (`R − 1`), 012 (`R`), 011 (`R + 1`, gültig) |
 
-**Regeln, die erst die Vektoren festlegen** (nicht im RFC-Text; §15: „Vektor gewinnt", Entscheidung bei Michael):
-1. Eigentümer nach der Seite: CREATE beliebig (im Vektor `owner` = `actor`), UPDATE und DELETE unverändert, TRANSFER und RECOVERY `owner` = `payload.new_owner`.
-2. DELETE trägt `recovery_authority` und `recovery_deadline` = `null` (§7: kein Recovery-Zweig).
-3. `object_type` ∈ {`file`, `directory`, `link`}; `version_number` wird nicht auf Monotonie geprüft.
-4. Eine spätere GENESIS-Seite zählt nur, wenn ihr `actor` zu diesem Zeitpunkt Writer ist (§17 Punkt 5).
-5. RECOVERY nach einer Seite ohne `recovery_deadline` ergibt `RECOVERY_TOO_EARLY`.
+**Vorläufig, bis Michael bestätigt** (Empfehlungen von Grok, Nachtrag P1b; nach §15 „Vektor gewinnt" gelten sie bis dahin):
+
+| Regel | Vektor |
+|---|---|
+| **N1:** `CREATE_OBJECT` nur als Seite 0, sonst `FIELDS` | 083 |
+| **N2:** Eine spätere GENESIS-Seite zählt nur, wenn der **Eigentümer** der zuletzt gültigen GENESIS-Seite sie signiert (RFC-0300 §7: „Buch-Eigentümer"), nicht ein Writer | 027, 028 (von `G`); abgelehnt 055 (Writer), 056 (Fremder), 057–062 |
+| **N4:** Außer bei `DELETE_OBJECT` sind `recovery_authority` und `recovery_deadline` Pflicht, `1 <= R < 500 000 000` (wie `script-lib.mjs:86`) | 073–077, 085 |
+| CREATE: `owner` = `actor` | 065 |
+| `GRANT_ACCESS`, `REVOKE_ACCESS` ergeben `UNSUPPORTED` | 078 |
+
+**Noch offen, Fragen an Michael** (vorläufig in den Vektoren so umgesetzt):
+1. Eigentümer nach der Seite: UPDATE und DELETE unverändert, TRANSFER und RECOVERY `owner` = `payload.new_owner`.
+2. DELETE trägt keine Recovery-Felder (§7: kein Recovery-Zweig).
+3. `object_type` ∈ {`file`, `directory`, `link`}; `version_number` ohne Monotonie-Prüfung.
+4. RECOVERY nach einer Seite ohne `recovery_deadline`: Seit N4 nicht mehr erreichbar (jede Seite außer DELETE trägt `R`, nach DELETE gilt `ENDED`); der Code `NO_RECOVERY` ist daher nicht eingeführt.
 
 ---
 
@@ -94,52 +108,78 @@ eintrag = { height, carried_by, page_vout, spends_output_of, page }
 | ID | Fall | Erwartung |
 |---|---|---|
 | 001–003 | `page_hash`, `actor_sig` für GENESIS (JCS 551 B), CREATE (494 B), UPDATE | gleich in beiden |
-| 010 | GENESIS → CREATE → UPDATE → TRANSFER → UPDATE → DELETE | gültig, `ended`, 5 Seiten |
-| 011 | CREATE → UPDATE → RECOVERY bei `R + 1` = 301 → UPDATE durch neuen Eigentümer | gültig |
-| 012, 013 | RECOVERY bei `R` = 300, bei `R − 1` = 299 | `RECOVERY_TOO_EARLY` |
+| 010 | GENESIS → CREATE → UPDATE → TRANSFER → UPDATE → DELETE | gültig, `ended` |
+| 011; 012, 013 | RECOVERY bei `R + 1`; bei `R`, `R − 1` | gültig; `RECOVERY_TOO_EARLY` |
 | 014 | `recovery_deadline` sinkt 300 → 250 | gültig, `R_DECREASE` |
-| 020 | falscher `prev_page_hash` | `PREV_HASH` |
+| 020, 051 | falscher `prev_page_hash`; Seite 0 mit `prev_page_hash` | `PREV_HASH` |
 | 021 | Feld nach dem Signieren geändert | `PAGE_HASH` |
-| 022, 023, 024 | fremder Schlüssel; falsche `recovery_id`; Signatur über `SHA-256(page_hash)` | `SIGNATURE` |
+| 022–024, 079, 080 | fremder Schlüssel; falsche `recovery_id`; Signatur über `SHA-256(page_hash)`; 128 Zeichen; Großbuchstaben | `SIGNATURE` |
 | 025 | UPDATE durch Nicht-Eigentümer | `NOT_AUTHORIZED` |
-| 026 | CREATE durch Nicht-Writer | `NOT_WRITER` |
-| 027, 028 | Writer im selben Block wie CREATE eingetragen; einen Block vorher | `NOT_WRITER`; gültig |
+| 026, 027; 028 | CREATE durch Nicht-Writer; Writer im selben Block eingetragen; einen Block vorher | `NOT_WRITER`; gültig |
 | 029, 030 | RECOVERY durch Fremden; durch den Eigentümer | `NOT_AUTHORIZED` |
-| 031 | Seite nach DELETE | `ENDED` |
+| 031, 081 | UPDATE nach DELETE; RECOVERY nach DELETE | `ENDED` |
 | 032 | `version` 2 | `VERSION` |
-| 033, 034, 035 | UPDATE ohne `version_number`; TRANSFER mit `owner` ≠ `new_owner`; DELETE mit Frist | `FIELDS` |
-| 036, 037 | `recovery_deadline` 300.5; 2^53 | `FIELDS` |
-| 038 | `page_number` springt | `PAGE_NUMBER` |
-| 039, 040 | fremder Output; richtige txid, falscher `vout` | `OUTPUT_BINDING` |
+| 033–037, 063–077, 082, 083, 085–087 | Klassenfelder, Recovery-Felder, Werte, zweite CREATE (Einzelheiten in der JSON-Datei, Feld `title`) | `FIELDS` |
+| 038, 052 | `page_number` springt; Seite 0 mit `page_number` 1 | `PAGE_NUMBER` |
+| 039, 040, 050 | fremder Output; falscher `vout`; Seite 0 mit `spends_output_of` | `OUTPUT_BINDING` |
 | 041, 047, 048 | falsche `chain_id`; CREATE mit `chain_id`; erste Seite UPDATE | `CHAIN_ID` |
-| 042, 043 | `book_id` weicht ab; erste GENESIS mit `book_id` ≠ `null` | `BOOK` |
-| 044 | spätere GENESIS mit `chain_id` ≠ `null` | `NOT_WRITER` |
+| 042, 043, 053, 054, 084 | `book_id` weicht ab; erste GENESIS mit `book_id`; CREATE mit fremdem Buch; ohne Buch; ohne Buch mit `book_id` `null` | `BOOK` |
+| 044, 055–062 | spätere GENESIS mit `chain_id`, von Writer, von Fremdem, falscher `book_id`, Signatur, `page_hash`, Zahl 2^53, `version`, Klasse | `NOT_WRITER` |
 | 045, 046 | unbekannte Klasse; GENESIS in der Objekt-Kette | `FIELDS` |
+| 078 | `GRANT_ACCESS` | `UNSUPPORTED` |
+
+Zusammen 3 Seitenvektoren und 72 Replay-Vektoren.
 
 ---
 
 ## 7. Mutationsprobe (Kriterium A2)
 
-`node history-replay/mutate.mjs` schaltet jede markierte Prüfung einzeln ab (Kopie von `replay.mjs`, die danach gelöscht wird) und spielt alle Vektoren damit ab. **18/18 Prüfungen** werden von mindestens einem Vektor erkannt:
+`node history-replay/mutate.mjs` schaltet **jede Teilbedingung einzeln** ab (eine Marke je `||`/`&&`-Glied, Kopie wird danach gelöscht) und spielt alle Vektoren ab. Ergebnis: **51 von 54 Mutanten erkannt, 3 äquivalent (begründet), 0 überleben.**
 
-| Prüfung | Vektor | Prüfung | Vektor |
+| Marke | Vektor | Marke | Vektor |
 |---|---|---|---|
-| `VERSION` | 032 | `PAGE_HASH` | 021 |
-| `FIELDS_CLASS` | 045, 046 | `SIGNATURE` | 022, 023, 024 |
-| `FIELDS_NUMBER` | 036, 037 | `BOOK_GENESIS` | 043 |
-| `OUTPUT_BINDING` | 039, 040 | `NOT_WRITER` | 026, 027, 044 |
-| `PREV_HASH` | 020 | `RECOVERY_ACTOR` | 029, 030 |
-| `PAGE_NUMBER` | 038 | `RECOVERY_HEIGHT` | 012, 013 |
-| `CHAIN_ID_FIRST` | 047, 048 | `NOT_OWNER` | 025 |
-| `CHAIN_ID` | 041 | `FIELDS` | 033, 034, 035 |
-| `BOOK` | 042 | `ENDED` | 031 |
+| `G_HEIGHT` | 027 | `SIGNATURE` | 022–024, 079, 080 |
+| `G_VALUES` | 060 | `BOOK_MISSING` | 084 |
+| `G_VERSION` | 061 | `BOOK_GENESIS` | 053 |
+| `G_CLASS` | 062 | `NOT_WRITER` | 026, 027, 044, 055–062 |
+| `G_CHAIN_ID` | 044 | `RECOVERY_ACTOR` | 029, 030 |
+| `G_PAGE_HASH` | 059 | `RECOVERY_HEIGHT` | 012, 013 |
+| `G_SIGNATURE` | 058 | `NOT_OWNER` | 025 |
+| `G_FIRST_BOOK` | 043 | `UNSUPPORTED` | 078 |
+| `G_LATER_BOOK` | 057 | `F_RA` | 073 |
+| `G_LATER_OWNER` | 055, 056 | `F_R` | 085 |
+| `VERSION` | 032 | `F_R_MIN` | 075 |
+| `CLASS_UNKNOWN` | 045 | `F_R_MAX` | 076 |
+| `CLASS_GENESIS` | 046 | `F_CREATE_TYPE` | 086 |
+| `CLASS_CREATE_LATE` | 083 | `F_CREATE_TYPE_VALUE` | 064 |
+| `VALUES` | 036, 037, 082 | `F_CREATE_OWNER` | 065 |
+| `BINDING_FIRST` | 050 | `F_UPDATE_VERSION` | 033 |
+| `BINDING` | 039, 040 | `F_UPDATE_OWNER` | 066 |
+| `ENDED` | 031, 081 | `F_NEW_OWNER` | 087 |
+| `PREV_FIRST` | 051 | `F_NEW_OWNER_SET` | 034, 069 |
+| `PREV` | 020 | `F_DELETE_OWNER` | 070 |
+| `NUMBER_FIRST` | 052 | `F_DELETE_RA` | 071 |
+| `NUMBER` | 038 | `F_DELETE_R` | 072 |
+| `CHAIN_FIRST_CLASS` | 048 | `SIG_FORMAT` (page.mjs) | 079, 080 |
+| `CHAIN_FIRST_NULL` | 047 | `SIG_RECOVER` (page.mjs) | 023 |
+| `CHAIN_ID` | 041 | | |
+| `BOOK` | 042 | | |
+| `PAGE_HASH` | 021 | | |
 
-Die erste Fassung fand zwei Lücken (`FIELDS_CLASS`, `CHAIN_ID_FIRST`); dafür kamen 045 bis 048 hinzu.
+**Äquivalent (überleben, begründet):**
+1. `RECOVERY_NO_R`: nicht erreichbar; jede Vorgängerin einer RECOVERY ist kein DELETE (sonst `ENDED`) und trägt daher `R` (`F_R`).
+2. `SIG_REC_RANGE`: Für `recovery_id` 4–8 und 255 liefert `RecoverPublicKey` in `@bsv/sdk` 4.2.1 einen anderen Schlüssel; `SIG_RECOVER` lehnt ab. Geprüft mit einem Testschlüssel, **nicht allgemein bewiesen** [unsicher].
+3. `SIG_ECDSA`: folgt aus `SIG_RECOVER` (führt die Rückgewinnung auf `actor`, ist die Signatur gültig).
+4. Nicht markiert: der Ganzzahl-Wächter in `jcs()` (`page.mjs`), weil `VALUES` und `G_VALUES` vorher prüfen.
+
+Die erste Runde (P1b) ließ `BOOK_MISSING`, `F_R`, `F_CREATE_TYPE` und `F_NEW_OWNER` überleben; dafür kamen 084–087 hinzu (`payload: null`, `R` als Zeichenkette, CREATE ohne Buch mit `book_id` `null`).
 
 ---
 
-## 8. Grenzen (Kriterium A7)
+## 8. Grenzen (Kriterium A7) und nicht Modelliertes
 
-1. **Aktualität der Spitze:** Der Replay beweist, dass die Kette bis zur letzten vorgelegten Seite gültig ist, **nicht**, dass es keine neuere Seite gibt (DEC-001; RFC-0300 §17 Punkt 6a).
-2. **Interpreter ist nicht Knoten:** Die Script-Tests (`history-page/`, `archive-beef/`) laufen im `Spend`-Interpreter von `@bsv/sdk`, nicht auf einem Knoten (RFC-0300 §16a). Die Regel `höhe > R` folgt aus der Finalitätsregel und ist auf keinem Knoten getestet (P3-A).
-3. **Nicht abgedeckt:** `GRANT_ACCESS`, `REVOKE_ACCESS` (beide werden mit `FIELDS` abgelehnt, bis RFC-0001 §4.7.1 ihre Felder festlegt); Multisig-`RA` (P2-B); Zustand eines ganzen Buchs (§10.4); Reorg (§11 Punkt 4, DEC-007), keine eigene Behandlung erfunden.
+1. **Aktualität der Spitze:** Der Replay beweist die Gültigkeit bis zur letzten vorgelegten Seite, **nicht**, dass es keine neuere gibt (DEC-001; RFC-0300 §17 Punkt 6a).
+2. **Interpreter ist nicht Knoten:** Script-Tests laufen im `Spend`-Interpreter von `@bsv/sdk` (RFC-0300 §16a). `höhe > R` ist auf keinem Knoten getestet (P3-A).
+3. **Blockhöhen** werden nicht auf Anstieg geprüft (eine Seite bei Höhe 50 nach einer bei 101 wäre gültig). Auf der Kette folgt die Reihenfolge aus der Ausgabe-Kette; in den Vektoren sind die Höhen frei gesetzt. Nicht modelliert.
+4. **Genesis-Kette:** `page_number`, `prev_page_hash` und Ausgabe-Bindung der GENESIS-Seiten werden nicht geprüft, ebenso nicht deren Recovery-Felder; das Genesis-Schema ist offen (RFC-0300 §17 Punkt 5). Nicht festgelegt.
+5. **Nicht abgedeckt:** Multisig-`RA` (P2-B); Zustand eines ganzen Buchs (§10.4); Reorg (§11 Punkt 4, DEC-007), keine eigene Behandlung erfunden.
