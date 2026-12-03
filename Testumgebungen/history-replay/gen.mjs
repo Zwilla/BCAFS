@@ -142,6 +142,12 @@ add('TV-0300-085', 'recovery_deadline als Zeichenkette "300"', { genesis: G, cha
 add('TV-0300-086', 'CREATE mit payload null', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, payload: null }) }) })
 add('TV-0300-087', 'TRANSFER mit payload null', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, payload: null }) }) })
 
+// ---- Nachtrag P1 (Grok): low-S is recommended, not checked (RFC-0300 §6.2); recovery_id > 3 ----
+const N = BigInt('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141')
+const highS = sig => sig.slice(0, 64) + (N - BigInt('0x' + sig.slice(64, 128))).toString(16).padStart(64, '0') + (parseInt(sig.slice(128), 16) ^ 1).toString(16).padStart(2, '0')
+add('TV-0300-088', 'gültig: actor_sig mit hohem s (n − s, recovery_id umgedreht) wird akzeptiert (§6.2)', { genesis: G, chain: at(main, 1, e => { e.page.actor_sig = highS(e.page.actor_sig) }) })
+add('TV-0300-089', 'actor_sig mit recovery_id 4', { genesis: G, chain: at(main, 1, e => { e.page.actor_sig = e.page.actor_sig.slice(0, 128) + '04' }) })
+
 let pass = 0
 const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '012': 'RECOVERY_TOO_EARLY', '013': 'RECOVERY_TOO_EARLY', '020': 'PREV_HASH', '021': 'PAGE_HASH',
   '022': 'SIGNATURE', '023': 'SIGNATURE', '024': 'SIGNATURE', '025': 'NOT_AUTHORIZED', '026': 'NOT_WRITER', '027': 'NOT_WRITER', '029': 'NOT_AUTHORIZED', '030': 'NOT_AUTHORIZED',
@@ -150,7 +156,7 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '050': 'OUTPUT_BINDING', '051': 'PREV_HASH', '052': 'PAGE_NUMBER', '053': 'BOOK', '054': 'BOOK', '055': 'NOT_WRITER', '056': 'NOT_WRITER', '057': 'NOT_WRITER',
   '058': 'NOT_WRITER', '059': 'NOT_WRITER', '060': 'NOT_WRITER', '061': 'NOT_WRITER', '062': 'NOT_WRITER', '063': 'FIELDS', '064': 'FIELDS', '065': 'FIELDS', '066': 'FIELDS',
   '067': 'FIELDS', '068': 'FIELDS', '069': 'FIELDS', '070': 'FIELDS', '071': 'FIELDS', '072': 'FIELDS', '073': 'FIELDS', '074': 'FIELDS', '075': 'FIELDS', '076': 'FIELDS',
-  '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS' }
+  '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS', '088': 'valid', '089': 'SIGNATURE' }
 for (const c of cases) {
   c.expected = replay(clone(c.input))
   const got = c.expected.valid ? 'valid' : c.expected.reason

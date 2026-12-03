@@ -57,7 +57,7 @@ Neu dazu: **Gemined heißt verankert, nicht dauerhaft abrufbar.** Die Kette bewe
 
 ### Technik
 
-5. ~~Testvektoren und Referenz-Replay für RFC-0300~~ erledigt (P1-A): [RFC/Testvektoren-RFC-0300.md](../../RFC/Testvektoren-RFC-0300.md), JavaScript 72/72 + 3 Seitenvektoren, Python 75/75 identisch (keine unabhängige Fassung), Mutationsprobe 51 von 54 (3 äquivalent), Archivpaket Schritt 4 (14/14). Vorläufige Regeln N1, N2, N4 warten auf Michael.
+5. ~~Testvektoren und Referenz-Replay für RFC-0300~~ erledigt (P1-A): [RFC/Testvektoren-RFC-0300.md](../../RFC/Testvektoren-RFC-0300.md), JavaScript 74/74 + 3 Seitenvektoren, Python 77/77 identisch (keine unabhängige Fassung), Mutationsprobe 51 von 54 (3 äquivalent), Archivpaket Schritt 4 (14/14). Vorläufige Regeln N1, N2, N4 warten auf Michael.
 6. Multisig für `RA` (RFC-0405 §4.5).
 7. Testnet-Lauf für Lease und History-Book-Seite (Mindestwert der Reserve, G-29).
 8. `archive_ref` festlegen (RFC-0300, offener Punkt 6a).

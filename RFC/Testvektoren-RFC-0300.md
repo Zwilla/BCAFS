@@ -14,7 +14,7 @@
 | Referenz (JavaScript) | `Testumgebungen/history-replay/replay.mjs`, `page.mjs`; Generator `gen.mjs`; Mutationsprobe `mutate.mjs` | `@bsv/sdk` 4.2.1 (`ECDSA.verify`, `RecoverPublicKey`) | `cd Testumgebungen && node history-replay/gen.mjs` |
 | Gegenprobe (Python) | `tools/replay_0300.py` | `cryptography` (ECDSA über den vorab gehashten `page_hash`) und eigene secp256k1-Punktrückgewinnung für die `recovery_id` | `python3 tools/replay_0300.py` |
 
-Die Python-Fassung liest nur die JSON-Datei. JCS, `page_hash`, Werteprüfung und Signaturprüfung sind eigener Code. Sie vergleicht das **ganze** Ergebnis (`valid`, `failed_at`, `reason`, `state`, `warnings`) und die `page_hash`-Werte byte-genau. Signaturen erzeugt nur die Referenz (RFC 6979, niedriges `s`); Python prüft sie nur.
+Die Python-Fassung liest nur die JSON-Datei. JCS, `page_hash`, Werteprüfung und Signaturprüfung sind eigener Code. Sie vergleicht das **ganze** Ergebnis (`valid`, `failed_at`, `reason`, `state`, `warnings`) und die `page_hash`-Werte byte-genau. Signaturen erzeugt nur die Referenz (RFC 6979, niedriges `s`); Python prüft sie nur. Die erwarteten Ergebnisse in der JSON-Datei stammen aus dem JavaScript-Replay; `gen.mjs` vergleicht dabei nur den Code mit einer festen Erwartung, den vollständigen Vergleich leistet die Python-Fassung. Grok hat die drei Seitensignaturen mit `cryptography` 43.0.0 unabhängig nachgerechnet (byte-gleich, RFC 6979 für diese drei belegt; Nachtrag P1).
 
 **Nicht unabhängig:** Die Python-Fassung ist eine Zeile-für-Zeile-Übertragung der Referenz vom selben Verfasser (Claude Code) und teilt deren Lesart. Grok hat gezeigt, dass beide Fassungen dieselben Regelfehler hatten (N1, N2, N4, Nachtrag P1b). Unabhängig sind nur Kryptografie und JCS. Als „zwei unabhängige Implementierungen" nach RFC-0300 §15 Punkt 3 gilt P1 erst nach einer dritten Prüfung (Grok, DeepSeek oder eine neue Fassung nur aus Text und Vektoren); **Michael entscheidet**, wer sie macht.
 
@@ -78,7 +78,8 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Festlegung | RFC | Vektor |
 |---|---|---|
 | Signaturdigest = `page_hash` selbst | §6.2 | 001–003 gültig; 024 abgelehnt |
-| `recovery_id` führt auf `actor`; lowercase Hex | §6.2, RFC-0100 §9 | 023, 079, 080 |
+| `recovery_id` führt auf `actor` (auch 4 abgelehnt); lowercase Hex | §6.2, RFC-0100 §9 | 023, 079, 080, 089 |
+| hohes `s` wird **akzeptiert** (niedriges `s` nur empfohlen) | §6.2 | 088 (gültig) |
 | `book_id` der ersten GENESIS-Seite `null` | §6.1 | 001; 043, 084 |
 | `chain_id` jeder GENESIS-Seite `null` | §6.1 | 044 |
 | nur ganze Zahlen unter 2^53 | §6.1 | 036, 037, 060; Wahrheitswerte 082 |
@@ -127,8 +128,9 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 044, 055–062 | spätere GENESIS mit `chain_id`, von Writer, von Fremdem, falscher `book_id`, Signatur, `page_hash`, Zahl 2^53, `version`, Klasse | `NOT_WRITER` |
 | 045, 046 | unbekannte Klasse; GENESIS in der Objekt-Kette | `FIELDS` |
 | 078 | `GRANT_ACCESS` | `UNSUPPORTED` |
+| 088; 089 | `actor_sig` mit hohem `s`; `recovery_id` 4 | gültig; `SIGNATURE` |
 
-Zusammen 3 Seitenvektoren und 72 Replay-Vektoren.
+Zusammen 3 Seitenvektoren und 74 Replay-Vektoren.
 
 ---
 
