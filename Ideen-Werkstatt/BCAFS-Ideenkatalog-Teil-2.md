@@ -138,6 +138,18 @@
 
 **Selbstständigkeitstest (Abnahmekriterium):** Alle Anbieter sind verschwunden. Vorhanden sind nur der lokale Datenträger, die Schlüssel oder Wiederherstellungsmittel und eine BCAFS-kompatible Software. Dann muss man alle lokal vorhandenen Dateien öffnen, entschlüsseln, exportieren und ihre gespeicherte Historie prüfen können. Nicht feststellbar ist offline nur, ob der Zustand aktuell ist (DEC-001, IDEA-005). Eine spätere Wiederanbindung muss möglich sein.
 
+**Pflicht: dokumentiertes Format und unabhängiges Werkzeug.** Ein eigenes Datenträgerformat darf nicht dazu führen, dass der Eigentümer für seine eigenen Daten eine neue Herstellerabhängigkeit eingeht. Deshalb gehören zu IDEA-031 ein dokumentiertes Format und ein unabhängiges Export- und Recovery-Werkzeug (ChatGPT-Nachtrag P1d §11; Beschluss Michael Z. (Zwilla), 3. Dezember 2026, Punkt F). Für die lokale Wiederherstellbarkeit sind fünf Eigenschaften zu unterscheiden (P1d §11):
+
+| Eigenschaft | Lokal verfügbar |
+|---|---|
+| Physische Nutzdaten | Ja, sofern vollständig lokal gespeichert |
+| Manifeste und Verzeichnisstruktur | Ja, sofern vollständig lokal gespeichert |
+| Entschlüsselungsschlüssel bzw. Recovery-Wraps | Ja, sofern lokal oder offline wiederherstellbar |
+| Historische Transaktionen und Merkle-Nachweise | Ja, sofern das Beweisarchiv vollständig vorliegt |
+| Nachweis des aktuellen globalen Blockchain-Zustands | Nur mit ausreichend aktuellen Informationen |
+
+IDEA-031 bleibt eine Dokumentations- und Architekturidee; ein neues physisches Datenträgerformat ist damit nicht beauftragt (P1d §11).
+
 **Abgrenzung:** IDEA-022 beschreibt die Betriebssystemschnittstelle (VFS, FUSE, Kernel-Modul), also wie Programme auf Objekte zugreifen. IDEA-031 beschreibt das, was darunter auf dem Datenträger liegt, und die Unabhängigkeit davon, ob irgendein Anbieter erreichbar ist. Stufe 2 überschneidet sich mit IDEA-022 und nutzt dessen FUSE-Weg. IDEA-016 (Locator, Auslieferung) und IDEA-027 (Beweisarchiv) regeln Verteilung und Beweisverfügbarkeit; dort steht die lokale Containerablage nur als offener Punkt. IDEA-031 übernimmt diesen Punkt. IDEA-009 (Offline-Signer) betrifft das Signieren, nicht die Ablage. IDEA-005 (Freshness) bleibt zuständig für die Aktualitätsfrage.
 
 **Nutzen:** Kein Anbieter wird zum Gatekeeper der eigenen Daten. Die Daten bleiben nach Anbieterausfall, Netzausfall oder Pruning nutzbar. Der Bestand lässt sich sichern, übertragen und unabhängig prüfen.

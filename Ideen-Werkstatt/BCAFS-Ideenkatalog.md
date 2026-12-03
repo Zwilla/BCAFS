@@ -87,7 +87,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-028 | Storage-Mempool / Markt für Aufbewahrungsverträge | P1 | Entwurf v0.1, RFC-Nummer offen |
 | IDEA-029 | Speicherprüfung und leistungsabhängige Vergütung | P1 | Entwurf v0.1, kein produktiver Nachweis |
 | IDEA-030 | Delegierte Gebührenfinanzierung | P2 | Entwurf v0.1, Netzwerkverhalten ungeprüft |
-| IDEA-031 | Lokaler Speicher und Offline-Souveränität | P1 | Konzept, keine Spezifikation; lokale Ablage offen |
+| IDEA-031 | Lokaler Speicher und Offline-Souveränität | P1 | Konzept, keine Spezifikation; lokale Ablage offen; dokumentiertes Format und unabhängiges Export-/Recovery-Werkzeug Pflicht |
 | IDEA-032 | Ein Schlüssel, mehrere Geräte, gewählter Speicher | P2 | Externe Anregung (X, 29.11.2026), kein Entwurf |
 
 ---
