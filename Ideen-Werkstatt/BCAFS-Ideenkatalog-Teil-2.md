@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 30 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 31 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -55,7 +55,7 @@
 
 **Nutzen:** Austauschbare Hosts, Wiederveröffentlichung identischer Bytes unter demselben Hash und unabhängige Integritätsprüfung. Mindestens zwei unabhängige bezahlte Hosts und eine eigene Kopie sind im Entwurf vorgesehen. Anzeigen haben Laufzeiten und müssen rechtzeitig erneuert werden. Ein nicht erreichbarer Host ist kein Beweis, dass das Objekt nicht existiert.
 
-**Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage (wie die 4112-Byte-Chunks auf der eigenen Platte gebündelt werden; für die Auslieferung ist das geklärt, dort ist das Chiffrat selbst der Container, RFC-0105 §2; offen laut Projektstatus 03.12.2026, Punkt 11), Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
+**Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage (wie die 4112-Byte-Chunks auf der eigenen Platte gebündelt werden; für die Auslieferung ist das geklärt, dort ist das Chiffrat selbst der Container, RFC-0105 §2; offen laut Projektstatus 03.12.2026, Punkt 11; gebündelt in IDEA-031), Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
 
 **Quellen:** [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BRC-26](https://hub.bsvblockchain.org/brc/overlays/0026).
 
@@ -123,6 +123,30 @@
 **Offen:** Signaturpolitik und Input-/Output-Bindung, Gebührenobergrenzen, Sponsorwechsel, Reserve und Pinning-Konflikte. Im History Book ist Fremdfinanzierung im beschriebenen Pin-Fall nicht möglich. CPFP und Behandlung zu niedriger Gebühren auf SV Node/Teranode sind ausdrücklich ungeprüft. Nicht als vorhandene Netzwerkfunktion versprechen.
 
 **Quellen:** [Entwurf Storage-Mempool §5 und §8](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Entwurf-Storage-Mempool.md), [RFC-0300 §13](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BSV Signature Hashing](https://protocol.bsvblockchain.org/specification/signature-hashing).
+
+### IDEA-031 – Lokaler Speicher und Offline-Souveränität
+
+**Herkunft:** Miguel – Anstoß am 3. Dezember 2026. Dialog – Ausarbeitung mit ChatGPT (Unterhaltung mit Miguel, 3. Dezember 2026; Text von Miguel mitgeteilt) und Prüfung gegen das Repository durch Grok. Repo – Grundlage sind RFC-0300 §13a (eigene Kopie) und RFC-0105 §5.3/§6. Die Dreistufung ist ein Vorschlag aus dem Dialog, keine Repository-Festlegung. Frei und öffentlich, ohne Patentanspruch.
+
+**Kern:** Ein Speicheranbieter ist zusätzlicher Aufbewahrungs- und Verteilungsdienst, nie Voraussetzung für den Zugriff auf die eigenen Daten. BCAFS soll ohne Internet, ohne Blockchain-Dienste und ohne Anbieter vollständig lokal funktionieren. Dafür fehlt eine eigenständige Beschreibung des lokalen physischen Speicherformats: wie ein vollständiger BCAFS-Bestand lokal abgelegt und wieder hergestellt wird. Vorgeschlagene Stufen:
+
+| Stufe | Umsetzung |
+|---|---|
+| 1 | BCAFS auf vorhandenen Dateisystemen (NTFS, APFS, ext4, ZFS): definierte Verzeichnis- und Dateiregeln |
+| 2 | Virtuelles BCAFS-Dateisystem über FUSE (siehe IDEA-022) |
+| 3 | Eigenes natives Datenträgerformat (Arbeitsname `mkfs.bcafs`), spätere Option |
+
+**Selbstständigkeitstest (Abnahmekriterium):** Alle Anbieter sind verschwunden. Vorhanden sind nur der lokale Datenträger, die Schlüssel oder Wiederherstellungsmittel und eine BCAFS-kompatible Software. Dann muss man alle lokal vorhandenen Dateien öffnen, entschlüsseln, exportieren und ihre gespeicherte Historie prüfen können. Nicht feststellbar ist offline nur, ob der Zustand aktuell ist (DEC-001, IDEA-005). Eine spätere Wiederanbindung muss möglich sein.
+
+**Abgrenzung:** IDEA-022 beschreibt die Betriebssystemschnittstelle (VFS, FUSE, Kernel-Modul), also wie Programme auf Objekte zugreifen. IDEA-031 beschreibt das, was darunter auf dem Datenträger liegt, und die Unabhängigkeit davon, ob irgendein Anbieter erreichbar ist. Stufe 2 überschneidet sich mit IDEA-022 und nutzt dessen FUSE-Weg. IDEA-016 (Locator, Auslieferung) und IDEA-027 (Beweisarchiv) regeln Verteilung und Beweisverfügbarkeit; dort steht die lokale Containerablage nur als offener Punkt. IDEA-031 übernimmt diesen Punkt. IDEA-009 (Offline-Signer) betrifft das Signieren, nicht die Ablage. IDEA-005 (Freshness) bleibt zuständig für die Aktualitätsfrage.
+
+**Nutzen:** Kein Anbieter wird zum Gatekeeper der eigenen Daten. Die Daten bleiben nach Anbieterausfall, Netzausfall oder Pruning nutzbar. Der Bestand lässt sich sichern, übertragen und unabhängig prüfen.
+
+**Schon vorhanden:** Pflicht zur eigenen Kopie (RFC-0300 §13a Regel 1, RFC-0105 §5.3); Chunk-Prüfung und Entschlüsselung als lokale Rechnung (Kernel-Entwurf §5, `bcafs-pack unpack`); Archivpaket-Prüfung einschließlich Replay ohne Netzaufruf, wenn Header-Kette und Genesis lokal übergeben werden (`archive_verify`, RFC-0300 §17 Punkt 6a).
+
+**Offen:** Lokales Containerlayout (Verzeichnisregeln, Dateinamen, ein Chunk pro Datei oder gebündelt, Umgang mit 4112-Byte-Blobs und Seiten anderer Größe); Index und Manifest-Verzeichnis (Auffinden von Dateiversionen, Ketten und Archivpaketen, Wiederaufbau bei Verlust des Index); Ablage der Schlüssel (Speicherort des gewrappten DEK, RFC-0200 existiert noch nicht) und Wiederherstellung nach Geräteverlust ohne Anbieter; Absturzsicherheit und atomares Schreiben; lokale Vorhaltung von Header-Kette und Genesis; Anzeige „lokal geprüft, Aktualität unbekannt“ und Offline-Policy (fail-open oder fail-closed); Exportformat (Wiederverwendung des Archivpakets nach RFC-0300 Punkt 6a, Behandlung der Verschlüsselung und der Binär- oder Base64-Frage); Wiederanbindung und Abgleich (neue Header, neue Seiten, Neu-Hochladen bei Hosts, Konflikte zwischen lokalem und Netzzustand); Stufe 3 nur nach stabiler Stufe 1 und 2 entscheiden. Lokale Ablage bedeutet keine Sicherung gegen Geräteverlust; Sicherungskopien und Mindestzahl eigener Kopien sind gesondert zu regeln. Ein späterer eigener RFC für das physische Format ist möglich, noch nicht beschlossen.
+
+**Quellen:** [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/RFC/RFC-0300.md#L307-L323), [RFC-0300 §17 Punkt 6a](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/RFC/RFC-0300.md#L399-L416), [RFC-0105 §2, §5.3, §6](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/RFC/RFC-0105.md#L26-L37), [RFC-0101 §4](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/RFC/RFC-0101.md#L50-L62), [RFC-0404 §6.3](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/RFC/RFC-0404.md#L146-L148), [Kernel-Modul §5, §9, §10](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/Kernel-Module/Readme.md#L122-L134), [Speicher](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/docs/storage/README.md), [archive_verify.mjs](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/Testumgebungen/archive-beef/archive_verify.mjs), [Referenz bcafs-pack](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/reference/bcafs-pack/README.md), [Projektstatus 03.12.2026, Punkt 11](https://github.com/Zwilla/BCAFS/blob/11f108e0d4336304c9418a11a4970af4319d85e7/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md#L66).
 
 ---
 
@@ -212,7 +236,7 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Nutzen:** Bestehende Anwendungen können verifizierte Objekte wie Dateien verwenden, ohne die Blockchain-Logik selbst zu implementieren.
 
-**Offen:** FUSE-Prototyp, VFS-Semantik, Offline-/Cache-Verhalten, Schreibkonflikte, Ressourcenlimits, Rechteprüfung und sichere Trennung zwischen Kernel und Userspace. Erst nach stabiler Userspace-Implementierung über ein Kernel-Modul entscheiden.
+**Offen:** FUSE-Prototyp, VFS-Semantik, Offline-/Cache-Verhalten (lokale Ablage und Offline-Souveränität: IDEA-031), Schreibkonflikte, Ressourcenlimits, Rechteprüfung und sichere Trennung zwischen Kernel und Userspace. Erst nach stabiler Userspace-Implementierung über ein Kernel-Modul entscheiden.
 
 **Quellen:** [Kernel-Modul](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Kernel-Module/Readme.md), [Projektstatus 01.12.2026, Abschnitt 3](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md) (Fundstelle der FUSE-Empfehlung; aktueller Stand: [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/4d4001d8297fd85fd05130a2adfea4790c637a67/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md)).
 
@@ -279,7 +303,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 | Ledger State | Ereignisse, Zustandsketten, Replay, aktuelle Statusprüfung | 001, 002, 003, 005, 006 |
 | Recovery | Unabhängige Wiederherstellung und Zeitregeln | 012 |
 | Discovery | Flüchtige Interessen und Quellenfindung | 004, 016 |
-| Storage / Archive | Retention, Beweisarchive, Host-Erneuerung | 016, 027 |
+| Storage / Archive | Retention, Beweisarchive, Host-Erneuerung, lokale Ablage | 016, 027, 031 |
 | Storage Market (optional) | Angebote, Aufbewahrungsverträge und Stichproben | 028, 029 |
 | Object Integrity | Content Addressing, Manifeste, Verschlüsselung, Komposition | 013, 014, 015, 025 |
 | Authorization | Rechte, Leases, Redelivery | 017, 018 |
@@ -287,7 +311,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 | Privacy | Datenminimierung und Metadatenschutz über alle Module | 023 |
 | Settlement | Optionale Abrechnung und Gebührenfinanzierung | 019, 030 |
 | Software Distribution | Release-Manifeste, Publisher-Identität, austauschbare Mirrors | 020 |
-| Clients | Browser als schlüsselarmer Client, Betriebssystemintegration (FUSE, später Kernel) | 021, 022 |
+| Clients | Browser als schlüsselarmer Client, Betriebssystemintegration (FUSE, später Kernel), Offline-Betrieb | 021, 022, 031 |
 | Conformance | Spezifikationen, Testvektoren und Gegenproben | 026 |
 
 ## 10. Offene Sicherheits- und Architekturentscheidungen
@@ -357,7 +381,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 30 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 31 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 
