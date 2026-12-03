@@ -82,15 +82,28 @@ def values_ok(v):
     if isinstance(v, list): return all(values_ok(x) for x in v)
     return True
 
+def int_ok(v): return isinstance(v, int) and not isinstance(v, bool) and abs(v) < 2**53
+
+def key_ok(k):
+    """PROVISIONAL key rule (P1c §3.4, P1d §5, not decided): 66 lowercase hex, prefix 02/03, x on secp256k1."""
+    if not isinstance(k, str) or len(k) != 66 or k[:2] not in ("02", "03") or any(c not in "0123456789abcdef" for c in k):
+        return False
+    x = int(k[2:], 16)
+    return x < P and pow((x**3 + 7) % P, (P - 1) // 2, P) == 1
+
 def genesis_at(genesis, h):
     """§10.3; the first valid GENESIS page needs book_id present and null (else FIELDS at that entry);
     a later one counts only with the same book_id and signed by the owner of the last valid GENESIS page."""
     writers, book, book_owner = None, None, None
     for gi, e in enumerate(genesis):
         p = e["page"]
+        if not int_ok(e["height"]) or not int_ok(e["page_vout"]): continue
         if e["height"] > h or not values_ok(p) or p["version"] != 1 or p["page_class"] != "GENESIS" or p["chain_id"] is not None:
             continue
         if page_hash(p) != p["page_hash"] or not verify(p["actor"], p["page_hash"], p["actor_sig"]): continue
+        pl = p["payload"] if isinstance(p["payload"], dict) else {}
+        if not isinstance(pl.get("writers"), list) or not all(key_ok(w) for w in pl["writers"]): continue
+        if not key_ok(p["owner"]) or not key_ok(pl.get("default_recovery_authority")): continue
         if book is None and p.get("book_id", 0) is not None: return None, None, gi
         if book is not None and (p["book_id"] != book or p["actor"] != book_owner): continue
         if book is None: book = p["page_hash"]
@@ -109,6 +122,7 @@ def replay(inp):
         cls, pl = p["page_class"], p["payload"]
         def fail(code): return {"valid": False, "failed_at": i, "reason": code, "state": state, "warnings": warnings}
         if state and state["ended"]: return fail("ENDED")   # decision 5: every page after DELETE_OBJECT is ENDED
+        if not int_ok(e["height"]) or not int_ok(e["page_vout"]): return fail("FIELDS")
         if p["version"] != 1: return fail("VERSION")
         if cls not in CLASSES or cls == "GENESIS": return fail("FIELDS")
         if i > 0 and cls == "CREATE_OBJECT": return fail("FIELDS")
@@ -122,6 +136,7 @@ def replay(inp):
         if i > 0 and p["book_id"] != prev["book_id"]: return fail("BOOK")
         if page_hash(p) != p["page_hash"]: return fail("PAGE_HASH")
         if not verify(p["actor"], p["page_hash"], p["actor_sig"]): return fail("SIGNATURE")
+        if not key_ok(p["actor"]): return fail("FIELDS")   # after SIGNATURE, before authorization
         if cls == "CREATE_OBJECT":
             writers, book, gerr = genesis_at(genesis, h - 1)
             if gerr is not None:
@@ -134,7 +149,8 @@ def replay(inp):
         elif p["actor"] != state["owner"]: return fail("NOT_AUTHORIZED")
         if cls in ("GRANT_ACCESS", "REVOKE_ACCESS"): return fail("UNSUPPORTED")
         ra, rd = p["recovery_authority"], p["recovery_deadline"]
-        if cls != "DELETE_OBJECT" and not (isinstance(ra, str) and is_int(rd) and 1 <= rd < 500000000): return fail("FIELDS")
+        if not key_ok(p["owner"]): return fail("FIELDS")
+        if cls != "DELETE_OBJECT" and not (key_ok(ra) and is_int(rd) and 1 <= rd < 500000000): return fail("FIELDS")
         if cls == "CREATE_OBJECT": ok = has(pl, "object_type") and pl["object_type"] in ("file", "directory", "link") and p["owner"] == p["actor"]
         elif cls == "UPDATE_OBJECT": ok = has(pl, "version_number") and p["owner"] == state["owner"]
         elif cls in ("TRANSFER_OBJECT", "RECOVERY"): ok = has(pl, "new_owner") and p["owner"] == pl["new_owner"]
@@ -158,6 +174,11 @@ def main():
              and verify(body["actor"], v["page_hash"], v["actor_sig"])
         passed += ok
         print(f"{'OK  ' if ok else 'FAIL'} {v['id']} page_hash/actor_sig {v['class']}")
+    for v in doc.get("sig_vectors", []):   # P1d §7: signature check alone (pub, digest, signature)
+        total += 1
+        ok = verify(v["pub"], v["hash"], v["sig"]) == v["valid"]
+        passed += ok
+        print(f"{'OK  ' if ok else 'FAIL'} {v['id']} Signatur -> {'gueltig' if v['valid'] else 'abgelehnt'}")
     for c in doc["cases"]:
         total += 1
         r = replay(c["input"])

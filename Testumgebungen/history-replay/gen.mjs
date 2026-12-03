@@ -3,8 +3,8 @@
 // Run: cd Testumgebungen && node history-replay/gen.mjs [--write]
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { PrivateKey, ECDSA, BigNumber } from '@bsv/sdk'
-import { jcs, pageHash, signPage, DOMAIN } from './page.mjs'
+import { PrivateKey, ECDSA, BigNumber, Signature } from '@bsv/sdk'
+import { jcs, pageHash, signPage, verifyPage, DOMAIN } from './page.mjs'
 import { replay } from './replay.mjs'
 
 const sha = s => createHash('sha256').update(s).digest('hex')
@@ -172,6 +172,49 @@ add('TV-0300-099', 'nach DELETE: neues CREATE_OBJECT', { genesis: G, chain: afte
 add('TV-0300-100', 'nach DELETE: unbekannte Klasse', { genesis: G, chain: afterDel({ page_class: 'ARCHIVE_OBJECT' }) })
 add('TV-0300-101', 'nach DELETE: falsche Output-Bindung', { genesis: G, chain: afterDel({}, { spends_output_of: sha('tx elsewhere') + ':0' }) })
 
+// ---- P1c §3, P1d §4/§5: hardening (key rule PROVISIONAL) ----
+const NOPT = '02' + (5).toString(16).padStart(64, '0')   // x = 5 has no point on secp256k1
+const gOnly = (payload, fields = {}, entry = {}) => [{ ...clone(G[0]), ...entry, page: genPage('G', { book_id: null, page_number: 0, prev_page_hash: null, payload, ...fields }) }]
+const pl0 = gen0.payload
+// CREATE whose book_id is the hash of the last GENESIS page given: if that page wrongly counted, the chain would be valid
+const createFor = gl => at(main, 0, e => { e.page = resign('W', { ...e.page, book_id: gl.at(-1).page.page_hash }) })
+const gCase = (id, title, gl) => add(id, title, { genesis: gl, chain: createFor(gl) })
+gCase('TV-0300-102', 'GENESIS ohne payload.writers zählt nicht', gOnly({ default_recovery_blocks: 200, default_recovery_authority: P.RA }))
+gCase('TV-0300-103', 'GENESIS mit writers als Zeichenkette zählt nicht', gOnly({ ...pl0, writers: P.W }))
+add('TV-0300-104', 'gültig: ungültige erste GENESIS (writers Zeichenkette), danach gültige erste GENESIS', { genesis: [...gOnly({ ...pl0, writers: P.W }), ...clone(G)], chain: main })
+add('TV-0300-105', 'gültig: spätere GENESIS mit ungültigem Writer-Schlüssel ändert die Writer nicht', { genesis: withGen(genX({ payload: { ...pl0, writers: [P.X, 'zz'] } })), chain: main })
+gCase('TV-0300-106', 'GENESIS mit owner als Zahl zählt nicht', gOnly(pl0, { owner: 5 }))
+gCase('TV-0300-107', 'GENESIS mit default_recovery_authority "abc" zählt nicht', gOnly({ ...pl0, default_recovery_authority: 'abc' }))
+gCase('TV-0300-108', 'GENESIS mit Writer-Schlüssel ohne Kurvenpunkt zählt nicht', gOnly({ ...pl0, writers: [P.W, NOPT] }))
+add('TV-0300-109', 'height als Zeichenkette "102"', { genesis: G, chain: at(main, 1, e => { e.height = '102' }) })
+add('TV-0300-110', 'page_vout als Zeichenkette "0"', { genesis: G, chain: [...at(main, 0, e => { e.page_vout = '0' }), clone(main[1])] })
+gCase('TV-0300-111', 'GENESIS-Eintrag mit height als Zeichenkette zählt nicht', gOnly(pl0, {}, { height: '100' }))
+gCase('TV-0300-112', 'GENESIS-Eintrag mit page_vout 0.5 zählt nicht', gOnly(pl0, {}, { page_vout: 0.5 }))
+add('TV-0300-113', 'TRANSFER an owner 5 (Zahl statt Schlüssel)', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, owner: 5, payload: { new_owner: 5 } }) }) })
+add('TV-0300-114', 'recovery_authority mit 64 statt 66 Zeichen', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: P.RA.slice(2) }) }) })
+add('TV-0300-115', 'recovery_authority in Großbuchstaben', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: P.RA.toUpperCase() }) }) })
+add('TV-0300-116', 'recovery_authority ohne Kurvenpunkt', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: NOPT }) }) })
+add('TV-0300-117', 'recovery_authority mit Präfix 04 und 66 Zeichen', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: '04' + P.RA.slice(2) }) }) })
+add('TV-0300-118', 'actor in Großbuchstaben (Signatur gültig)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, actor: P.W.toUpperCase() }) }) })
+
+// ---- P1d §7: verifyPage tested directly (pub, digest, signature). Keys marked "forged" are recovered from a
+// chosen (r, s, recovery_id); nobody knows their private key. They show what each signature check catches. ----
+const h64 = v => v.toString(16).padStart(64, '0'); const SH = '22'.repeat(32)
+const forged = (r, s, rec) => new Signature(new BigNumber(h64(r), 16), new BigNumber(h64(s), 16)).RecoverPublicKey(rec, new BigNumber(SH, 16)).toString()
+const sigG = signPage(K.G, SH); const rG = BigInt('0x' + sigG.slice(0, 64)); const sG = BigInt('0x' + sigG.slice(64, 128)); const recG = parseInt(sigG.slice(128), 16)
+const sigs = [
+  ['S01', 'gültig: Testschlüssel G, niedriges s', P.G, sigG, true],
+  ['S02', 'gültig: hohes s (n − s, recovery_id umgedreht)', P.G, h64(rG) + h64(N - sG) + (recG ^ 1).toString(16).padStart(2, '0'), true],
+  ['S03', 'r = 0', P.G, h64(0n) + h64(sG) + sigG.slice(128), false],
+  ['S04', 's = 0', P.G, h64(rG) + h64(0n) + sigG.slice(128), false],
+  ['S05', 's = 1 + n (forged key aus r = 1, s = 1)', forged(1n, 1n, 0), h64(1n) + h64(1n + N) + '00', false],
+  ['S06', 'r = n + 2 (forged key aus r = n + 2, s = 1)', forged(N + 2n, 1n, 0), h64(N + 2n) + h64(1n) + '00', false],
+  ['S07', 'recovery_id 4 (forged key aus r = 2, s = 7, recovery_id 4)', forged(2n, 7n, 4), h64(2n) + h64(7n) + '04', false],
+  ['S08', 'recovery_id umgedreht', P.G, sigG.slice(0, 128) + (recG ^ 1).toString(16).padStart(2, '0'), false],
+  ['S09', 'Großbuchstaben in actor_sig', P.G, sigG.toUpperCase(), false],
+  ['S10', '128 statt 130 Zeichen', P.G, sigG.slice(0, 128), false]
+].map(([id, title, pub, sig, valid]) => ({ id: 'TV-0300-' + id, title, pub, hash: SH, sig, valid }))
+
 let pass = 0
 const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '012': 'RECOVERY_TOO_EARLY', '013': 'RECOVERY_TOO_EARLY', '020': 'PREV_HASH', '021': 'PAGE_HASH',
   '022': 'SIGNATURE', '023': 'SIGNATURE', '024': 'SIGNATURE', '025': 'NOT_AUTHORIZED', '026': 'NOT_WRITER', '027': 'NOT_WRITER', '029': 'NOT_AUTHORIZED', '030': 'NOT_AUTHORIZED',
@@ -181,7 +224,9 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '058': 'NOT_WRITER', '059': 'NOT_WRITER', '060': 'NOT_WRITER', '061': 'NOT_WRITER', '062': 'NOT_WRITER', '063': 'FIELDS', '064': 'FIELDS', '065': 'FIELDS', '066': 'FIELDS',
   '067': 'FIELDS', '068': 'FIELDS', '069': 'FIELDS', '070': 'FIELDS', '071': 'FIELDS', '072': 'FIELDS', '073': 'FIELDS', '074': 'FIELDS', '075': 'FIELDS', '076': 'FIELDS',
   '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS', '088': 'valid', '089': 'SIGNATURE', '090': 'FIELDS',
-  '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED' }
+  '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED',
+  '102': 'BOOK', '103': 'BOOK', '104': 'valid', '105': 'valid', '106': 'BOOK', '107': 'BOOK', '108': 'BOOK', '109': 'FIELDS', '110': 'FIELDS', '111': 'BOOK', '112': 'BOOK',
+  '113': 'FIELDS', '114': 'FIELDS', '115': 'FIELDS', '116': 'FIELDS', '117': 'FIELDS', '118': 'FIELDS' }
 for (const c of cases) {
   c.expected = replay(clone(c.input))
   const got = c.expected.valid ? 'valid' : c.expected.reason
@@ -189,14 +234,15 @@ for (const c of cases) {
   if (ok) pass++
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${c.id} ${c.title.slice(0, 72).padEnd(72)} -> ${got}${c.expected.valid ? '' : ' @' + c.expected.failed_at}${c.expected.warnings.length ? ' +' + c.expected.warnings.map(w => w.warning) : ''}`)
 }
+for (const v of sigs) { const got = verifyPage(v.pub, v.hash, v.sig); const ok = got === v.valid; if (ok) pass++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${v.id} ${v.title.slice(0, 72).padEnd(72)} -> ${got ? 'gültig' : 'abgelehnt'}`) }
 const pageVectors = [['TV-0300-001', 'GENESIS', gen0], ['TV-0300-002', 'CREATE_OBJECT', main[0].page], ['TV-0300-003', 'UPDATE_OBJECT', main[1].page]].map(([id, cls, p]) => {
   const { page_hash, actor_sig, ...body } = p; return { id, class: cls, jcs: jcs(body), page_hash, actor_sig } })
 const doc = {
   description: 'BCAFS RFC-0300 test vectors (history pages, replay §10.1). THROWAWAY TEST KEYS ONLY, never use for funds. txids are modelled; no network.',
   domain: DOMAIN, keys: Object.fromEntries(Object.keys(K).map(n => [n, { priv_hex: keyHex(n), pub: P[n] }])),
-  page_vectors: pageVectors, cases: cases.map(({ id, title, input, expected }) => ({ id, title, input, expected }))
+  page_vectors: pageVectors, sig_vectors: sigs, cases: cases.map(({ id, title, input, expected }) => ({ id, title, input, expected }))
 }
 const out = '{\n' + Object.entries(doc).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + (Array.isArray(v) ? '[\n' + v.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n ]' : JSON.stringify(v))).join(',\n') + '\n}\n'
 if (process.argv.includes('--write')) writeFileSync(new URL('../../RFC/Testvektoren-RFC-0300.json', import.meta.url), out)
-console.log(`\n${pass}/${cases.length} Fälle wie erwartet (+ ${pageVectors.length} Seitenvektoren). JCS GENESIS ${pageVectors[0].jcs.length} B, CREATE ${pageVectors[1].jcs.length} B; Vektordatei ${Buffer.byteLength(out)} B.`)
-process.exit(pass === cases.length ? 0 : 1)
+console.log(`\n${pass}/${cases.length + sigs.length} Fälle wie erwartet (${cases.length} Replay, ${sigs.length} Signatur; + ${pageVectors.length} Seitenvektoren). JCS GENESIS ${pageVectors[0].jcs.length} B, CREATE ${pageVectors[1].jcs.length} B; Vektordatei ${Buffer.byteLength(out)} B.`)
+process.exit(pass === cases.length + sigs.length ? 0 : 1)

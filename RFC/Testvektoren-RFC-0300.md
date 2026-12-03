@@ -40,6 +40,8 @@ eintrag = { height, carried_by, page_vout, spends_output_of, page }
 
 `priv = SHA-256("BCAFS TV-0300 key <Name>")` für `G` (Buch-Eigentümer), `W` (Writer), `B`, `C` (spätere Eigentümer), `RA`, `X` (Fremder). **Wegwerf-Schlüssel, nur für Tests, nie für echte Coins.**
 
+Die Signaturvektoren `TV-0300-S01` bis `-S10` (JSON-Feld `sig_vectors`: `pub`, `hash`, `sig`, `valid`) prüfen `verifyPage` allein, ohne Seitenobjekt (Befund ChatGPT-Nachtrag P1d §7). Schlüssel mit dem Vermerk „forged“ sind aus einem gewählten `(r, s, recovery_id)` zurückgerechnet; ihren privaten Schlüssel kennt niemand. So lassen sich Grenzfälle wie `s ≥ n` oder `recovery_id` 4 bauen, die mit einem echten Schlüssel praktisch nicht vorkommen.
+
 ---
 
 ## 4. Prüfreihenfolge und Codes
@@ -49,6 +51,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Code | Marken (in dieser Reihenfolge) |
 |---|---|
 | `ENDED` | `ENDED`: jede Seite nach `DELETE_OBJECT`, vor allen anderen Prüfungen (Beschluss 5; Befund ChatGPT-Nachtrag P1d §6) |
+| `FIELDS` | `ENTRY_HEIGHT`, `ENTRY_VOUT`: `height` und `page_vout` des Eintrags ganze Zahlen (P1c §3.3) |
 | `VERSION` | `VERSION` (`version` ≠ 1, §11 Punkt 5) |
 | `FIELDS` | `CLASS_UNKNOWN`, `CLASS_GENESIS` (GENESIS in Objekt-Kette), `CLASS_CREATE_LATE` (CREATE nicht als Seite 0), `VALUES` (Bruch, Betrag ≥ 2^53, `true`/`false`; §6.1) |
 | `OUTPUT_BINDING` | `BINDING_FIRST` (Seite 0 nicht `null`), `BINDING` (≠ `carried_by:page_vout` der Vorgängerin) |
@@ -57,7 +60,8 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `CHAIN_ID` | `CHAIN_FIRST_CLASS` (Seite 0 nicht CREATE), `CHAIN_FIRST_NULL`, `CHAIN_ID` |
 | `BOOK` | `BOOK` (Folgeseite ≠ Vorgängerin) |
 | `PAGE_HASH` | `PAGE_HASH` |
-| `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
+| `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_RANGE_R`, `SIG_RANGE_S` (`1 <= r, s < n`, wie `replay_0300.py`), `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
+| `FIELDS` | `K_ACTOR`: `actor` erfüllt die Schlüsselregel (vorläufig, §5), nach `SIGNATURE` und vor der Berechtigung |
 | `FIELDS` mit `failed_in: "genesis"` | `G_FIRST_BOOK` (nur bei CREATE: erste sonst gültige GENESIS-Seite ohne `book_id` = `null`) |
 | `BOOK` | `BOOK_MISSING` (kein Buch in `genesis_at(h − 1)`), `BOOK_GENESIS` (CREATE-`book_id` ≠ Buch) |
 | `NOT_WRITER` | `NOT_WRITER` |
@@ -65,10 +69,10 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `RECOVERY_TOO_EARLY` | `RECOVERY_NO_R`, `RECOVERY_HEIGHT` (nicht `höhe > R`) |
 | `NOT_AUTHORIZED` | `NOT_OWNER` (übrige Klassen) |
 | `UNSUPPORTED` | `UNSUPPORTED`: `GRANT_ACCESS`, `REVOKE_ACCESS` – Felder nicht festgelegt (RFC-0001 §4.7.1); „nicht festgelegt", nicht „ungültig" |
-| `FIELDS` | `F_RA`, `F_R`, `F_R_MIN`, `F_R_MAX` (außer DELETE: `recovery_authority` Zeichenkette, `1 <= R < 500 000 000`); CREATE `F_CREATE_TYPE`, `F_CREATE_TYPE_VALUE`, `F_CREATE_OWNER`; UPDATE `F_UPDATE_VERSION`, `F_UPDATE_OWNER`; TRANSFER/RECOVERY `F_NEW_OWNER`, `F_NEW_OWNER_SET`; DELETE `F_DELETE_OWNER`, `F_DELETE_RA`, `F_DELETE_R` |
+| `FIELDS` | `K_OWNER` (`owner` erfüllt die Schlüsselregel); `K_RA`, `F_R`, `F_R_MIN`, `F_R_MAX` (außer DELETE: `recovery_authority` erfüllt die Schlüsselregel, `1 <= R < 500 000 000`; `K_RA` ersetzt das frühere `F_RA` „Zeichenkette“); CREATE `F_CREATE_TYPE`, `F_CREATE_TYPE_VALUE`, `F_CREATE_OWNER`; UPDATE `F_UPDATE_VERSION`, `F_UPDATE_OWNER`; TRANSFER/RECOVERY `F_NEW_OWNER`, `F_NEW_OWNER_SET`; DELETE `F_DELETE_OWNER`, `F_DELETE_RA`, `F_DELETE_R` |
 | Warnung `R_DECREASE` | `recovery_deadline` kleiner als bei der Vorgängerin |
 
-`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer). `G_FIRST_BOOK` übergeht nicht, sondern macht das Buch ungültig (siehe oben).
+`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_ENTRY_HEIGHT`, `G_ENTRY_VOUT` (keine ganze Zahl), `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_WRITERS_LIST` (`payload.writers` keine Liste), `G_WRITERS_KEYS` (ein Writer verletzt die Schlüsselregel), `G_OWNER`, `G_DRA` (`owner`, `payload.default_recovery_authority` verletzen die Schlüsselregel), `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer). `G_FIRST_BOOK` übergeht nicht, sondern macht das Buch ungültig (siehe oben). Eine GENESIS-Seite ändert den Buchzustand (`bookId`, `writers`, `bookOwner`) erst, wenn alle Prüfungen bestanden sind (Befund ChatGPT-Nachtrag P1d §4; Vektoren 104, 105).
 
 ---
 
@@ -99,6 +103,8 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Kein Code `NO_RECOVERY`: Ohne Recovery-Konfiguration ist eine nicht beendete Kette nicht gültig (N4), nach DELETE gilt `ENDED` | §7 | 031, 081 (`ENDED`), 073–077 |
 | Der Output von `DELETE_OBJECT` ist der Tombstone `OP_FALSE OP_RETURN <page_hash>`, Wert 0 sat | §8 | `archive_verify.mjs` (Archiv mit DELETE) |
 | `GRANT_ACCESS`, `REVOKE_ACCESS` ergeben `UNSUPPORTED` | §10.1 | 078 |
+
+**Vorläufig, Vorschlag bis Michael entscheidet** (Grok, P1c §3.4; erweitert nach ChatGPT-Nachtrag P1d §5): **Schlüsselregel.** Ein Schlüssel ist eine Zeichenkette aus 66 Zeichen lowercase Hex, beginnt mit `02` oder `03`, und `x` ist die x-Koordinate eines Punkts auf secp256k1. Sie gilt für `actor`, `owner`, `recovery_authority` (außer DELETE), die Writer und `default_recovery_authority` einer GENESIS-Seite; `payload.new_owner` ist über `owner` = `new_owner` mit abgedeckt. Vektoren 105–108, 113–118. Ohne diese Regel nahm der Replay z. B. `owner: 5` nach TRANSFER oder `recovery_authority: "abc"` als gültig an. Ganze Zahlen für `height` und `page_vout` (P1c §3.3): 109–112.
 
 **Noch offen** (in den Vektoren so umgesetzt): `object_type` ∈ {`file`, `directory`, `link`}; `version_number` ohne Monotonie-Prüfung.
 
@@ -138,51 +144,65 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 097 | Bruch in einer Liste, korrekt signiert | `FIELDS` |
 | 098–101 | nach DELETE: `version` 2; neues CREATE; unbekannte Klasse; falsche Output-Bindung | `ENDED` |
 
+| 102–108 | GENESIS ohne `writers`; `writers` als Zeichenkette; ungültige, dann gültige erste GENESIS; spätere GENESIS mit ungültigem Writer; `owner` 5; `default_recovery_authority` "abc"; Writer ohne Kurvenpunkt | `BOOK`, `BOOK`, gültig, gültig, `BOOK`, `BOOK`, `BOOK` |
+| 109–112 | `height` "102"; `page_vout` "0"; GENESIS-Eintrag mit `height` "100"; mit `page_vout` 0,5 | `FIELDS`, `FIELDS`, `BOOK`, `BOOK` |
+| 113–118 | TRANSFER an `owner` 5; RA mit 64 Zeichen; RA groß geschrieben; RA ohne Kurvenpunkt; RA mit Präfix `04`; `actor` groß geschrieben (Signatur gültig) | `FIELDS` |
+| S01–S10 | `verifyPage` allein: niedriges und hohes `s` gültig; `r` = 0, `s` = 0, `s` = 1 + n, `r` = n + 2, `recovery_id` 4 (forged), `recovery_id` umgedreht, Großbuchstaben, 128 Zeichen | 2 gültig, 8 abgelehnt |
+
 Die Vektoren 036, 037, 060 und 097 sind mit einer JCS ohne Zahlenprüfung gehasht und signiert (`jcsLoose` in `gen.mjs`); `page_hash` und `actor_sig` stimmen, nur die Zahlenregel lehnt ab (P1c §2.6).
 
-Zusammen 3 Seitenvektoren und 86 Replay-Vektoren.
+Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 10 Signaturvektoren.
 
 ---
 
 ## 7. Mutationsprobe (Kriterium A2)
 
-`node history-replay/mutate.mjs` schaltet **jede Teilbedingung einzeln** ab (eine Marke je `||`/`&&`-Glied, Kopie wird danach gelöscht) und spielt alle Vektoren ab. Ergebnis: **51 von 54 Mutanten erkannt, 3 äquivalent (begründet), 0 überleben.**
+`node history-replay/mutate.mjs` schaltet **jede Teilbedingung einzeln** ab (eine Marke je `||`/`&&`-Glied, Kopie wird danach gelöscht) und spielt alle Replay- und Signaturvektoren ab; zusätzlich zwei Paare, die nur gemeinsam nicht redundant sind. Ergebnis Stufe 1: **64 von 68 Mutanten erkannt, 4 äquivalent (begründet), 0 überleben.**
 
 | Marke | Vektor | Marke | Vektor |
 |---|---|---|---|
-| `G_HEIGHT` | 027 | `SIGNATURE` | 022–024, 079, 080 |
+| `G_ENTRY_HEIGHT` | 111 | `PAGE_HASH` | 021 |
+| `G_ENTRY_VOUT` | 112 | `SIGNATURE` | 022, 023, 024, 079, 080, 089 |
+| `G_HEIGHT` | 027 | `K_ACTOR` | 118 |
 | `G_VALUES` | 060 | `BOOK_MISSING` | 084 |
 | `G_VERSION` | 061 | `BOOK_GENESIS` | 053 |
-| `G_CLASS` | 062 | `NOT_WRITER` | 026, 027, 044, 055–062 |
+| `G_CLASS` | 062 | `NOT_WRITER` | 026, 027, 044, 055, 056, 057, 058, 059, 060, 061, 062 |
 | `G_CHAIN_ID` | 044 | `RECOVERY_ACTOR` | 029, 030 |
-| `G_PAGE_HASH` | 059 | `RECOVERY_HEIGHT` | 012, 013 |
-| `G_SIGNATURE` | 058 | `NOT_OWNER` | 025 |
-| `G_FIRST_BOOK` | 043, 090 | `UNSUPPORTED` | 078, 093 |
-| `G_LATER_BOOK` | 057 | `F_RA` | 073 |
-| `G_LATER_OWNER` | 055, 056 | `F_R` | 085 |
-| `VERSION` | 032 | `F_R_MIN` | 075 |
-| `CLASS_UNKNOWN` | 045 | `F_R_MAX` | 076 |
-| `CLASS_GENESIS` | 046 | `F_CREATE_TYPE` | 086 |
-| `CLASS_CREATE_LATE` | 083 | `F_CREATE_TYPE_VALUE` | 064 |
-| `VALUES` | 036, 037, 082, 097 | `F_CREATE_OWNER` | 065 |
-| `BINDING_FIRST` | 050 | `F_UPDATE_VERSION` | 033 |
-| `BINDING` | 039, 040, 091 | `F_UPDATE_OWNER` | 066 |
-| `ENDED` | 031, 081, 098–101 | `F_NEW_OWNER` | 087 |
-| `PREV_FIRST` | 051 | `F_NEW_OWNER_SET` | 034, 069 |
-| `PREV` | 020, 092 | `F_DELETE_OWNER` | 070 |
-| `NUMBER_FIRST` | 052 | `F_DELETE_RA` | 071 |
-| `NUMBER` | 038 | `F_DELETE_R` | 072 |
-| `CHAIN_FIRST_CLASS` | 048 | `SIG_FORMAT` (page.mjs) | 079, 080 |
-| `CHAIN_FIRST_NULL` | 047 | `SIG_RECOVER` (page.mjs) | 023 |
-| `CHAIN_ID` | 041 | | |
-| `BOOK` | 042 | | |
-| `PAGE_HASH` | 021 | | |
+| `G_PAGE_HASH` | 059 | `RECOVERY_NO_R` | äquivalent |
+| `G_SIGNATURE` | 058 | `RECOVERY_HEIGHT` | 012, 013 |
+| `G_WRITERS_LIST` | 102, 103, 104 | `NOT_OWNER` | 025 |
+| `G_WRITERS_KEYS` | 105, 108 | `UNSUPPORTED` | 078, 093 |
+| `G_OWNER` | 106 | `K_OWNER` | 113 |
+| `G_DRA` | 107 | `K_RA` | 073, 114, 115, 116, 117 |
+| `G_FIRST_BOOK` | 043, 090 | `F_R` | 085 |
+| `G_LATER_BOOK` | 057 | `F_R_MIN` | 075 |
+| `G_LATER_OWNER` | 055, 056 | `F_R_MAX` | 076 |
+| `ENDED` | 031, 081, 098, 099, 100, 101 | `F_CREATE_TYPE` | 086 |
+| `ENTRY_HEIGHT` | 109 | `F_CREATE_TYPE_VALUE` | 064 |
+| `ENTRY_VOUT` | 110 | `F_CREATE_OWNER` | 065 |
+| `VERSION` | 032 | `F_UPDATE_VERSION` | 033 |
+| `CLASS_UNKNOWN` | 045 | `F_UPDATE_OWNER` | 066 |
+| `CLASS_GENESIS` | 046 | `F_NEW_OWNER` | 087 |
+| `CLASS_CREATE_LATE` | 083 | `F_NEW_OWNER_SET` | 034, 069 |
+| `VALUES` | 036, 037, 082, 097 | `F_DELETE_OWNER` | 070 |
+| `BINDING_FIRST` | 050 | `F_DELETE_RA` | 071 |
+| `BINDING` | 039, 040, 091 | `F_DELETE_R` | 072 |
+| `PREV_FIRST` | 051 | `SIG_FORMAT` (page.mjs) | 079, 080, S09, S10 |
+| `PREV` | 020, 092 | `SIG_RANGE_R` (page.mjs) | äquivalent |
+| `NUMBER_FIRST` | 052 | `SIG_RANGE_S` (page.mjs) | äquivalent |
+| `NUMBER` | 038 | `SIG_REC_RANGE` (page.mjs) | S07 |
+| `CHAIN_FIRST_CLASS` | 048 | `SIG_ECDSA` (page.mjs) | äquivalent |
+| `CHAIN_FIRST_NULL` | 047 | `SIG_RECOVER` (page.mjs) | 023, S08 |
+| `CHAIN_ID` | 041 | `SIG_RANGE_R+SIG_ECDSA` (page.mjs) | S06 |
+| `BOOK` | 042 | `SIG_RANGE_S+SIG_ECDSA` (page.mjs) | S05 |
 
 **Äquivalent (überleben, begründet):**
 1. `RECOVERY_NO_R`: nicht erreichbar; jede Vorgängerin einer RECOVERY ist kein DELETE (sonst `ENDED`) und trägt daher `R` (`F_R`).
-2. `SIG_REC_RANGE`: Für `recovery_id` 4–8 und 255 liefert `RecoverPublicKey` in `@bsv/sdk` 4.2.1 einen anderen Schlüssel; `SIG_RECOVER` lehnt ab. Geprüft mit einem Testschlüssel, **nicht allgemein bewiesen** [unsicher].
-3. `SIG_ECDSA`: folgt aus `SIG_RECOVER` (führt die Rückgewinnung auf `actor`, ist die Signatur gültig).
+2. `SIG_RANGE_R`, `SIG_RANGE_S`: redundant zu `SIG_ECDSA` (`ECDSA.verify` lehnt `r ≥ n` und `s ≥ n` ab); die Paare `SIG_RANGE_R+SIG_ECDSA` und `SIG_RANGE_S+SIG_ECDSA` werden erkannt (S06, S05).
+3. `SIG_ECDSA`: gilt für Signaturen im Bereich `1 <= r, s < n`. Dort folgt aus „zurückgerechneter Schlüssel = `actor`“ eine gültige Signatur. Die Python-Fassung prüft den Bereich ausdrücklich (`replay_0300.py:70`), die JS-Fassung seit P1c ebenso (`SIG_RANGE_R`, `SIG_RANGE_S`). Die Paare oben werden erkannt (Wortlaut nach P1c §5).
 4. Nicht markiert: der Ganzzahl-Wächter in `jcs()` (`page.mjs`), weil `VALUES` und `G_VALUES` vorher prüfen.
+
+**Korrektur gegenüber P1b:** `SIG_REC_RANGE` und `SIG_ECDSA` galten als äquivalent. Das stimmte nur für Signaturen mit einem echten Testschlüssel. Mit einem aus `(r, s, recovery_id)` zurückgerechneten Schlüssel nimmt `verifyPage` ohne `SIG_REC_RANGE` die `recovery_id` 4 an (S07), und ohne `SIG_ECDSA` (bei fehlender Bereichsprüfung) `s = 1 + n` (S05). Befund ChatGPT-Nachtrag P1d §7.
 
 Die erste Runde (P1b) ließ `BOOK_MISSING`, `F_R`, `F_CREATE_TYPE` und `F_NEW_OWNER` überleben; dafür kamen 084–087 hinzu (`payload: null`, `R` als Zeichenkette, CREATE ohne Buch mit `book_id` `null`).
 
