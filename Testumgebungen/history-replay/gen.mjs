@@ -1,16 +1,17 @@
-// gen.mjs — generates the RFC-0300 test vectors (RFC/Testvektoren-RFC-0300.json) and checks them
-// with the reference replay. Keys are TEST KEYS ONLY: priv = SHA-256("BCAFS TV-0300 key <name>").
+// gen.mjs — generates the RFC-0300 test vectors (RFC/Testvektoren-RFC-0300.json) and checks them with replay.mjs.
+// TEST KEYS ONLY (throwaway): priv = SHA-256("BCAFS TV-0300 key <name>"). txids are modelled, no network.
 // Run: cd Testumgebungen && node history-replay/gen.mjs [--write]
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
-import { PrivateKey } from '@bsv/sdk'
+import { PrivateKey, ECDSA, BigNumber } from '@bsv/sdk'
 import { jcs, pageHash, signPage, DOMAIN } from './page.mjs'
 import { replay } from './replay.mjs'
 
-const keyHex = n => createHash('sha256').update('BCAFS TV-0300 key ' + n).digest('hex')
+const sha = s => createHash('sha256').update(s).digest('hex')
+const keyHex = n => sha('BCAFS TV-0300 key ' + n)
 const K = Object.fromEntries(['G', 'W', 'B', 'C', 'RA', 'X'].map(n => [n, new PrivateKey(keyHex(n), 16)]))
 const P = Object.fromEntries(Object.entries(K).map(([n, k]) => [n, k.toPublicKey().toString()]))
-const txid = n => createHash('sha256').update('BCAFS TV-0300 tx ' + n).digest('hex')   // modelled txids
+const clone = x => structuredClone(x)
 
 function mk (signer, fields) {
   const page = { version: 1, recovery_authority: null, recovery_deadline: null, manifest_ref: null, ...fields }
@@ -18,95 +19,105 @@ function mk (signer, fields) {
 }
 const resign = (signer, page) => { const { page_hash, actor_sig, ...b } = page; return mk(signer, b) }
 
-// ---- book: one GENESIS page at height 100, writer W ----
-const gen0 = mk('G', { book_id: null, chain_id: null, page_class: 'GENESIS', page_number: 0, prev_page_hash: null, actor: P.G, owner: P.G,
-  payload: { writers: [P.W], default_recovery_blocks: 100, default_recovery_authority: P.RA } })
+// ---- book: GENESIS at height 100, writer W ----
+const genPage = (signer, fields) => mk(signer, { chain_id: null, page_class: 'GENESIS', actor: P[signer], owner: P.G, ...fields })
+const gen0 = genPage('G', { book_id: null, page_number: 0, prev_page_hash: null, payload: { writers: [P.W], default_recovery_blocks: 200, default_recovery_authority: P.RA } })
 const BOOK = gen0.page_hash
-const genesis = [{ height: 100, txid: txid('genesis'), page: gen0 }]
+const genesis = [{ height: 100, carried_by: sha('tx genesis 0'), page_vout: 0, spends_output_of: null, page: gen0 }]
+const genX = (fields = {}) => genPage('W', { book_id: BOOK, page_number: 1, prev_page_hash: BOOK, payload: { writers: [P.W, P.X], default_recovery_blocks: 200, default_recovery_authority: P.RA }, ...fields })
 
-// ---- valid chain ----
-const plan = [
+// ---- chains: step = [signer, height, class, owner, payload, RA, R] ----
+function build (steps, tag) {
+  const out = []
+  steps.forEach(([s, h, cls, owner, payload, ra, rd], i) => {
+    const prev = out[i - 1]
+    const page = mk(s, { book_id: BOOK, chain_id: i === 0 ? null : out[0].page.page_hash, page_class: cls, page_number: i,
+      prev_page_hash: prev?.page.page_hash ?? null, actor: P[s], owner, payload, recovery_authority: ra, recovery_deadline: rd })
+    out.push({ height: h, carried_by: sha(`tx ${tag} ${i}`), page_vout: 0, spends_output_of: prev ? `${prev.carried_by}:0` : null, page })
+  })
+  return out
+}
+const main = build([
   ['W', 101, 'CREATE_OBJECT', P.W, { object_type: 'file' }, P.RA, 300],
   ['W', 102, 'UPDATE_OBJECT', P.W, { version_number: 1 }, P.RA, 300],
   ['W', 103, 'TRANSFER_OBJECT', P.B, { new_owner: P.B }, P.RA, 300],
   ['B', 104, 'UPDATE_OBJECT', P.B, { version_number: 2 }, P.RA, 300],
-  ['RA', 300, 'RECOVERY', P.C, { new_owner: P.C }, P.RA, 500],
-  ['C', 301, 'UPDATE_OBJECT', P.C, { version_number: 3 }, P.RA, 500],
-  ['C', 302, 'DELETE_OBJECT', P.C, null, null, null]
-]
-function build (steps) {
-  const out = []; let prev = null; let chainId = null
-  steps.forEach(([s, h, cls, owner, payload, ra, rd], i) => {
-    const page = mk(s, { book_id: BOOK, chain_id: chainId, page_class: cls, page_number: i, prev_page_hash: prev?.page_hash ?? null,
-      actor: P[s], owner, payload, recovery_authority: ra, recovery_deadline: rd })
-    if (i === 0) chainId = page.page_hash
-    out.push({ height: h, txid: txid('page ' + i + ' ' + page.page_hash), spends_txid: i === 0 ? null : out[i - 1].txid, page }); prev = page
-  })
-  return out
-}
-const chain = build(plan)
+  ['B', 105, 'DELETE_OBJECT', P.B, null, null, null]], 'main')
+const recSteps = h => [
+  ['W', 101, 'CREATE_OBJECT', P.W, { object_type: 'file' }, P.RA, 300],
+  ['W', 102, 'UPDATE_OBJECT', P.W, { version_number: 1 }, P.RA, 300],
+  ['RA', h, 'RECOVERY', P.C, { new_owner: P.C }, P.RA, 600],
+  ['C', h + 1, 'UPDATE_OBJECT', P.C, { version_number: 2 }, P.RA, 600]]
+const rec = build(recSteps(301), 'rec')
 
-// ---- reject cases: first n pages of the valid chain, page n replaced ----
-const head = n => chain.slice(0, n).map(e => structuredClone(e))
-const withPage = (n, page, extra = {}) => [...head(n), { ...structuredClone(chain[n]), ...extra, page }]
-const p = n => structuredClone(chain[n].page)
+// ---- cases: replace entry n of a base chain and cut after it ----
+const at = (base, n, change) => { const c = base.slice(0, n).map(clone); const e = clone(base[n]); change(e); c.push(e); return c }
+const pg = (base, n) => clone(base[n].page)
 const cases = []
-const add = (id, title, input, want) => cases.push({ id, title, input, expected: want })
-const valid = { genesis, chain }
+const add = (id, title, input) => cases.push({ id, title, input })
+const G = genesis
+add('TV-0300-010', 'gültig: GENESIS → CREATE → UPDATE → TRANSFER → UPDATE → DELETE', { genesis: G, chain: main })
+add('TV-0300-011', 'gültig: RECOVERY durch RA in Block R + 1 = 301, danach UPDATE des neuen Eigentümers', { genesis: G, chain: rec })
+add('TV-0300-012', 'RECOVERY in Block R = 300 (frühestens R + 1, §10.1)', { genesis: G, chain: build(recSteps(300), 'rec300').slice(0, 3) })
+add('TV-0300-013', 'RECOVERY in Block R − 1 = 299', { genesis: G, chain: build(recSteps(299), 'rec299').slice(0, 3) })
+{ const s = recSteps(301).slice(0, 2); s[1] = [...s[1]]; s[1][6] = 250
+  add('TV-0300-014', 'gültig mit Warnung: recovery_deadline sinkt von 300 auf 250', { genesis: G, chain: build(s, 'rdec') }) }
+add('TV-0300-020', 'falscher prev_page_hash', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, prev_page_hash: 'ab'.repeat(32) }) }) })
+add('TV-0300-021', 'page_hash passt nicht (Feld nach dem Signieren geändert)', { genesis: G, chain: at(main, 1, e => { e.page.payload = { version_number: 9 } }) })
+add('TV-0300-022', 'actor_sig von einem fremden Schlüssel', { genesis: G, chain: at(main, 1, e => { e.page.actor_sig = signPage(K.X, e.page.page_hash) }) })
+add('TV-0300-023', 'actor_sig mit falscher recovery_id (r, s gültig)', { genesis: G, chain: at(main, 1, e => { const s = e.page.actor_sig; e.page.actor_sig = s.slice(0, 128) + (s.endsWith('00') ? '01' : '00') }) })
+add('TV-0300-024', 'actor_sig über SHA-256(page_hash) statt über page_hash (Signaturdigest, §6.2)', { genesis: G, chain: at(main, 1, e => {
+  const h2 = sha(Buffer.from(e.page.page_hash, 'hex')); const s = ECDSA.sign(new BigNumber(h2, 16), K.W, true)
+  e.page.actor_sig = s.r.toHex(32) + s.s.toHex(32) + s.CalculateRecoveryFactor(K.W.toPublicKey(), new BigNumber(h2, 16)).toString(16).padStart(2, '0') }) })
+add('TV-0300-025', 'UPDATE durch Nicht-Eigentümer (B, korrekt signiert)', { genesis: G, chain: at(main, 1, e => { e.page = resign('B', { ...e.page, actor: P.B }) }) })
+add('TV-0300-026', 'CREATE durch Nicht-Writer X', { genesis: G, chain: at(main, 0, e => { e.page = resign('X', { ...e.page, actor: P.X, owner: P.X }) }) })
+const createX = at(main, 0, e => { e.page = resign('X', { ...e.page, actor: P.X, owner: P.X }) })
+add('TV-0300-027', 'Writer X erst im selben Block 101 eingetragen (§10.3)', { genesis: [...G, { height: 101, carried_by: sha('tx genesis 1'), page_vout: 0, spends_output_of: `${G[0].carried_by}:0`, page: genX() }], chain: createX })
+add('TV-0300-028', 'gültig: Writer X in Block 100 eingetragen, CREATE in 101', { genesis: [...G, { height: 100, carried_by: sha('tx genesis 1'), page_vout: 0, spends_output_of: `${G[0].carried_by}:0`, page: genX() }], chain: createX })
+add('TV-0300-029', 'RECOVERY durch Fremden X nach R', { genesis: G, chain: at(rec, 2, e => { e.page = resign('X', { ...e.page, actor: P.X }) }) })
+add('TV-0300-030', 'RECOVERY durch den Eigentümer statt RA', { genesis: G, chain: at(rec, 2, e => { e.page = resign('W', { ...e.page, actor: P.W }) }) })
+add('TV-0300-031', 'Seite nach DELETE_OBJECT', { genesis: G, chain: [...main.map(clone), { height: 106, carried_by: sha('tx after delete'), page_vout: 0, spends_output_of: `${main[4].carried_by}:0`,
+  page: mk('B', { book_id: BOOK, chain_id: main[0].page.page_hash, page_class: 'UPDATE_OBJECT', page_number: 5, prev_page_hash: main[4].page.page_hash, actor: P.B, owner: P.B, payload: { version_number: 3 } }) }] })
+add('TV-0300-032', 'unbekannte version 2 (§11 Punkt 5)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, version: 2 }) }) })
+add('TV-0300-033', 'UPDATE ohne Pflichtfeld version_number (§7)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, payload: {} }) }) })
+add('TV-0300-034', 'TRANSFER mit owner ≠ payload.new_owner', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, owner: P.W }) }) })
+add('TV-0300-035', 'DELETE mit Recovery-Frist (§7: kein Recovery-Zweig)', { genesis: G, chain: at(main, 4, e => { e.page = resign('B', { ...e.page, recovery_authority: P.RA, recovery_deadline: 400 }) }) })
+add('TV-0300-036', 'Zahl mit Bruch (recovery_deadline 300.5, §6.1)', { genesis: G, chain: at(main, 1, e => { e.page.recovery_deadline = 300.5 }) })
+add('TV-0300-037', 'Zahl 2^53 (§6.1)', { genesis: G, chain: at(main, 1, e => { e.page.recovery_deadline = 2 ** 53 }) })
+add('TV-0300-038', 'page_number springt (2 statt 1)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_number: 2 }) }) })
+add('TV-0300-039', 'Output-Bindung: Transaktion gibt nicht den Seiten-Output der Vorgängerin aus', { genesis: G, chain: at(main, 2, e => { e.spends_output_of = sha('tx elsewhere') + ':0' }) })
+add('TV-0300-040', 'Output-Bindung: richtige txid, falscher vout', { genesis: G, chain: at(main, 2, e => { e.spends_output_of = main[1].carried_by + ':1' }) })
+add('TV-0300-041', 'chain_id einer Folgeseite ≠ page_hash der CREATE-Seite', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, chain_id: 'cd'.repeat(32) }) }) })
+add('TV-0300-042', 'book_id einer Folgeseite weicht ab', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, book_id: 'ef'.repeat(32) }) }) })
+{ const g = genPage('G', { book_id: 'aa'.repeat(32), page_number: 0, prev_page_hash: null, payload: gen0.payload })
+  add('TV-0300-043', 'erste GENESIS-Seite mit book_id ≠ null gründet kein Buch (§6.1)', { genesis: [{ ...clone(G[0]), page: g }], chain: at(main, 0, e => { e.page = resign('W', { ...e.page, book_id: g.page_hash }) }) }) }
+add('TV-0300-044', 'spätere GENESIS-Seite mit chain_id ≠ null zählt nicht (§6.1)', { genesis: [...G, { height: 100, carried_by: sha('tx genesis 1'), page_vout: 0, spends_output_of: `${G[0].carried_by}:0`, page: genX({ chain_id: BOOK }) }], chain: createX })
 
-add('TV-0300-R01', 'gültige Kette GENESIS → CREATE → UPDATE → TRANSFER → UPDATE → RECOVERY → UPDATE → DELETE', valid, null)
-add('TV-0300-R02', 'prev_page_hash zeigt nicht auf den Vorgänger', { genesis, chain: withPage(2, resign('W', { ...p(2), prev_page_hash: 'ab'.repeat(32) })) }, 'E_PREV_HASH')
-add('TV-0300-R03', 'page_hash passt nicht zum Inhalt (Feld nach dem Signieren geändert)', { genesis, chain: withPage(1, { ...p(1), payload: { version_number: 9 } }) }, 'E_PAGE_HASH')
-add('TV-0300-R04', 'actor_sig von einem fremden Schlüssel', { genesis, chain: withPage(1, (() => { const q = p(1); q.actor_sig = signPage(K.X, q.page_hash); return q })()) }, 'E_SIG')
-add('TV-0300-R19', 'actor_sig mit falscher recovery_id (r und s gültig)', { genesis, chain: withPage(1, (() => { const q = p(1); q.actor_sig = q.actor_sig.slice(0, 128) + (q.actor_sig.endsWith('00') ? '01' : '00'); return q })()) }, 'E_SIG')
-add('TV-0300-R05', 'CREATE von einem Nicht-Writer (X, korrekt signiert)', { genesis, chain: [{ ...structuredClone(chain[0]), page: resign('X', { ...p(0), actor: P.X, owner: P.X }) }] }, 'E_NOT_WRITER')
-{ // writer added by a GENESIS page in the SAME block as CREATE: genesis_at(h-1) does not contain it yet
-  const g1 = mk('W', { book_id: BOOK, chain_id: null, page_class: 'GENESIS', page_number: 1, prev_page_hash: gen0.page_hash, actor: P.W, owner: P.G,
-    payload: { writers: [P.W, P.X], default_recovery_blocks: 100, default_recovery_authority: P.RA } })
-  const g = [...genesis, { height: 101, txid: txid('genesis 1'), page: g1 }]
-  const c = [{ ...structuredClone(chain[0]), page: resign('X', { ...p(0), actor: P.X, owner: P.X }) }]
-  add('TV-0300-R06', 'Writer X erst im selben Block 101 eingetragen (genesis_at(h−1))', { genesis: g, chain: c }, 'E_NOT_WRITER')
-  add('TV-0300-R07', 'Writer X einen Block vorher eingetragen (Block 100 → CREATE in 101 erlaubt)', { genesis: [genesis[0], { height: 100, txid: txid('genesis 1'), page: g1 }], chain: c }, null)
-}
-add('TV-0300-R08', 'UPDATE von jemand anderem als dem owner', { genesis, chain: withPage(1, resign('B', { ...p(1), actor: P.B })) }, 'E_NOT_OWNER')
-add('TV-0300-R09', 'RECOVERY vor der Frist (Block 299 < 300)', { genesis, chain: withPage(4, p(4), { height: 299 }) }, 'E_RECOVERY_EARLY')
-add('TV-0300-R10', 'RECOVERY vom owner statt von der RA', { genesis, chain: withPage(4, resign('B', { ...p(4), actor: P.B })) }, 'E_RECOVERY_ACTOR')
-add('TV-0300-R11', 'Seite nach DELETE_OBJECT', { genesis, chain: [...chain.map(e => structuredClone(e)), (() => {
-  const d = chain[6]; const q = mk('C', { book_id: BOOK, chain_id: chain[0].page.page_hash, page_class: 'UPDATE_OBJECT', page_number: 7, prev_page_hash: d.page.page_hash,
-    actor: P.C, owner: P.C, payload: { version_number: 4 } }); return { height: 303, txid: txid('after delete'), spends_txid: d.txid, page: q } })()] }, 'E_AFTER_DELETE')
-add('TV-0300-R12', 'Spend-Bindung: Seite gibt nicht den Seiten-Output des Vorgängers aus', { genesis, chain: withPage(2, p(2), { spends_txid: txid('elsewhere') }) }, 'E_SPEND')
-add('TV-0300-R13', 'unbekannte version 2 (§11.5)', { genesis, chain: withPage(1, resign('W', { ...p(1), version: 2 })) }, 'E_VERSION')
-add('TV-0300-R14', 'page_number springt (2 statt 1)', { genesis, chain: withPage(1, resign('W', { ...p(1), page_number: 2 })) }, 'E_PAGE_NUMBER')
-add('TV-0300-R15', 'TRANSFER mit owner ≠ payload.new_owner', { genesis, chain: withPage(2, resign('W', { ...p(2), owner: P.W })) }, 'E_FIELDS')
-add('TV-0300-R16', 'chain_id einer Folgeseite ≠ page_hash der CREATE-Seite', { genesis, chain: withPage(1, resign('W', { ...p(1), chain_id: 'cd'.repeat(32) })) }, 'E_CHAIN_ID')
-add('TV-0300-R17', 'book_id einer Folgeseite ≠ book_id der Kette', { genesis, chain: withPage(1, resign('W', { ...p(1), book_id: 'ef'.repeat(32) })) }, 'E_BOOK')
-add('TV-0300-R18', 'DELETE mit gesetzter Recovery-Frist (kein Recovery-Zweig nach DELETE, §7)', { genesis, chain: withPage(6, resign('C', { ...p(6), recovery_authority: P.RA, recovery_deadline: 600 })) }, 'E_FIELDS')
-{ // warning: recovery_deadline decreases (M-02), chain stays valid
-  const steps = plan.slice(0, 3).map(s => [...s]); steps[2][6] = 250
-  add('TV-0300-W01', 'recovery_deadline sinkt von 300 auf 250 (Warnung, Kette gültig)', { genesis, chain: build(steps) }, null)
-}
+add('TV-0300-045', 'unbekannte Seitenklasse RENAME_OBJECT', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'RENAME_OBJECT' }) }) })
+add('TV-0300-046', 'GENESIS-Seite innerhalb einer Objekt-Kette', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'GENESIS' }) }) })
+add('TV-0300-047', 'CREATE_OBJECT mit chain_id ≠ null', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, chain_id: 'cd'.repeat(32) }) }) })
+add('TV-0300-048', 'erste Seite der Kette ist UPDATE_OBJECT statt CREATE_OBJECT', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, page_class: 'UPDATE_OBJECT', payload: { version_number: 1 } }) }) })
 
-// ---- run reference replay, attach expected results ----
 let pass = 0
+const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '012': 'RECOVERY_TOO_EARLY', '013': 'RECOVERY_TOO_EARLY', '020': 'PREV_HASH', '021': 'PAGE_HASH',
+  '022': 'SIGNATURE', '023': 'SIGNATURE', '024': 'SIGNATURE', '025': 'NOT_AUTHORIZED', '026': 'NOT_WRITER', '027': 'NOT_WRITER', '029': 'NOT_AUTHORIZED', '030': 'NOT_AUTHORIZED',
+  '031': 'ENDED', '032': 'VERSION', '033': 'FIELDS', '034': 'FIELDS', '035': 'FIELDS', '036': 'FIELDS', '037': 'FIELDS', '038': 'PAGE_NUMBER', '039': 'OUTPUT_BINDING',
+  '040': 'OUTPUT_BINDING', '041': 'CHAIN_ID', '042': 'BOOK', '043': 'BOOK', '044': 'NOT_WRITER', '045': 'FIELDS', '046': 'FIELDS', '047': 'CHAIN_ID', '048': 'CHAIN_ID' }
 for (const c of cases) {
-  const r = replay(c.input)
-  c.result = r
-  const ok = r.error === c.expected
+  c.expected = replay(clone(c.input))
+  const got = c.expected.valid ? 'valid' : c.expected.reason
+  const ok = got === want[c.id.slice(-3)] && (c.id !== 'TV-0300-014' || c.expected.warnings.length === 1)
   if (ok) pass++
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${c.id} ${c.title.slice(0, 70).padEnd(70)} -> ${r.error ?? 'gültig'} (${r.valid_pages} Seiten${r.warnings.length ? ', ' + r.warnings.map(w => w.warning).join(',') : ''})`)
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${c.id} ${c.title.slice(0, 72).padEnd(72)} -> ${got}${c.expected.valid ? '' : ' @' + c.expected.failed_at}${c.expected.warnings.length ? ' +' + c.expected.warnings.map(w => w.warning) : ''}`)
 }
-const pageVectors = [['GENESIS', gen0], ['CREATE_OBJECT', chain[0].page], ['UPDATE_OBJECT', chain[1].page]].map(([cls, pg]) => {
-  const { page_hash, actor_sig, ...body } = pg
-  return { class: cls, jcs: jcs(body), page_hash, actor_sig }
-})
+const pageVectors = [['TV-0300-001', 'GENESIS', gen0], ['TV-0300-002', 'CREATE_OBJECT', main[0].page], ['TV-0300-003', 'UPDATE_OBJECT', main[1].page]].map(([id, cls, p]) => {
+  const { page_hash, actor_sig, ...body } = p; return { id, class: cls, jcs: jcs(body), page_hash, actor_sig } })
 const doc = {
-  description: 'BCAFS RFC-0300 test vectors (history pages, replay §10.1). TEST KEYS ONLY.',
+  description: 'BCAFS RFC-0300 test vectors (history pages, replay §10.1). THROWAWAY TEST KEYS ONLY, never use for funds. txids are modelled; no network.',
   domain: DOMAIN, keys: Object.fromEntries(Object.keys(K).map(n => [n, { priv_hex: keyHex(n), pub: P[n] }])),
-  page_vectors: pageVectors,
-  cases: cases.map(c => ({ id: c.id, title: c.title, input: c.input, expected: { error: c.expected, valid_pages: c.result.valid_pages,
-    warnings: c.result.warnings, state: c.result.state } }))
+  page_vectors: pageVectors, cases: cases.map(({ id, title, input, expected }) => ({ id, title, input, expected }))
 }
-const out = '{\n' + Object.entries(doc).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + (k === 'cases' || k === 'page_vectors' ? '[\n' + v.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n ]' : JSON.stringify(v))).join(',\n') + '\n}\n'
+const out = '{\n' + Object.entries(doc).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + (Array.isArray(v) ? '[\n' + v.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n ]' : JSON.stringify(v))).join(',\n') + '\n}\n'
 if (process.argv.includes('--write')) writeFileSync(new URL('../../RFC/Testvektoren-RFC-0300.json', import.meta.url), out)
-console.log(`\n${pass}/${cases.length} Fälle wie erwartet. Seiten-JCS GENESIS ${pageVectors[0].jcs.length} B, CREATE ${pageVectors[1].jcs.length} B; Vektordatei ${Buffer.byteLength(out)} B.`)
+console.log(`\n${pass}/${cases.length} Fälle wie erwartet (+ ${pageVectors.length} Seitenvektoren). JCS GENESIS ${pageVectors[0].jcs.length} B, CREATE ${pageVectors[1].jcs.length} B; Vektordatei ${Buffer.byteLength(out)} B.`)
 process.exit(pass === cases.length ? 0 : 1)

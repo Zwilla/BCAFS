@@ -4,7 +4,7 @@
 Reads RFC/Testvektoren-RFC-0300.json and recomputes every case WITHOUT using the JavaScript code:
 own JCS, own SHA-256 page_hash, signature check with 'cryptography' (ECDSA over the prehashed
 page_hash) plus an own secp256k1 point recovery for the recovery_id (RFC-0100 §9).
-Compares error, valid_pages, warnings and final state with the stored expectation (RFC-0300 §15:
+Compares the full result (valid, failed_at, reason, state, warnings) with the stored expectation (RFC-0300 §15:
 two independent implementations must agree; on disagreement the vector wins).
 Run: python3 tools/replay_0300.py
 """
@@ -74,13 +74,21 @@ def verify(pub_hex, h_hex, sig_hex):
     except (InvalidSignature, ValueError):
         return False
 
+def numbers_ok(v):
+    if isinstance(v, bool): return False
+    if isinstance(v, float): return False
+    if isinstance(v, int): return abs(v) < 2**53
+    if isinstance(v, dict): return all(numbers_ok(x) for x in v.values())
+    if isinstance(v, list): return all(numbers_ok(x) for x in v)
+    return True
+
 def genesis_at(genesis, h):
     writers, book = None, None
     for e in genesis:
         p = e["page"]
-        if e["height"] > h: continue
-        if p["version"] != 1 or p["page_class"] != "GENESIS" or page_hash(p) != p["page_hash"] \
-           or not verify(p["actor"], p["page_hash"], p["actor_sig"]): continue
+        if e["height"] > h or not numbers_ok(p) or p["version"] != 1 or p["page_class"] != "GENESIS" or p["chain_id"] is not None:
+            continue
+        if page_hash(p) != p["page_hash"] or not verify(p["actor"], p["page_hash"], p["actor_sig"]): continue
         if book is None:
             if p["book_id"] is not None: continue
             book = p["page_hash"]
@@ -90,30 +98,31 @@ def genesis_at(genesis, h):
 
 def replay(inp):
     genesis, chain = inp["genesis"], inp["chain"]
-    state, prev, prev_txid, warnings = None, None, None, []
-    for i, entry in enumerate(chain):
-        p, h = entry["page"], entry["height"]
-        def fail(code): return {"valid_pages": i, "error": code, "state": state, "warnings": warnings}
-        if p["version"] != 1: return fail("E_VERSION")
-        if p["page_class"] not in CLASSES or p["page_class"] == "GENESIS": return fail("E_FIELDS")
-        if entry["spends_txid"] != (None if i == 0 else prev_txid): return fail("E_SPEND")
-        if p["prev_page_hash"] != (prev["page_hash"] if prev else None): return fail("E_PREV_HASH")
-        if p["page_number"] != (prev["page_number"] + 1 if prev else 0): return fail("E_PAGE_NUMBER")
-        if i == 0:
-            if p["page_class"] != "CREATE_OBJECT" or p["chain_id"] is not None: return fail("E_CHAIN_ID")
-        elif p["chain_id"] != state["chain_id"]: return fail("E_CHAIN_ID")
-        if i > 0 and p["book_id"] != state["book_id"]: return fail("E_BOOK")
-        if page_hash(p) != p["page_hash"]: return fail("E_PAGE_HASH")
-        if not verify(p["actor"], p["page_hash"], p["actor_sig"]): return fail("E_SIG")
+    state, prev, prev_entry, warnings = None, None, None, []
+    for i, e in enumerate(chain):
+        p, h = e["page"], e["height"]
+        def fail(code): return {"valid": False, "failed_at": i, "reason": code, "state": state, "warnings": warnings}
+        if p["version"] != 1: return fail("VERSION")
+        if p["page_class"] not in CLASSES or p["page_class"] == "GENESIS": return fail("FIELDS")
+        if not numbers_ok(p): return fail("FIELDS")
+        binding = None if i == 0 else "%s:%d" % (prev_entry["carried_by"], prev_entry["page_vout"])
+        if e["spends_output_of"] != binding: return fail("OUTPUT_BINDING")
+        if p["prev_page_hash"] != (prev["page_hash"] if prev else None): return fail("PREV_HASH")
+        if p["page_number"] != (prev["page_number"] + 1 if prev else 0): return fail("PAGE_NUMBER")
+        if i == 0 and (p["page_class"] != "CREATE_OBJECT" or p["chain_id"] is not None): return fail("CHAIN_ID")
+        if i > 0 and p["chain_id"] != chain[0]["page"]["page_hash"]: return fail("CHAIN_ID")
+        if i > 0 and p["book_id"] != prev["book_id"]: return fail("BOOK")
+        if page_hash(p) != p["page_hash"]: return fail("PAGE_HASH")
+        if not verify(p["actor"], p["page_hash"], p["actor_sig"]): return fail("SIGNATURE")
         cls, pl = p["page_class"], p["payload"]
         if cls == "CREATE_OBJECT":
             writers, book = genesis_at(genesis, h - 1)
-            if not writers or p["book_id"] != book: return fail("E_BOOK")
-            if p["actor"] not in writers: return fail("E_NOT_WRITER")
+            if not writers or p["book_id"] != book: return fail("BOOK")
+            if p["actor"] not in writers: return fail("NOT_WRITER")
         elif cls == "RECOVERY":
-            if p["actor"] != prev["recovery_authority"]: return fail("E_RECOVERY_ACTOR")
-            if prev["recovery_deadline"] is None or h < prev["recovery_deadline"]: return fail("E_RECOVERY_EARLY")
-        elif p["actor"] != state["owner"]: return fail("E_NOT_OWNER")
+            if p["actor"] != prev["recovery_authority"]: return fail("NOT_AUTHORIZED")
+            if prev["recovery_deadline"] is None or not h > prev["recovery_deadline"]: return fail("RECOVERY_TOO_EARLY")
+        elif p["actor"] != state["owner"]: return fail("NOT_AUTHORIZED")
         has = lambda *ks: isinstance(pl, dict) and all(k in pl for k in ks)
         ok = {
             "CREATE_OBJECT": lambda: has("object_type") and pl["object_type"] in ("file", "directory", "link"),
@@ -122,16 +131,14 @@ def replay(inp):
             "RECOVERY": lambda: has("new_owner") and p["owner"] == pl["new_owner"],
             "DELETE_OBJECT": lambda: p["owner"] == state["owner"] and p["recovery_authority"] is None and p["recovery_deadline"] is None,
         }.get(cls, lambda: False)()
-        if not ok: return fail("E_FIELDS")
-        if state and state["deleted"]: return fail("E_AFTER_DELETE")
+        if not ok: return fail("FIELDS")
+        if state and state["ended"]: return fail("ENDED")
         if prev and prev["recovery_deadline"] is not None and p["recovery_deadline"] is not None \
            and p["recovery_deadline"] < prev["recovery_deadline"]:
-            warnings.append({"page": i, "warning": "W_R_DECREASE"})
-        state = {"chain_id": p["page_hash"] if i == 0 else state["chain_id"], "book_id": p["book_id"], "owner": p["owner"],
-                 "version_number": pl["version_number"] if cls == "UPDATE_OBJECT" else (state["version_number"] if state else 0),
-                 "deleted": cls == "DELETE_OBJECT", "page_count": i + 1, "last_page_hash": p["page_hash"]}
-        prev, prev_txid = p, entry["txid"]
-    return {"valid_pages": len(chain), "error": None, "state": state, "warnings": warnings}
+            warnings.append({"at": i, "warning": "R_DECREASE"})
+        state = {"owner": p["owner"], "ended": cls == "DELETE_OBJECT", "last_page_hash": p["page_hash"], "page_count": i + 1}
+        prev, prev_entry = p, e
+    return {"valid": True, "state": state, "warnings": warnings}
 
 def main():
     path = pathlib.Path(__file__).resolve().parent.parent / "RFC" / "Testvektoren-RFC-0300.json"
@@ -143,13 +150,13 @@ def main():
         ok = jcs(body) == v["jcs"] and hashlib.sha256(DOMAIN + v["jcs"].encode()).hexdigest() == v["page_hash"] \
              and verify(body["actor"], v["page_hash"], v["actor_sig"])
         passed += ok
-        print(f"{'OK  ' if ok else 'FAIL'} page_hash/actor_sig {v['class']}")
+        print(f"{'OK  ' if ok else 'FAIL'} {v['id']} page_hash/actor_sig {v['class']}")
     for c in doc["cases"]:
         total += 1
         r = replay(c["input"])
         ok = r == c["expected"]
         passed += ok
-        print(f"{'OK  ' if ok else 'FAIL'} {c['id']} -> {r['error'] or 'gueltig'} ({r['valid_pages']} Seiten)")
+        print(f"{'OK  ' if ok else 'FAIL'} {c['id']} -> {'gueltig' if r['valid'] else r['reason'] + ' @' + str(r['failed_at'])}")
     print(f"\n{passed}/{total} identisch mit der Referenz (JavaScript).")
     sys.exit(0 if passed == total else 1)
 
