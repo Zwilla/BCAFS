@@ -1,0 +1,386 @@
+# Projektübergreifender Ideenkatalog – BCAFS / BCA / BSV – Teil 2
+
+**Stand:** 3. Dezember 2026  
+**Version:** 1.1  
+**Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
+**Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
+**Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 30 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+
+---
+
+## 6. Objekte, Speicher und Integrität
+
+### IDEA-013 – Content Addressing
+
+**Herkunft:** Repo – RFC-0102. Dialog – anwendungsübergreifende Nutzung.
+
+**Kern:** Objekte werden anhand kryptografischer Hashes adressiert, unabhängig von Dateiname und Speicherort. BCAFS verwendet `bcafs:<type>:<hash>` mit SHA-256. Datei-IDs referenzieren Klartext-Hashes; Chunk-IDs referenzieren verschlüsselte Bytes samt Authentisierungstag.
+
+**Nutzen:** Integritätsprüfung, unveränderliche Versionsreferenzen, verteilte Ablage und austauschbare Transportwege.
+
+**Offen:** Klartext-Hashes vertraulicher oder erratbarer Inhalte dürfen nicht unbedacht veröffentlicht werden. Hashes beweisen Integrität relativ zu einer bekannten Referenz, nicht Urheberschaft, Aktualität oder Verfügbarkeit. Hash- und Formatmigration berücksichtigen.
+
+**Quelle:** [RFC-0102](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0102.md), FINAL v1.0 laut Repository.
+
+### IDEA-014 – Kanonische Manifeste und Merkle-Strukturen
+
+**Herkunft:** Repo – RFC-0100/0101; externe Grundlagen: RFC 8785, RFC 6962. Dialog – generische Manifest-Schnittstelle.
+
+**Kern:** Ein Manifest beschreibt ein Objekt, seine Chunks und Integritätsnachweise. Kanonische Serialisierung ermöglicht reproduzierbare Hashes und Signaturen. Merkle-Strukturen erlauben partielle Integritätsnachweise gegen eine bekannte Wurzel.
+
+**Nutzen:** Große Dateien, Software-Releases, zusammengesetzte Dokumente, Datenmodelle, revisionssichere Verifikation.
+
+**Offen:** Eindeutige Kodierung, Domain Separation, Schema-Versionen, Signaturschlüsselbindung, Größenlimits, Validierungsreihenfolge und Testvektoren für Randfälle. Merkle-Wurzeln beweisen nur die gebundenen Daten, keine Verfügbarkeit.
+
+**Quellen:** [RFC-0100](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0100.md), [RFC-0101](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0101.md), [Testvektoren](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Testvektoren-0100-0102.md), [Referenzimplementierung](https://github.com/Zwilla/BCAFS/tree/02461e3aed4a643eaefb16d62dab1c28721c797c/reference/bcafs-pack).
+
+### IDEA-015 – Verschlüsselte Objekte und separater Datenschlüssel
+
+**Herkunft:** Repo – RFC-0101/0404; externe Grundlage: BRC-369. Dialog – generische Zugriffskontrolle.
+
+**Kern:** Die Nutzdaten werden mit einem Data Encryption Key (DEK) verschlüsselt, der separat an berechtigte Empfänger gewrappt wird. BCAFS spezifiziert AES-256-GCM für Chunks und orientiert die Freigabe an BRC-369.
+
+**Nutzen:** Verschlüsselte Speicherung auf nicht vertrauenswürdigen Systemen, empfängerbezogene Rechte, Weitergabe ohne Veröffentlichung des Klartexts.
+
+**Offen:** Eindeutigkeit aller Nonces pro Schlüssel, sichere Zufallsquellen, Schlüsselrotation, Authentisierung der Metadaten, Schlüssel-Wrapping-Protokoll und Empfängerbindung. Ein einmal ausgelieferter DEK oder Klartext kann nicht kryptografisch zurückgerufen werden. Für neue Versionen kann ein neuer DEK zukünftige Zugriffe begrenzen.
+
+**Quellen:** [RFC-0101](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0101.md), [RFC-0404](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0404.md), [BRC-369-Vergleich](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/vergleich/BRC-369-und-BCAFS.md).
+
+### IDEA-016 – Speicherunabhängigkeit und Locator
+
+**Herkunft:** Repo – RFC-0105; externe Grundlage: UHRP/BRC-26. Dialog – austauschbare Speicher- und Transportebene.
+
+**Kern:** Speicherort und Objektidentität bleiben getrennt. RFC-0105 v0.1 definiert UHRP (BRC-26) als Lieferweg: `cipher_hash` ist der Locator, kodiert mit dem UHRP-Präfix `ce00` und Base58Check. Das zusammenhängende Chiffrat ist zugleich der Auslieferungscontainer; volle Chunk-Blobs umfassen 4112 Byte. Ein separater `container_hash` ist dafür nicht nötig.
+
+**Nutzen:** Austauschbare Hosts, Wiederveröffentlichung identischer Bytes unter demselben Hash und unabhängige Integritätsprüfung. Mindestens zwei unabhängige bezahlte Hosts und eine eigene Kopie sind im Entwurf vorgesehen. Anzeigen haben Laufzeiten und müssen rechtzeitig erneuert werden. Ein nicht erreichbarer Host ist kein Beweis, dass das Objekt nicht existiert.
+
+**Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage, Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
+
+**Quellen:** [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BRC-26](https://hub.bsvblockchain.org/brc/overlays/0026).
+
+
+### IDEA-025 – Komposition digitaler Objekte
+
+**Herkunft:** Repo – RFC-0103 und Kompositionsmanifest. Dialog – Übertragung auf Abhängigkeiten und zusammengesetzte Werke.
+
+**Kern:** Manifeste können andere Objekte referenzieren. Directory- und Root-Manifeste ermöglichen hierarchische Komposition und unveränderliche Referenzen auf konkrete Versionen.
+
+**Nutzen:** Webseiten, Software-Abhängigkeitsbäume, Dokumentensammlungen und zusammengesetzte Werke können überprüfbar beschrieben werden.
+
+**Offen:** Zyklenerkennung, maximale Tiefe, Namensnormalisierung, transitive Autorisierung, Versionsauflösung, atomare Aktualisierung und Vollständigkeit aller referenzierten Inhalte.
+
+**Quellen:** [RFC-0103](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0103.md), [Beispiel-Kompositionsmanifest](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/CodeBlocks/Beispiel-Kompositions_Manifest_vereinfacht.json).
+
+---
+
+### IDEA-027 – Beweisarchiv und Wiederherstellbarkeit historischer Daten
+
+**Herkunft:** Repo – RFC-0300 v0.4 §13a und RFC-0105; externe Grundlagen: BEEF (BRC-62/BRC-95), UHRP (BRC-26), Pruning-Konzept des Bitcoin-Whitepapers §7. Dialog – generische Beweisverfügbarkeit als eigenständige Sicherheitsanforderung.
+
+**Kern:** Gemined bedeutet verankert, nicht dauerhaft abrufbar. Ein Client bewahrt laut RFC-0300 das BEEF aller Seiten der benötigten Objekt-Kette auf. Zusätzlich sind mindestens zwei unabhängige bezahlte Archiv-Hosts empfohlen; `archive_ref` soll das Paket referenzieren (Format offen). Blockheader ermöglichen die Prüfung, nicht die Rekonstruktion fehlender Bytes.
+
+**Nutzen:** Unabhängiger Replay auch nach Pruning, tragfähige Recovery-Pakete und Migration zwischen Archiv-Hosts ohne Neuschreiben der Historie.
+
+**Offen:** Kanonisches Archivformat, konsistenter Snapshot/Referenzzeitpunkt (keine Selbstreferenz), Aktualisierung, Nachweis der Vollständigkeit bis zu einem definierten Zustand, Statusprüfung, Verschlüsselung/Metadaten und Wiederanlauf nach Verlust. Ein Archiv kann eine gültige, aber veraltete Historie enthalten. Ein pauschaler Teranode-Retention-Standard von 288 Blöcken ist laut Projektstatus nicht belegt.
+
+**Quellen:** [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md).
+
+### IDEA-028 – Storage-Mempool als offener Markt für Aufbewahrung
+
+**Herkunft:** Miguel – ausdrücklich im Repository-Entwurf als Idee von „Miguel“ (2025/2026) genannt: bezahltes Nicht-Pruning, mehrere Kopien und ein Mempool zur Anbietersuche. Repo – Ausarbeitung vom 3. Dezember 2026. Dialog – Übertragung auf generische Archiv- und Datenobjekte.
+
+**Kern:** Transaktionen werden zusätzlich zur Mining-Verteilung an einen separaten Storage-Mempool gesendet; bei Dateien werden Hash und Länge angemeldet. Anbieter geben signierte Angebote über Preis, Laufzeit, Kopien und Regionen ab. Ein separater mitunterzeichneter Vertrag bindet Anbieter und Kunde an die vereinbarte Aufbewahrung. Das ist ein optionaler Markt, kein Ersatz für den Mining-Mempool oder eine Konsensänderung.
+
+**Nutzen:** Sichtbare Verantwortung für die Aufbewahrung, Wettbewerb, planbare Retention, bezahlte Replikation und zusätzliche Archiv-Hosts. Ein nachgewiesener Vertrag ist noch kein Beweis der Vertragserfüllung.
+
+**Offen:** Overlay-Namespace, Angebots-/Vertragsformat, eindeutige Bindung von Objekt, Laufzeit und Parteien, sichere Ratenabwicklung, Kündigung, Ausfall und Ersatzanbieter. Unabhängige Kopien und Regionen sind nicht allein aus einer Signatur ableitbar. Eine 2-von-2-Sperre allein beweist nicht, dass beide Parteien den Vertrag bereits bei Erstellung autorisiert haben; dafür müssen die Signaturen die Vertragsbedingungen tatsächlich binden.
+
+**Quelle:** [Entwurf Storage-Mempool §§1–4](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Entwurf-Storage-Mempool.md), RFC-Nummer offen.
+
+### IDEA-029 – Stichprobenprüfung und leistungsabhängige Vergütung
+
+**Herkunft:** Repo – Storage-Mempool §6, aufbauend auf Miguels Aufbewahrungsmarkt (IDEA-028) und BCAFS-Chunk-Hashes. Dialog – Abgrenzung von Verfügbarkeit, Besitz und nachgewiesener Replikation.
+
+**Kern:** Ein Kunde fordert zufällig ausgewählte Chunk-Blobs an und verifiziert sie gegen bekannte `chunk_hash`-Werte; nach bestandenen Prüfungen kann die nächste Zahlungsrate freigegeben werden. Archivpakete benötigen dafür eine definierte Segmentierung und authentisierte Hash-Referenzen.
+
+**Nutzen:** Regelmäßiger überprüfbarer Abruf statt bloßer Speicherzusage, begrenzte Vorauszahlung, frühzeitige Erkennung ausgefallener Anbieter.
+
+**Grenze:** Eine Stichprobe beweist nur korrekte Lieferung zum Prüfzeitpunkt. Ein Anbieter kann Daten bei einem anderen Host abrufen. Weder dauerhafter Eigenbesitz noch vollständige Replikation oder geografische Verteilung sind damit bewiesen. Kurze Fristen erschweren Fremdabruf, beseitigen ihn nicht.
+
+**Offen:** Unvorhersagbare Challenges, Wiederholungs- und Stichprobenpolitik, Antwortfristen, Authentisierung, faire Zahlungskanäle, Datenschutz und unabhängige Tests. Falls echte Besitz- oder Replikationsnachweise benötigt werden, etablierte PDP-/PoR-Verfahren separat untersuchen; sie sind hier nicht implementiert.
+
+**Quelle:** [Entwurf Storage-Mempool §§6–8](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Entwurf-Storage-Mempool.md).
+
+### IDEA-030 – Delegierte Gebührenfinanzierung
+
+**Herkunft:** Repo – Storage-Mempool §5 und RFC-0300 §13; externe Grundlage: Bitcoin-Signature-Hashing. Dialog – generische optionale Finanzierung von Zustandsübergängen durch Dritte.
+
+**Kern:** Unter geeigneter Signaturpolitik kann ein Dritter Inputs zur Finanzierung einer Transaktion hinzufügen. `SIGHASH_ALL | ANYONECANPAY` bindet alle Outputs, erlaubt aber zusätzliche Inputs; ein eigener Wechselgeld-Output des Sponsors kann nicht nachträglich ergänzt werden. `SIGHASH_SINGLE | ANYONECANPAY` schützt nur den zugehörigen Output und ist kein pauschal sicherer Ersatz für Mehr-Output-Transaktionen.
+
+**Nutzen:** Optionale Gebührenübernahme durch Speicheranbieter, Dienste oder andere Vertragspartner, ohne den Besitzschlüssel des Kunden zu übernehmen.
+
+**Offen:** Signaturpolitik und Input-/Output-Bindung, Gebührenobergrenzen, Sponsorwechsel, Reserve und Pinning-Konflikte. Im History Book ist Fremdfinanzierung im beschriebenen Pin-Fall nicht möglich. CPFP und Behandlung zu niedriger Gebühren auf SV Node/Teranode sind ausdrücklich ungeprüft. Nicht als vorhandene Netzwerkfunktion versprechen.
+
+**Quellen:** [Entwurf Storage-Mempool §5 und §8](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Entwurf-Storage-Mempool.md), [RFC-0300 §13](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BSV Signature Hashing](https://protocol.bsvblockchain.org/specification/signature-hashing).
+
+---
+
+## 7. Autorisierung und ökonomische Erweiterungen
+
+### IDEA-017 – Zeitlich begrenzte Rechte (Lease)
+
+**Herkunft:** Repo – RFC-0405/Lease-Template. Dialog – allgemeine temporäre Rechte.
+
+**Kern:** Zugriff oder ein exklusives Protokollrecht wird für ein definiertes Zeitfenster vergeben. RFC-0405 beschreibt ein Lease mit den Script-Pfaden `release`, `extend` und `expire`.
+
+**Nutzen:** Temporäre Gerätefreigaben, Zugriffsrechte, Ressourcenreservierung, Lizenzierung und Maschinenaufträge.
+
+**Offen:** Konsens- versus Anwendungsgarantien, absolute Zeitregeln, Reorg-Verhalten, Konflikte zwischen Leases, Gebühren, Testnet-Validierung und Replay. Exklusivität bezieht sich auf das protokollierte Recht, nicht auf die physische Unmöglichkeit einer Klartextkopie. Ablauf eines Rechts bewirkt nicht automatisch eine On-Chain-Transaktion.
+
+**Quellen:** [RFC-0405](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0405.md), [Lease-Template](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Lease-Template-RFC-0405.md).
+
+### IDEA-018 – Redelivery und Wiederherstellung von Zugriffsrechten
+
+**Herkunft:** Repo – RFC-0404; externe Grundlage: BRC-369. Dialog – generisches Redelivery-Modell.
+
+**Kern:** Eine frühere Berechtigung beziehungsweise ein Kauf kann überprüfbar erneut zur Auslieferung eines verschlüsselten Objekts oder Schlüssels führen, ohne den Kauf erneut abzuwickeln.
+
+**Nutzen:** Gerätewechsel, Neuinstallation, Datenverlust, Kundenrechte und Wiederherstellung erworbener Inhalte.
+
+**Offen:** Aktuelle Berechtigung verifizieren, alte versus neue Empfängerkeys, sichere erneute DEK-Übergabe, Ausfall des Herausgebers und verfügbare Backups. Ohne verfügbaren DEK oder Recovery-Wrap ist Redelivery nicht garantiert.
+
+**Quelle:** [RFC-0404](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0404.md), Draft v0.1.
+
+### IDEA-019 – Ökonomische Autorisierung als optionales Modul
+
+**Herkunft:** Repo – RFC-0402 und Kauf per Bestellvertrag; externe Grundlagen: x402/BRC-121. Dialog – modulare Maschinenökonomie.
+
+**Kern:** Zahlungen und Dateisystemregeln werden getrennt. Ein optionaler Zahlungsnachweis beziehungsweise `settlement_ref` kann eine autorisierte Leistung auslösen. x402 oder BRC-121 sind mögliche Integrationswege, keine Voraussetzungen des Kerns.
+
+```text
+Interesse → optionaler Vertrag/Zahlung → Berechtigung → Leistung
+```
+
+**Nutzen:** Micropayments, API-Zugriff, KI-Agenten, Maschinenökonomie und flexible Abrechnung ohne Kopplung aller Anwendungen an dasselbe Zahlungssystem.
+
+**Offen:** Bindung von Zahlungsnachweis, Angebot, Empfänger, Betrag und Leistung; Replay-Schutz; Erstattungen; Ausfallverhalten und faire Abwicklung. Ein Zahlungsbeweis allein beweist keine Leistungserbringung.
+
+**Quellen:** [RFC-0402](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0402.md), [Kauf per Bestellvertrag](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/payments/Kauf-per-Bestellvertrag.md), [Projektstatus](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md).
+
+---
+
+## 8. Anwendungen und Integration
+
+### IDEA-020 – Verifizierbare Softwareverteilung
+
+**Herkunft:** Dialog – frühere BCA-Diskussion von Miguel und ChatGPT zur Absicherung von Softwarebibliotheken; Repo – RFC-0100/0102/0300 als technische Bausteine.
+
+**Kern:** Publisher-Identität, signiertes Release-Manifest, Inhalts-Hash und Versionshistorie werden kombiniert. Das Paket darf von beliebigen Quellen ausgeliefert werden, solange es gegen die authentisierte Referenz geprüft werden kann.
+
+```text
+Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
+                           ↓
+                     beliebige Mirrors
+                           ↓
+                unabhängige Client-Verifikation
+```
+
+**Nutzen:** Schutz vor Manipulation auf Distributionsservern, nachvollziehbare Updates und austauschbare Mirrors; BCA kann zusätzlich den Netzwerkendpunkt authentisieren.
+
+**Offen:** Sicheres Build-System, Provenance, Publisher-Key-Kompromittierung, Mehrfachsignaturen, Anti-Rollback, Update-Policy und Abhängigkeiten. Bestehende Ansätze wie TUF, in-toto und Sigstore sollten vor einer eigenen Spezifikation verglichen werden; dieser Vergleich wurde noch nicht durchgeführt.
+
+**Grundlagen:** [RFC-0100](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0100.md), [RFC-0102](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0102.md), [RFC-0300](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md). Die konkrete Softwaredistributionsarchitektur ist eine projektübergreifende Ableitung.
+
+### IDEA-021 – Browser als schlüsselarmer Client
+
+**Herkunft:** Repo – Browser-Konzept, HUSKY/SESAM. Dialog – Übertragung auf andere schlüsselarme Clients.
+
+**Kern:** Der Browser erhält keine langfristigen privaten Besitz- oder Zahlungsschlüssel. Ein externer Signer autorisiert Sitzungen. Daten können an einen öffentlichen Sitzungskey verschlüsselt und erst bei Bedarf freigegeben werden.
+
+**Nutzen:** Reduzierte Auswirkungen eines Diebstahls gespeicherter Browserdaten; klare Trennung zwischen Darstellung, Autorisierung und Signatur.
+
+**Offen:** Ein aktiver kompromittierter Browser kann Klartext und temporär geladene DEKs während der Anzeige abgreifen. QR-Phishing, Extension-Sicherheit, vertrauenswürdige Signer-Anzeige, Passkey-PRF-Support und Schutz temporärer Speicher sind gesondert zu behandeln.
+
+**Quelle:** [Browser-Erweiterung, Teil 1](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Browser-Erweiterung/Readme.md), [Teil 2](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Browser-Erweiterung/Readme-Teil-2.md), Konzept v0.5.
+
+### IDEA-022 – Native Betriebssystemintegration
+
+**Herkunft:** Repo – Kernel-Modul-Konzept; externe Grundlage: Linux FUSE/VFS. Dialog – gestufte Integration.
+
+**Kern:** BCAFS-Objekte sollen über eine Dateisystemschnittstelle verfügbar werden. Das Repository beschreibt ein Kernel-Modul mit Lesepfad im Kernel und Vertrauensprüfung im Daemon; der Projektstatus empfiehlt zunächst FUSE.
+
+**Nutzen:** Bestehende Anwendungen können verifizierte Objekte wie Dateien verwenden, ohne die Blockchain-Logik selbst zu implementieren.
+
+**Offen:** FUSE-Prototyp, VFS-Semantik, Offline-/Cache-Verhalten, Schreibkonflikte, Ressourcenlimits, Rechteprüfung und sichere Trennung zwischen Kernel und Userspace. Erst nach stabiler Userspace-Implementierung über ein Kernel-Modul entscheiden.
+
+**Quellen:** [Kernel-Modul](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Kernel-Module/Readme.md), [Projektstatus](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md).
+
+### IDEA-023 – Datenschutz als eigenständige Protokolldimension
+
+**Herkunft:** Repo – Bedrohungsmodell passiver Mithörer. Dialog – querschnittlicher Datenschutz und erweiterte Bedrohungsanalyse.
+
+**Kern:** Nachweisen statt offenlegen. Vertrauliche Inhalte bleiben verschlüsselt außerhalb öffentlich lesbarer Historien. Auch Metadaten sind zu schützen.
+
+**Nutzen:** Vermeidung unnötiger Veröffentlichung von Identitäten, privaten Inhaltsreferenzen und Beziehungen zwischen Teilnehmern.
+
+**Offen:** On-Chain-Korrelation, DNS/SNI, IP-Adressen, Paketgrößen, Timing, bekannte Chiffrate, öffentliche Schlüsselverknüpfungen und Zugriffsmuster. Mögliche Maßnahmen sind verschlüsselte Metadaten, domänengetrennte Pseudonyme, Padding, geeignete Relay-Strategien und selektive Offenlegung. Zero Knowledge ist eine spätere Option, kein bereits umgesetzter Schutz.
+
+**Quelle:** [Bedrohungsmodell: passiver Mithörer](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/security/Bedrohungsmodell-passiver-Mithoerer.md).
+
+### IDEA-026 – Selbstbeschreibende Protokolle und reproduzierbare Testvektoren
+
+**Herkunft:** Repo – README, Testumgebungen, Testvektoren. Dialog – projektübergreifende Konformitätsanforderungen.
+
+**Kern:** Spezifikationen, Manifeste, Referenzcode und Testvektoren werden gemeinsam gepflegt. Langfristig sollen BCAFS-RFCs selbst als BCAFS-Objekte publiziert werden.
+
+**Nutzen:** Überprüfbare Spezifikationsversionen, interoperable Implementierungen, unabhängige Gegenproben und reproduzierbare Entwicklungsentscheidungen.
+
+**Offen:** Vertrauenswürdiger Bootstrap, versionierte Tests, unabhängige Implementierungen, negative Testfälle, Fuzzing, CI, nachvollziehbare Release-Signaturen und dokumentierte Sicherheitsannahmen. Ein bestandener lokaler Interpreter-Test beweist keine Sicherheit unter realen Netzwerkbedingungen.
+
+**Quellen:** [README](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/README.md), [Testumgebungen](https://github.com/Zwilla/BCAFS/tree/02461e3aed4a643eaefb16d62dab1c28721c797c/Testumgebungen), [Testvektoren](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Testvektoren.md).
+
+---
+
+## 9. Vorgeschlagene projektübergreifende Architektur
+
+Die folgenden Namen sind Arbeitsbezeichnungen, keine existierenden Standards oder bereits implementierten Module.
+
+```mermaid
+flowchart TD
+  A[BCAFS] --> I[Gemeinsame Protokollschnittstellen]
+  B[IoT / Geräte] --> I
+  C[KI-Agenten] --> I
+  D[Softwareverteilung] --> I
+  I --> R[Autorisierung und Recovery]
+  I --> H[History / Zustandsmodell]
+  I --> Q[Interest / Discovery]
+  I --> O[Objekt / Manifest / Speicher]
+  O --> S[Beweisarchiv / UHRP]
+  S -. optional .-> M[Storage-Markt / Prüfungen]
+  I -. optional .-> P[Zahlungsnachweise]
+  R --> K[Identität / Schlüssel / Delegation]
+  H --> K
+  Q --> K
+  O --> K
+  K --> N[BCA / IPv6-Authentisierung]
+  H --> V[Bitcoin-Verankerung / SPV / Status]
+  K --> V
+```
+
+BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport für sämtliche Anwendungen. BCAFS muss auch über alternative authentisierte Transporte verwendbar bleiben, wenn die jeweiligen Protokollregeln dies zulassen.
+
+### Modulgrenzen
+
+| Arbeitsbezeichnung | Verantwortlichkeit | Relevante Ideen |
+|---|---|---|
+| Identity | Identitäten, Delegation, Rotation, PQ-Migration | 007, 008, 010, 011 |
+| Signer | Lokale/Offline-Signaturen und sichere Aufträge | 009 |
+| Ledger State | Ereignisse, Zustandsketten, Replay, aktuelle Statusprüfung | 001, 002, 003, 005, 006 |
+| Recovery | Unabhängige Wiederherstellung und Zeitregeln | 012 |
+| Discovery | Flüchtige Interessen und Quellenfindung | 004, 016 |
+| Storage / Archive | Retention, Beweisarchive, Host-Erneuerung | 016, 027 |
+| Storage Market (optional) | Angebote, Aufbewahrungsverträge und Stichproben | 028, 029 |
+| Object Integrity | Content Addressing, Manifeste, Verschlüsselung, Komposition | 013, 014, 015, 025 |
+| Authorization | Rechte, Leases, Redelivery | 017, 018 |
+| Network Identity | BCA-gebundene Endpunkte und authentisierter Transport | 024 |
+| Privacy | Datenminimierung und Metadatenschutz über alle Module | 023 |
+| Settlement | Optionale Abrechnung und Gebührenfinanzierung | 019, 030 |
+| Conformance | Spezifikationen, Testvektoren und Gegenproben | 026 |
+
+## 10. Offene Sicherheits- und Architekturentscheidungen
+
+| ID | Entscheidung | Priorität | Betroffene Ideen |
+|---|---|---|---|
+| DEC-001 | Wie beweisen Clients den aktuellen Status und nicht nur historischen Einschluss? | P0 | 001, 005, 011 |
+| DEC-002 | Wie erkennen Clients fehlende Historieneinträge und widersprüchliche Indizes? | P0 | 001, 003 |
+| DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? | P0 | 001, 003, 012, 017 |
+| DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? | P0 | 010, 011 |
+| DEC-005 | Wie werden Root-, Owner-, Device-, Session- und Recovery-Schlüssel getrennt? | P0 | 007, 008, 012 |
+| DEC-006 | Welche Rechte und Formate gelten für BCA; welche Patentrechte sind zu klären? | P0 | 024 |
+| DEC-007 | Wie werden Reorganisationen und verschiedene Bestätigungstiefen verarbeitet? | P0 | 001, 005, 006 |
+| DEC-008 | Welche Inhalte und Metadaten dürfen öffentlich verankert werden? | P0 | 013, 014, 023 |
+| DEC-009 | Wie bleiben Off-Chain-Daten, historische Beweise und DEKs verfügbar? | P0 | 015, 016, 018, 027 |
+| DEC-010 | Wie wird die Recovery-Instanz selbst abgesichert und ersetzt? | P0 | 012 |
+| DEC-011 | Welche Missbrauchsabwehr benötigt das Interest Book? | P1 | 004 |
+| DEC-012 | Welche Anwendungsrechte sind wirklich widerrufbar? | P1 | 015, 017, 018 |
+| DEC-013 | Welche existierenden BRCs und Industriestandards werden unverändert verwendet? | P1 | alle |
+| DEC-014 | Welche gemeinsamen Request-, Zertifikats- und Manifestformate gelten? | P1 | 007, 009, 014 |
+| DEC-015 | Welches Archivformat und welche Freshness-/Vollständigkeitsnachweise gelten für Replay? | P0 | 001, 005, 027 |
+| DEC-016 | Wie werden Storage-Angebote, Vertrag, Challenge und Zahlung verbindlich gekoppelt? | P1 | 028, 029 |
+| DEC-017 | Wie werden tatsächliche Host-Unabhängigkeit, Retention und Wiederanlauf erprobt? | P1 | 016, 027, 029 |
+| DEC-018 | Welche Gebühren- und Ersetzungsregeln sind auf realen BSV-Knoten nachgewiesen? | P1 | 012, 030 |
+
+## 11. Empfohlene Reihenfolge der Weiterentwicklung
+
+### Phase A – Gemeinsame Sicherheitsgrundlagen
+
+- [ ] Stabile Identität und versionierte Zustände formal trennen.
+- [ ] Schlüsselrollen, Delegation, Widerruf und unabhängiges Recovery festlegen.
+- [ ] Verifikationsmodell für Header, Merkle-Beweis, aktuellen Status und vollständige Historie definieren.
+- [ ] PQ-Migrationsmodell einschließlich Schutz des Widerrufspfades entwerfen.
+- [ ] Bedrohungsmodell für aktive Angreifer, kompromittierte Clients und Metadaten ergänzen.
+- [ ] BCA-Nutzungsrechte und technische Spezifikation klären.
+- [ ] Archivpaket, eigene Kopie, Status- und Vollständigkeitsprüfung als Grundlage des Replay definieren.
+
+### Phase B – Interoperable Protokollbausteine
+
+- [ ] Generischen History-Book-Zustandsautomaten aus RFC-0300 abstrahieren.
+- [ ] Kanonische Formate, Domain Separation und Zustandsübergänge spezifizieren.
+- [ ] Reorg-, Recovery- und Konflikttests erstellen.
+- [ ] Offline-Signer-Schnittstelle und Geräte-/Sitzungszertifikate definieren.
+- [ ] Manifest-/Content-Addressing-Pipeline und RFC-0105-Speicherauflösung integrieren.
+- [ ] Archiv- und Host-Ausfall, Restore, Range-Requests und Locator-Testvektor prüfen.
+- [ ] Testnet-Läufe für History Book und Lease einschließlich Gebührenreserve und Pinning durchführen.
+- [ ] Testvektoren mit mindestens zwei unabhängigen Implementierungen gegenprüfen.
+
+### Phase C – Anwendungen
+
+- [ ] Interest Book mit abgesichertem Discovery-Protokoll prototypisieren.
+- [ ] Verifizierbare Softwareverteilung als Referenzanwendung entwerfen.
+- [ ] Lease- und Redelivery-Abläufe unter realistischen Netzwerkbedingungen testen.
+- [ ] Browser-Client und später FUSE-Integration prototypisieren.
+- [ ] Optionale Zahlungsintegration separat erproben.
+- [ ] Storage-Mempool, Stichproben und Gebührenfinanzierung getrennt prototypisieren; CPFP nicht voraussetzen.
+
+**Abnahmekriterium:** Ein Baustein wird erst als stabil bezeichnet, wenn Spezifikation, Sicherheitsannahmen, positive und negative Testvektoren, unabhängige Verifikation und bekannte Grenzen dokumentiert sind.
+
+## 12. Entwicklungsstand und Grenzen dieser Bestandsaufnahme
+
+- Das BCAFS-Repository bezeichnet sich als Alpha 0.1.
+- Manifest, Chunk-Format und Content Addressing werden im Repository als FINAL bezeichnet; eine Referenz-Chunk-Pipeline und Testvektoren existieren laut Projektstatus. FINAL bedeutet hier den Status des jeweiligen Projekts, keine unabhängige Zertifizierung.
+- RFC-0300 v0.4 berichtet 18/18 bestandene Interpreter-Tests für einen 620-Byte-Seiten-Output; M-01, M-02, Gebührenreserve und Archivierung sind im aktuellen Entwurf berücksichtigt. Testnet bleibt offen.
+- Für das Lease-Template berichtet der Projektstatus 18/18 bestandene Interpreter-Tests und ein 1.159-Byte-Script; Testnet-Prüfung war offen.
+- Browser, Kernel, PQ-Registrierung, BCA-Sitzungen und Header-Heartbeat sind überwiegend konzeptionell. P2P und Zero Knowledge sind für später vorgesehen.
+- Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
+- Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
+- Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
+- Prioritäten, Modulgrenzen, die 30 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+
+## 13. Pflege des Ideenkatalogs
+
+Neue Ideen sollen unabhängig von ihrem ursprünglichen Repository erfasst werden. Bestehende Ideen behalten ihre ID, auch wenn sie in einen RFC überführt oder verworfen werden.
+
+```markdown
+### IDEA-XXX – Titel
+
+- Status: entdeckt | in Prüfung | vorgeschlagen | übernommen | verworfen
+- Herkunft: Repo | Dialog | Miguel | weitere ausdrücklich belegte Urheber
+- Ursprung: Projekt, Unterhaltung (Datum), Dokument, Commit-SHA
+- Externe Grundlagen / Lizenz:
+- Abgrenzung: vorhandene Spezifikation | eigene Synthese | neuer Vorschlag
+- Priorität: P0 | P1 | P2
+- Kern:
+- Nutzen:
+- Abhängigkeiten:
+- Sicherheitsannahmen:
+- Offene Fragen:
+- Referenzimplementierung / Tests:
+- Entscheidung und Begründung:
+```
+
+## 14. Fazit
+
+Die größte projektübergreifende Chance besteht in der Kombination aus stabiler Identität, überprüfbarer Zustandsentwicklung, delegierten Rechten, Schlüsselrotation und unabhängiger Wiederherstellung. Das History Book liefert das Zustandsmodell, das Interest Book die flüchtige Discovery, Content Addressing die Datenintegrität und Bitcoin die Verankerung. BCA kann die Netzwerkidentität ergänzen. Beweisarchive, UHRP und ein optionaler Storage-Markt adressieren die langfristige Verfügbarkeit, ohne sie allein aus dem Mining abzuleiten. Zahlungen bleiben optional.
+
+BCAFS ist damit eine mögliche Referenzanwendung eines modularen Systems – nicht die notwendige Grenze seiner Architektur.
