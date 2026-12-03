@@ -24,7 +24,7 @@ const genPage = (signer, fields) => mk(signer, { chain_id: null, page_class: 'GE
 const gen0 = genPage('G', { book_id: null, page_number: 0, prev_page_hash: null, payload: { writers: [P.W], default_recovery_blocks: 200, default_recovery_authority: P.RA } })
 const BOOK = gen0.page_hash
 const genesis = [{ height: 100, carried_by: sha('tx genesis 0'), page_vout: 0, spends_output_of: null, page: gen0 }]
-const genX = (fields = {}) => genPage('W', { book_id: BOOK, page_number: 1, prev_page_hash: BOOK, payload: { writers: [P.W, P.X], default_recovery_blocks: 200, default_recovery_authority: P.RA }, ...fields })
+const genX = (fields = {}, signer = 'G') => genPage(signer, { book_id: BOOK, page_number: 1, prev_page_hash: BOOK, payload: { writers: [P.W, P.X], default_recovery_blocks: 200, default_recovery_authority: P.RA }, ...fields })
 
 // ---- chains: step = [signer, height, class, owner, payload, RA, R] ----
 function build (steps, tag) {
@@ -98,11 +98,59 @@ add('TV-0300-046', 'GENESIS-Seite innerhalb einer Objekt-Kette', { genesis: G, c
 add('TV-0300-047', 'CREATE_OBJECT mit chain_id ≠ null', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, chain_id: 'cd'.repeat(32) }) }) })
 add('TV-0300-048', 'erste Seite der Kette ist UPDATE_OBJECT statt CREATE_OBJECT', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, page_class: 'UPDATE_OBJECT', payload: { version_number: 1 } }) }) })
 
+// ---- P1b (Grok, Nachtrag P1b): page 0, CREATE, genesisAt, class fields, provisional rules ----
+const gx = (page, height = 100) => ({ height, carried_by: sha('tx genesis 1'), page_vout: 0, spends_output_of: `${G[0].carried_by}:0`, page })
+const withGen = page => [...G, gx(page)]
+add('TV-0300-050', 'Seite 0 mit spends_output_of ≠ null', { genesis: G, chain: at(main, 0, e => { e.spends_output_of = sha('tx funding') + ':0' }) })
+add('TV-0300-051', 'Seite 0 mit prev_page_hash ≠ null', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, prev_page_hash: 'ab'.repeat(32) }) }) })
+add('TV-0300-052', 'Seite 0 mit page_number 1', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, page_number: 1 }) }) })
+add('TV-0300-053', 'CREATE mit book_id eines anderen Buchs', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, book_id: 'ee'.repeat(32) }) }) })
+add('TV-0300-054', 'CREATE ohne bekanntes Buch (keine GENESIS)', { genesis: [], chain: main.slice(0, 1).map(clone) })
+add('TV-0300-055', 'spätere GENESIS von Writer W trägt X ein (vorläufig: nur Buch-Eigentümer, N2)', { genesis: withGen(genX({}, 'W')), chain: createX })
+add('TV-0300-056', 'spätere GENESIS von Fremdem X', { genesis: withGen(genX({}, 'X')), chain: createX })
+add('TV-0300-057', 'spätere GENESIS mit falscher book_id', { genesis: withGen(genX({ book_id: 'ee'.repeat(32) })), chain: createX })
+add('TV-0300-058', 'spätere GENESIS mit falscher Signatur', { genesis: withGen((() => { const g = genX(); g.actor_sig = signPage(K.X, g.page_hash); return g })()), chain: createX })
+add('TV-0300-059', 'spätere GENESIS mit falschem page_hash', { genesis: withGen((() => { const g = genX(); g.payload = { ...g.payload, default_recovery_blocks: 201 }; return g })()), chain: createX })
+add('TV-0300-060', 'spätere GENESIS mit Zahl 2^53', { genesis: withGen((() => { const g = genX(); g.payload = { ...g.payload, default_recovery_blocks: 2 ** 53 }; return g })()), chain: createX })
+add('TV-0300-061', 'spätere GENESIS mit version 2', { genesis: withGen(genX({ version: 2 })), chain: createX })
+add('TV-0300-062', 'Eintrag in der Genesis-Liste mit Klasse UPDATE_OBJECT', { genesis: withGen(genX({ page_class: 'UPDATE_OBJECT' })), chain: createX })
+add('TV-0300-063', 'CREATE ohne object_type', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, payload: {} }) }) })
+add('TV-0300-064', 'CREATE mit object_type socket', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, payload: { object_type: 'socket' } }) }) })
+add('TV-0300-065', 'CREATE mit owner ≠ actor (vorläufig)', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, owner: P.B }) }) })
+add('TV-0300-066', 'UPDATE ändert owner', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, owner: P.B }) }) })
+add('TV-0300-067', 'TRANSFER ohne new_owner', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, payload: {} }) }) })
+add('TV-0300-068', 'RECOVERY ohne new_owner', { genesis: G, chain: at(rec, 2, e => { e.page = resign('RA', { ...e.page, payload: {} }) }) })
+add('TV-0300-069', 'RECOVERY mit owner ≠ new_owner', { genesis: G, chain: at(rec, 2, e => { e.page = resign('RA', { ...e.page, owner: P.RA }) }) })
+add('TV-0300-070', 'DELETE ändert owner', { genesis: G, chain: at(main, 4, e => { e.page = resign('B', { ...e.page, owner: P.C }) }) })
+add('TV-0300-071', 'DELETE nur mit recovery_authority', { genesis: G, chain: at(main, 4, e => { e.page = resign('B', { ...e.page, recovery_authority: P.RA }) }) })
+add('TV-0300-072', 'DELETE nur mit recovery_deadline', { genesis: G, chain: at(main, 4, e => { e.page = resign('B', { ...e.page, recovery_deadline: 400 }) }) })
+add('TV-0300-073', 'UPDATE ohne recovery_authority (vorläufig, N4)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: null }) }) })
+add('TV-0300-074', 'UPDATE ohne recovery_deadline (vorläufig, N4)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: null }) }) })
+add('TV-0300-075', 'UPDATE mit recovery_deadline 0 (vorläufig, N4)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: 0 }) }) })
+add('TV-0300-076', 'UPDATE mit recovery_deadline 500000000 (vorläufig, N4)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: 500000000 }) }) })
+add('TV-0300-077', 'UPDATE ohne beide Recovery-Felder (vorläufig, N4)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: null, recovery_deadline: null }) }) })
+add('TV-0300-078', 'GRANT_ACCESS (Felder nicht festgelegt)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'GRANT_ACCESS', payload: {} }) }) })
+add('TV-0300-079', 'actor_sig mit 128 Zeichen (ohne recovery_id)', { genesis: G, chain: at(main, 1, e => { e.page.actor_sig = e.page.actor_sig.slice(0, 128) }) })
+add('TV-0300-080', 'actor_sig in Großbuchstaben (RFC-0100: lowercase Hex)', { genesis: G, chain: at(main, 1, e => { e.page.actor_sig = e.page.actor_sig.toUpperCase() }) })
+add('TV-0300-081', 'RECOVERY nach DELETE_OBJECT', { genesis: G, chain: [...main.map(clone), { height: 400, carried_by: sha('tx rec after delete'), page_vout: 0, spends_output_of: `${main[4].carried_by}:0`,
+  page: mk('RA', { book_id: BOOK, chain_id: main[0].page.page_hash, page_class: 'RECOVERY', page_number: 5, prev_page_hash: main[4].page.page_hash, actor: P.RA, owner: P.C, payload: { new_owner: P.C }, recovery_authority: P.RA, recovery_deadline: 600 }) }] })
+add('TV-0300-082', 'Wahrheitswert im Seitenobjekt (§6.1)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, payload: { version_number: 1, draft: true } }) }) })
+add('TV-0300-083', 'zweite CREATE_OBJECT-Seite mitten in der Kette (N1)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'CREATE_OBJECT', payload: { object_type: 'file' } }) }) })
+
+add('TV-0300-084', 'CREATE mit book_id null, kein Buch bekannt', { genesis: [], chain: at(main, 0, e => { e.page = resign('W', { ...e.page, book_id: null }) }) })
+add('TV-0300-085', 'recovery_deadline als Zeichenkette "300"', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: '300' }) }) })
+add('TV-0300-086', 'CREATE mit payload null', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, payload: null }) }) })
+add('TV-0300-087', 'TRANSFER mit payload null', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, payload: null }) }) })
+
 let pass = 0
 const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '012': 'RECOVERY_TOO_EARLY', '013': 'RECOVERY_TOO_EARLY', '020': 'PREV_HASH', '021': 'PAGE_HASH',
   '022': 'SIGNATURE', '023': 'SIGNATURE', '024': 'SIGNATURE', '025': 'NOT_AUTHORIZED', '026': 'NOT_WRITER', '027': 'NOT_WRITER', '029': 'NOT_AUTHORIZED', '030': 'NOT_AUTHORIZED',
   '031': 'ENDED', '032': 'VERSION', '033': 'FIELDS', '034': 'FIELDS', '035': 'FIELDS', '036': 'FIELDS', '037': 'FIELDS', '038': 'PAGE_NUMBER', '039': 'OUTPUT_BINDING',
-  '040': 'OUTPUT_BINDING', '041': 'CHAIN_ID', '042': 'BOOK', '043': 'BOOK', '044': 'NOT_WRITER', '045': 'FIELDS', '046': 'FIELDS', '047': 'CHAIN_ID', '048': 'CHAIN_ID' }
+  '040': 'OUTPUT_BINDING', '041': 'CHAIN_ID', '042': 'BOOK', '043': 'BOOK', '044': 'NOT_WRITER', '045': 'FIELDS', '046': 'FIELDS', '047': 'CHAIN_ID', '048': 'CHAIN_ID',
+  '050': 'OUTPUT_BINDING', '051': 'PREV_HASH', '052': 'PAGE_NUMBER', '053': 'BOOK', '054': 'BOOK', '055': 'NOT_WRITER', '056': 'NOT_WRITER', '057': 'NOT_WRITER',
+  '058': 'NOT_WRITER', '059': 'NOT_WRITER', '060': 'NOT_WRITER', '061': 'NOT_WRITER', '062': 'NOT_WRITER', '063': 'FIELDS', '064': 'FIELDS', '065': 'FIELDS', '066': 'FIELDS',
+  '067': 'FIELDS', '068': 'FIELDS', '069': 'FIELDS', '070': 'FIELDS', '071': 'FIELDS', '072': 'FIELDS', '073': 'FIELDS', '074': 'FIELDS', '075': 'FIELDS', '076': 'FIELDS',
+  '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS' }
 for (const c of cases) {
   c.expected = replay(clone(c.input))
   const got = c.expected.valid ? 'valid' : c.expected.reason

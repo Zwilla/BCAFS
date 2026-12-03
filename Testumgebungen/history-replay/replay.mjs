@@ -7,25 +7,38 @@
 // Output: valid   { valid: true,  state, warnings }
 //         invalid { valid: false, failed_at, reason, state, warnings }
 //         state = { owner, ended, last_page_hash, page_count } after the last valid page (null before page 0).
-// Check order is fixed (RFC-0300 §10.1, "Ergebnis und Fehlercodes"). Every check line carries a
+// Check order is fixed (Testvektoren-RFC-0300.md §4). Every sub-condition stands on its own line with a
 // "CHECK:<name>" marker; mutate.mjs disables them one by one (mutation probe, criterion A2).
+// PROVISIONAL rules (Grok's recommendations, not yet confirmed by Michael): later GENESIS only by the book
+// owner (N2); RA and R mandatory on every page except DELETE_OBJECT (N4); CREATE_OBJECT owner == actor.
 import { pageHash, verifyPage } from './page.mjs'
 
 const CLASSES = ['GENESIS', 'CREATE_OBJECT', 'UPDATE_OBJECT', 'TRANSFER_OBJECT', 'GRANT_ACCESS', 'REVOKE_ACCESS', 'DELETE_OBJECT', 'RECOVERY']
-const hasKeys = (o, keys) => o !== null && typeof o === 'object' && keys.every(k => k in o)
-export const numbersOk = v => typeof v === 'number' ? Number.isSafeInteger(v)
-  : (v !== null && typeof v === 'object') ? Object.values(v).every(numbersOk) : true
+const OBJECT_TYPES = ['file', 'directory', 'link']
+const has = (o, k) => o !== null && typeof o === 'object' && k in o
+// §6.1: only integers with |v| < 2^53, strings, null, arrays and objects; no fractions, no true/false
+export const valuesOk = v => typeof v === 'boolean' ? false : typeof v === 'number' ? Number.isSafeInteger(v)
+  : (v !== null && typeof v === 'object') ? Object.values(v).every(valuesOk) : true
 
-// §10.3: genesis state after all GENESIS pages confirmed up to block h. The first GENESIS page (book_id null)
-// founds the book; a later one counts only with chain_id null, the same book_id and an actor who is a writer.
+// §10.3: genesis state after all GENESIS entries confirmed up to block h, in the given order.
+// The first valid GENESIS page (book_id null) founds the book; a later one counts only with the same book_id
+// and signed by the owner of the last valid GENESIS page (provisional, N2). Invalid entries are ignored.
 export function genesisAt (genesis, h) {
-  let writers = null; let bookId = null
+  let writers = null; let bookId = null; let bookOwner = null
   for (const e of genesis) {
     const p = e.page
-    if (e.height > h || !numbersOk(p) || p.version !== 1 || p.page_class !== 'GENESIS' || p.chain_id !== null) continue
-    if (pageHash(p) !== p.page_hash || !verifyPage(p.actor, p.page_hash, p.actor_sig)) continue
-    if (bookId === null) { if (p.book_id !== null) continue; bookId = p.page_hash } else if (p.book_id !== bookId || !writers.includes(p.actor)) continue
-    writers = p.payload.writers
+    if (e.height > h) continue                                                       // CHECK:G_HEIGHT
+    if (!valuesOk(p)) continue                                                       // CHECK:G_VALUES
+    if (p.version !== 1) continue                                                    // CHECK:G_VERSION
+    if (p.page_class !== 'GENESIS') continue                                         // CHECK:G_CLASS
+    if (p.chain_id !== null) continue                                                // CHECK:G_CHAIN_ID
+    if (pageHash(p) !== p.page_hash) continue                                        // CHECK:G_PAGE_HASH
+    if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) continue                     // CHECK:G_SIGNATURE
+    if (bookId === null && p.book_id !== null) continue                              // CHECK:G_FIRST_BOOK
+    if (bookId !== null && p.book_id !== bookId) continue                            // CHECK:G_LATER_BOOK
+    if (bookId !== null && p.actor !== bookOwner) continue                           // CHECK:G_LATER_OWNER
+    if (bookId === null) bookId = p.page_hash
+    writers = p.payload.writers; bookOwner = p.owner
   }
   return { writers, bookId }
 }
@@ -33,41 +46,61 @@ export function genesisAt (genesis, h) {
 export function replay ({ genesis, chain }) {
   let state = null; let prev = null; let prevEntry = null; const warnings = []
   for (let i = 0; i < chain.length; i++) {
-    const e = chain[i]; const p = e.page; const h = e.height
+    const e = chain[i]; const p = e.page; const h = e.height; const cls = p.page_class; const pl = p.payload
     const fail = reason => ({ valid: false, failed_at: i, reason, state, warnings })
-    if (p.version !== 1) return fail('VERSION')                                                   // CHECK:VERSION
-    if (!CLASSES.includes(p.page_class) || p.page_class === 'GENESIS') return fail('FIELDS')        // CHECK:FIELDS_CLASS
-    if (!numbersOk(p)) return fail('FIELDS')                                                       // CHECK:FIELDS_NUMBER
-    const binding = i === 0 ? null : `${prevEntry.carried_by}:${prevEntry.page_vout}`
-    if (e.spends_output_of !== binding) return fail('OUTPUT_BINDING')                              // CHECK:OUTPUT_BINDING
-    if (p.prev_page_hash !== (prev ? prev.page_hash : null)) return fail('PREV_HASH')              // CHECK:PREV_HASH
-    if (p.page_number !== (prev ? prev.page_number + 1 : 0)) return fail('PAGE_NUMBER')            // CHECK:PAGE_NUMBER
-    if (i === 0 && (p.page_class !== 'CREATE_OBJECT' || p.chain_id !== null)) return fail('CHAIN_ID') // CHECK:CHAIN_ID_FIRST
-    if (i > 0 && p.chain_id !== chain[0].page.page_hash) return fail('CHAIN_ID')                   // CHECK:CHAIN_ID
-    if (i > 0 && p.book_id !== prev.book_id) return fail('BOOK')                                   // CHECK:BOOK
-    if (pageHash(p) !== p.page_hash) return fail('PAGE_HASH')                                      // CHECK:PAGE_HASH
-    if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) return fail('SIGNATURE')                    // CHECK:SIGNATURE
-    if (p.page_class === 'CREATE_OBJECT') {
+    if (p.version !== 1) return fail('VERSION')                                                    // CHECK:VERSION
+    if (!CLASSES.includes(cls)) return fail('FIELDS')                                               // CHECK:CLASS_UNKNOWN
+    if (cls === 'GENESIS') return fail('FIELDS')                                                    // CHECK:CLASS_GENESIS
+    if (i > 0 && cls === 'CREATE_OBJECT') return fail('FIELDS')                                     // CHECK:CLASS_CREATE_LATE
+    if (!valuesOk(p)) return fail('FIELDS')                                                         // CHECK:VALUES
+    if (i === 0 && e.spends_output_of !== null) return fail('OUTPUT_BINDING')                       // CHECK:BINDING_FIRST
+    if (i > 0 && e.spends_output_of !== `${prevEntry.carried_by}:${prevEntry.page_vout}`) return fail('OUTPUT_BINDING') // CHECK:BINDING
+    if (state?.ended) return fail('ENDED')                                                          // CHECK:ENDED
+    if (i === 0 && p.prev_page_hash !== null) return fail('PREV_HASH')                              // CHECK:PREV_FIRST
+    if (i > 0 && p.prev_page_hash !== prev.page_hash) return fail('PREV_HASH')                      // CHECK:PREV
+    if (i === 0 && p.page_number !== 0) return fail('PAGE_NUMBER')                                  // CHECK:NUMBER_FIRST
+    if (i > 0 && p.page_number !== prev.page_number + 1) return fail('PAGE_NUMBER')                 // CHECK:NUMBER
+    if (i === 0 && cls !== 'CREATE_OBJECT') return fail('CHAIN_ID')                                 // CHECK:CHAIN_FIRST_CLASS
+    if (i === 0 && p.chain_id !== null) return fail('CHAIN_ID')                                     // CHECK:CHAIN_FIRST_NULL
+    if (i > 0 && p.chain_id !== chain[0].page.page_hash) return fail('CHAIN_ID')                    // CHECK:CHAIN_ID
+    if (i > 0 && p.book_id !== prev.book_id) return fail('BOOK')                                    // CHECK:BOOK
+    if (pageHash(p) !== p.page_hash) return fail('PAGE_HASH')                                       // CHECK:PAGE_HASH
+    if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) return fail('SIGNATURE')                     // CHECK:SIGNATURE
+    if (cls === 'CREATE_OBJECT') {
       const g = genesisAt(genesis, h - 1)
-      if (!g.writers || p.book_id !== g.bookId) return fail('BOOK')                                // CHECK:BOOK_GENESIS
-      if (!g.writers.includes(p.actor)) return fail('NOT_WRITER')                                  // CHECK:NOT_WRITER
-    } else if (p.page_class === 'RECOVERY') {
-      if (p.actor !== prev.recovery_authority) return fail('NOT_AUTHORIZED')                       // CHECK:RECOVERY_ACTOR
-      if (prev.recovery_deadline === null || !(h > prev.recovery_deadline)) return fail('RECOVERY_TOO_EARLY') // CHECK:RECOVERY_HEIGHT
-    } else if (p.actor !== state.owner) return fail('NOT_AUTHORIZED')                              // CHECK:NOT_OWNER
-    const pl = p.payload
-    const fieldsOk = {
-      CREATE_OBJECT: () => hasKeys(pl, ['object_type']) && ['file', 'directory', 'link'].includes(pl.object_type),
-      UPDATE_OBJECT: () => hasKeys(pl, ['version_number']) && p.owner === state.owner,
-      TRANSFER_OBJECT: () => hasKeys(pl, ['new_owner']) && p.owner === pl.new_owner,
-      RECOVERY: () => hasKeys(pl, ['new_owner']) && p.owner === pl.new_owner,
-      DELETE_OBJECT: () => p.owner === state.owner && p.recovery_authority === null && p.recovery_deadline === null,
-      GRANT_ACCESS: () => false, REVOKE_ACCESS: () => false     // fields not yet fixed (RFC-0001 §4.7.1)
-    }[p.page_class]
-    if (!fieldsOk()) return fail('FIELDS')                                                         // CHECK:FIELDS
-    if (state?.ended) return fail('ENDED')                                                         // CHECK:ENDED
+      if (g.bookId === null) return fail('BOOK')                                                    // CHECK:BOOK_MISSING
+      if (p.book_id !== g.bookId) return fail('BOOK')                                               // CHECK:BOOK_GENESIS
+      if (!g.writers.includes(p.actor)) return fail('NOT_WRITER')                                   // CHECK:NOT_WRITER
+    } else if (cls === 'RECOVERY') {
+      if (p.actor !== prev.recovery_authority) return fail('NOT_AUTHORIZED')                        // CHECK:RECOVERY_ACTOR
+      if (prev.recovery_deadline === null) return fail('RECOVERY_TOO_EARLY')                        // CHECK:RECOVERY_NO_R
+      if (!(h > prev.recovery_deadline)) return fail('RECOVERY_TOO_EARLY')                          // CHECK:RECOVERY_HEIGHT
+    } else if (p.actor !== state.owner) return fail('NOT_AUTHORIZED')                               // CHECK:NOT_OWNER
+    // class fields (§7) and owner after the page
+    if (cls === 'GRANT_ACCESS' || cls === 'REVOKE_ACCESS') return fail('UNSUPPORTED')               // CHECK:UNSUPPORTED
+    if (cls !== 'DELETE_OBJECT') {
+      if (typeof p.recovery_authority !== 'string') return fail('FIELDS')                           // CHECK:F_RA
+      if (!Number.isInteger(p.recovery_deadline)) return fail('FIELDS')                             // CHECK:F_R
+      if (p.recovery_deadline < 1) return fail('FIELDS')                                            // CHECK:F_R_MIN
+      if (p.recovery_deadline >= 500000000) return fail('FIELDS')                                   // CHECK:F_R_MAX
+    }
+    if (cls === 'CREATE_OBJECT') {
+      if (!has(pl, 'object_type')) return fail('FIELDS')                                            // CHECK:F_CREATE_TYPE
+      if (!OBJECT_TYPES.includes(pl.object_type)) return fail('FIELDS')                             // CHECK:F_CREATE_TYPE_VALUE
+      if (p.owner !== p.actor) return fail('FIELDS')                                                // CHECK:F_CREATE_OWNER
+    } else if (cls === 'UPDATE_OBJECT') {
+      if (!has(pl, 'version_number')) return fail('FIELDS')                                         // CHECK:F_UPDATE_VERSION
+      if (p.owner !== state.owner) return fail('FIELDS')                                            // CHECK:F_UPDATE_OWNER
+    } else if (cls === 'TRANSFER_OBJECT' || cls === 'RECOVERY') {
+      if (!has(pl, 'new_owner')) return fail('FIELDS')                                              // CHECK:F_NEW_OWNER
+      if (p.owner !== pl.new_owner) return fail('FIELDS')                                           // CHECK:F_NEW_OWNER_SET
+    } else if (cls === 'DELETE_OBJECT') {
+      if (p.owner !== state.owner) return fail('FIELDS')                                            // CHECK:F_DELETE_OWNER
+      if (p.recovery_authority !== null) return fail('FIELDS')                                      // CHECK:F_DELETE_RA
+      if (p.recovery_deadline !== null) return fail('FIELDS')                                       // CHECK:F_DELETE_R
+    }
     if (prev && prev.recovery_deadline !== null && p.recovery_deadline !== null && p.recovery_deadline < prev.recovery_deadline) warnings.push({ at: i, warning: 'R_DECREASE' })
-    state = { owner: p.owner, ended: p.page_class === 'DELETE_OBJECT', last_page_hash: p.page_hash, page_count: i + 1 }
+    state = { owner: p.owner, ended: cls === 'DELETE_OBJECT', last_page_hash: p.page_hash, page_count: i + 1 }
     prev = p; prevEntry = e
   }
   return { valid: true, state, warnings }

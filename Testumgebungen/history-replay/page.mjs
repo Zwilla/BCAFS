@@ -1,11 +1,13 @@
 // page.mjs — page_hash and actor_sig for RFC-0300 §6.2.
 //   page_hash = SHA-256("BCAFS history page v1" || JCS(page without page_hash and actor_sig))
-//   actor_sig = 65-byte compact r || s || recovery_id over page_hash (RFC-0100 §9), low-S, RFC 6979 (deterministic)
+//   actor_sig = 65-byte compact r || s || recovery_id over the 32-byte page_hash itself (no further hashing),
+//               lowercase hex (RFC-0100 §9); created here with RFC 6979 nonces and low s (deterministic).
+// Check lines carry "CHECK:<name>" markers for mutate.mjs.
 import { createHash } from 'node:crypto'
 import { ECDSA, BigNumber, PublicKey, Signature } from '@bsv/sdk'
 
 export const DOMAIN = 'BCAFS history page v1'
-// JCS (RFC 8785) for the subset used here: objects with ASCII keys, arrays, strings, integers, null
+// JCS (RFC 8785) for the subset used here: objects with ASCII keys, arrays, strings, safe integers, null
 export function jcs (v) {
   if (v === null || typeof v !== 'object') {
     if (typeof v === 'number' && !Number.isSafeInteger(v)) throw new Error('only integers allowed')
@@ -25,12 +27,14 @@ export function signPage (priv, hashHex) {
   return s.r.toHex(32) + s.s.toHex(32) + rec.toString(16).padStart(2, '0')
 }
 export function verifyPage (pubHex, hashHex, sigHex) {
-  if (!/^[0-9a-f]{130}$/.test(sigHex ?? '')) return false
+  if (typeof sigHex !== 'string' || !/^[0-9a-f]{130}$/.test(sigHex)) return false                 // CHECK:SIG_FORMAT
   try {
     const sig = new Signature(new BigNumber(sigHex.slice(0, 64), 16), new BigNumber(sigHex.slice(64, 128), 16))
     const h = new BigNumber(hashHex, 16); const pub = PublicKey.fromString(pubHex)
     const rec = parseInt(sigHex.slice(128), 16)
-    if (rec > 3 || !ECDSA.verify(h, sig, pub)) return false
-    return sig.RecoverPublicKey(rec, h).toString() === pub.toString()   // recovery_id must match (RFC-0100 §9)
+    if (rec > 3) return false                                                                       // CHECK:SIG_REC_RANGE
+    if (!ECDSA.verify(h, sig, pub)) return false                                                    // CHECK:SIG_ECDSA
+    if (sig.RecoverPublicKey(rec, h).toString() !== pub.toString()) return false                    // CHECK:SIG_RECOVER
+    return true
   } catch { return false }
 }
