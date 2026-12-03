@@ -9,8 +9,9 @@
 //         state = { owner, ended, last_page_hash, page_count } after the last valid page (null before page 0).
 // Check order is fixed (Testvektoren-RFC-0300.md §4). Every sub-condition stands on its own line with a
 // "CHECK:<name>" marker; mutate.mjs disables them one by one (mutation probe, criterion A2).
-// PROVISIONAL rules (Grok's recommendations, not yet confirmed by Michael): later GENESIS only by the book
-// owner (N2); RA and R mandatory on every page except DELETE_OBJECT (N4); CREATE_OBJECT owner == actor.
+// Rules decided by Michael (3 December 2026): the first GENESIS page carries book_id null (else FIELDS, reported
+// with failed_in "genesis"); later GENESIS only by the book owner; RA and R mandatory on every page except
+// DELETE_OBJECT; CREATE_OBJECT owner == actor; permissions are never delegated implicitly.
 import { pageHash, verifyPage } from './page.mjs'
 
 const CLASSES = ['GENESIS', 'CREATE_OBJECT', 'UPDATE_OBJECT', 'TRANSFER_OBJECT', 'GRANT_ACCESS', 'REVOKE_ACCESS', 'DELETE_OBJECT', 'RECOVERY']
@@ -21,11 +22,13 @@ export const valuesOk = v => typeof v === 'boolean' ? false : typeof v === 'numb
   : (v !== null && typeof v === 'object') ? Object.values(v).every(valuesOk) : true
 
 // §10.3: genesis state after all GENESIS entries confirmed up to block h, in the given order.
-// The first valid GENESIS page (book_id null) founds the book; a later one counts only with the same book_id
-// and signed by the owner of the last valid GENESIS page (provisional, N2). Invalid entries are ignored.
+// The first valid GENESIS page founds the book; its book_id must be present and null, otherwise the book is
+// invalid (error FIELDS at that genesis entry). A later one counts only with the same book_id and signed by the
+// owner of the last valid GENESIS page. Other invalid entries are ignored.
 export function genesisAt (genesis, h) {
   let writers = null; let bookId = null; let bookOwner = null
-  for (const e of genesis) {
+  for (let gi = 0; gi < genesis.length; gi++) {
+    const e = genesis[gi]
     const p = e.page
     if (e.height > h) continue                                                       // CHECK:G_HEIGHT
     if (!valuesOk(p)) continue                                                       // CHECK:G_VALUES
@@ -34,7 +37,7 @@ export function genesisAt (genesis, h) {
     if (p.chain_id !== null) continue                                                // CHECK:G_CHAIN_ID
     if (pageHash(p) !== p.page_hash) continue                                        // CHECK:G_PAGE_HASH
     if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) continue                     // CHECK:G_SIGNATURE
-    if (bookId === null && p.book_id !== null) continue                              // CHECK:G_FIRST_BOOK
+    if (bookId === null && p.book_id !== null) return { error: { at: gi, reason: 'FIELDS' } } // CHECK:G_FIRST_BOOK
     if (bookId !== null && p.book_id !== bookId) continue                            // CHECK:G_LATER_BOOK
     if (bookId !== null && p.actor !== bookOwner) continue                           // CHECK:G_LATER_OWNER
     if (bookId === null) bookId = p.page_hash
@@ -68,6 +71,7 @@ export function replay ({ genesis, chain }) {
     if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) return fail('SIGNATURE')                     // CHECK:SIGNATURE
     if (cls === 'CREATE_OBJECT') {
       const g = genesisAt(genesis, h - 1)
+      if (g.error) return { valid: false, failed_in: 'genesis', failed_at: g.error.at, reason: g.error.reason, state, warnings }
       if (g.bookId === null) return fail('BOOK')                                                    // CHECK:BOOK_MISSING
       if (p.book_id !== g.bookId) return fail('BOOK')                                               // CHECK:BOOK_GENESIS
       if (!g.writers.includes(p.actor)) return fail('NOT_WRITER')                                   // CHECK:NOT_WRITER

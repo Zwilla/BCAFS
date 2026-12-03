@@ -31,8 +31,8 @@ eintrag = { height, carried_by, page_vout, spends_output_of, page }
 
 - `carried_by`: txid der Transaktion, die die Seite trägt; `page_vout`: Index ihres Seiten-Outputs.
 - `spends_output_of`: `"txid:vout"` des Seiten-Outputs der Vorgängerin; bei der `CREATE_OBJECT`-Seite `null`. So ist die Output-Bindung (§10.2) **ohne Netz** prüfbar. Die txids sind modelliert; an echten Transaktionen prüft sie `archive-beef/archive_verify.mjs` Schritt 4.
-- Ergebnis (RFC-0300 §10.1): gültig `{valid: true, state, warnings}`, ungültig `{valid: false, failed_at, reason, state, warnings}`, `state = {owner, ended, last_page_hash, page_count}` nach der letzten gültigen Seite, davor `null`. `failed_at` ist die Position in der Kette (ab 0).
-- `genesis` wird in der gegebenen Reihenfolge gelesen; ungültige Einträge werden übergangen.
+- Ergebnis (RFC-0300 §10.1): gültig `{valid: true, state, warnings}`, ungültig `{valid: false, failed_at, reason, state, warnings}`, `state = {owner, ended, last_page_hash, page_count}` nach der letzten gültigen Seite, davor `null`. `failed_at` ist die Position in der Kette (ab 0). Ist die erste GENESIS-Seite ungültig (`book_id` fehlt oder ≠ `null`), trägt das Ergebnis zusätzlich `failed_in: "genesis"`, und `failed_at` ist die Position in `genesis`.
+- `genesis` wird in der gegebenen Reihenfolge gelesen; ungültige Einträge werden übergangen, außer eine sonst gültige erste GENESIS-Seite mit falschem `book_id` (Buch ungültig).
 
 ---
 
@@ -58,6 +58,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `BOOK` | `BOOK` (Folgeseite ≠ Vorgängerin) |
 | `PAGE_HASH` | `PAGE_HASH` |
 | `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
+| `FIELDS` mit `failed_in: "genesis"` | `G_FIRST_BOOK` (nur bei CREATE: erste sonst gültige GENESIS-Seite ohne `book_id` = `null`) |
 | `BOOK` | `BOOK_MISSING` (kein Buch in `genesis_at(h − 1)`), `BOOK_GENESIS` (CREATE-`book_id` ≠ Buch) |
 | `NOT_WRITER` | `NOT_WRITER` |
 | `NOT_AUTHORIZED` | `RECOVERY_ACTOR` (≠ `vorige.recovery_authority`) |
@@ -67,7 +68,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `FIELDS` | `F_RA`, `F_R`, `F_R_MIN`, `F_R_MAX` (außer DELETE: `recovery_authority` Zeichenkette, `1 <= R < 500 000 000`); CREATE `F_CREATE_TYPE`, `F_CREATE_TYPE_VALUE`, `F_CREATE_OWNER`; UPDATE `F_UPDATE_VERSION`, `F_UPDATE_OWNER`; TRANSFER/RECOVERY `F_NEW_OWNER`, `F_NEW_OWNER_SET`; DELETE `F_DELETE_OWNER`, `F_DELETE_RA`, `F_DELETE_R` |
 | Warnung `R_DECREASE` | `recovery_deadline` kleiner als bei der Vorgängerin |
 
-`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_FIRST_BOOK` (erste mit `book_id` ≠ `null`), `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer).
+`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer). `G_FIRST_BOOK` übergeht nicht, sondern macht das Buch ungültig (siehe oben).
 
 ---
 
@@ -80,27 +81,26 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Signaturdigest = `page_hash` selbst | §6.2 | 001–003 gültig; 024 abgelehnt |
 | `recovery_id` führt auf `actor` (auch 4 abgelehnt); lowercase Hex | §6.2, RFC-0100 §9 | 023, 079, 080, 089 |
 | hohes `s` wird **akzeptiert** (niedriges `s` nur empfohlen) | §6.2 | 088 (gültig) |
-| `book_id` der ersten GENESIS-Seite `null` | §6.1 | 001; 043, 084 |
+| `book_id` der ersten GENESIS-Seite `null` | §6.1, §10.3 | 001; 043, 090 |
 | `chain_id` jeder GENESIS-Seite `null` | §6.1 | 044 |
 | nur ganze Zahlen unter 2^53 | §6.1 | 036, 037, 060; Wahrheitswerte 082 |
 | `page_number` geprüft | §10.1 | 038, 052 |
 | Recovery frühestens bei `R + 1` | §10.1 | 013 (`R − 1`), 012 (`R`), 011 (`R + 1`, gültig) |
 
-**Vorläufig, bis Michael bestätigt** (Empfehlungen von Grok, Nachtrag P1b; nach §15 „Vektor gewinnt" gelten sie bis dahin):
+**Beschlossen** (Michael Z. (Zwilla), 3. Dezember 2026, auf Empfehlung von Grok; Nachtrag P1c):
 
-| Regel | Vektor |
-|---|---|
-| **N1:** `CREATE_OBJECT` nur als Seite 0, sonst `FIELDS` | 083 |
-| **N2:** Eine spätere GENESIS-Seite zählt nur, wenn der **Eigentümer** der zuletzt gültigen GENESIS-Seite sie signiert (RFC-0300 §7: „Buch-Eigentümer"), nicht ein Writer | 027, 028 (von `G`); abgelehnt 055 (Writer), 056 (Fremder), 057–062 |
-| **N4:** Außer bei `DELETE_OBJECT` sind `recovery_authority` und `recovery_deadline` Pflicht, `1 <= R < 500 000 000` (wie `script-lib.mjs:86`) | 073–077, 085 |
-| CREATE: `owner` = `actor` | 065 |
-| `GRANT_ACCESS`, `REVOKE_ACCESS` ergeben `UNSUPPORTED` | 078 |
+| Regel | RFC | Vektor |
+|---|---|---|
+| Erste GENESIS-Seite: `book_id` vorhanden und `null`, sonst ist das Buch ungültig: `FIELDS` mit `failed_in: "genesis"`, `failed_at` = Position in der Genesis-Liste | §10.1, §10.3 | 043 |
+| **N1:** `CREATE_OBJECT` nur als Seite 0, sonst `FIELDS` | §7 | 083 |
+| **N2:** Eine spätere GENESIS-Seite zählt nur, wenn der **Eigentümer** der zuletzt gültigen GENESIS-Seite sie signiert, nicht ein Writer; Rechte werden nie implizit weiterdelegiert | §7, §10.3 | 027, 028 (von `G`); abgelehnt 055 (Writer), 056 (Fremder), 057–062 |
+| **N4:** Außer bei `DELETE_OBJECT` sind `recovery_authority` und `recovery_deadline` Pflicht, `1 <= R < 500 000 000` (wie `script-lib.mjs:86`); `DELETE_OBJECT` trägt für beide `null` | §7 | 073–077, 085 |
+| Eigentümer nach der Seite: UPDATE und DELETE unverändert, TRANSFER und RECOVERY `owner` = `payload.new_owner`; CREATE verlangt `owner` = `actor` | §7 | 065 und die Folgezustände in 010, 011 |
+| Kein Code `NO_RECOVERY`: Ohne Recovery-Konfiguration ist eine nicht beendete Kette nicht gültig (N4), nach DELETE gilt `ENDED` | §7 | 031, 081 (`ENDED`), 073–077 |
+| Der Output von `DELETE_OBJECT` ist der Tombstone `OP_FALSE OP_RETURN <page_hash>`, Wert 0 sat | §8 | `archive_verify.mjs` (Archiv mit DELETE) |
+| `GRANT_ACCESS`, `REVOKE_ACCESS` ergeben `UNSUPPORTED` | §10.1 | 078 |
 
-**Noch offen, Fragen an Michael** (vorläufig in den Vektoren so umgesetzt):
-1. Eigentümer nach der Seite: UPDATE und DELETE unverändert, TRANSFER und RECOVERY `owner` = `payload.new_owner`.
-2. DELETE trägt keine Recovery-Felder (§7: kein Recovery-Zweig).
-3. `object_type` ∈ {`file`, `directory`, `link`}; `version_number` ohne Monotonie-Prüfung.
-4. RECOVERY nach einer Seite ohne `recovery_deadline`: Seit N4 nicht mehr erreichbar (jede Seite außer DELETE trägt `R`, nach DELETE gilt `ENDED`); der Code `NO_RECOVERY` ist daher nicht eingeführt.
+**Noch offen** (in den Vektoren so umgesetzt): `object_type` ∈ {`file`, `directory`, `link`}; `version_number` ohne Monotonie-Prüfung.
 
 ---
 
@@ -124,13 +124,14 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 038, 052 | `page_number` springt; Seite 0 mit `page_number` 1 | `PAGE_NUMBER` |
 | 039, 040, 050 | fremder Output; falscher `vout`; Seite 0 mit `spends_output_of` | `OUTPUT_BINDING` |
 | 041, 047, 048 | falsche `chain_id`; CREATE mit `chain_id`; erste Seite UPDATE | `CHAIN_ID` |
-| 042, 043, 053, 054, 084 | `book_id` weicht ab; erste GENESIS mit `book_id`; CREATE mit fremdem Buch; ohne Buch; ohne Buch mit `book_id` `null` | `BOOK` |
+| 042, 053, 054, 084 | `book_id` weicht ab; CREATE mit fremdem Buch; ohne Buch; ohne Buch mit `book_id` `null` | `BOOK` |
+| 043, 090 | erste GENESIS mit `book_id` ≠ `null`; ohne Feld `book_id` | `FIELDS` mit `failed_in: "genesis"`, `failed_at` 0 |
 | 044, 055–062 | spätere GENESIS mit `chain_id`, von Writer, von Fremdem, falscher `book_id`, Signatur, `page_hash`, Zahl 2^53, `version`, Klasse | `NOT_WRITER` |
 | 045, 046 | unbekannte Klasse; GENESIS in der Objekt-Kette | `FIELDS` |
 | 078 | `GRANT_ACCESS` | `UNSUPPORTED` |
 | 088; 089 | `actor_sig` mit hohem `s`; `recovery_id` 4 | gültig; `SIGNATURE` |
 
-Zusammen 3 Seitenvektoren und 74 Replay-Vektoren.
+Zusammen 3 Seitenvektoren und 75 Replay-Vektoren.
 
 ---
 
@@ -147,7 +148,7 @@ Zusammen 3 Seitenvektoren und 74 Replay-Vektoren.
 | `G_CHAIN_ID` | 044 | `RECOVERY_ACTOR` | 029, 030 |
 | `G_PAGE_HASH` | 059 | `RECOVERY_HEIGHT` | 012, 013 |
 | `G_SIGNATURE` | 058 | `NOT_OWNER` | 025 |
-| `G_FIRST_BOOK` | 043 | `UNSUPPORTED` | 078 |
+| `G_FIRST_BOOK` | 043, 090 | `UNSUPPORTED` | 078 |
 | `G_LATER_BOOK` | 057 | `F_RA` | 073 |
 | `G_LATER_OWNER` | 055, 056 | `F_R` | 085 |
 | `VERSION` | 032 | `F_R_MIN` | 075 |

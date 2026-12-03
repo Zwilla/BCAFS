@@ -14,7 +14,7 @@ export const EQUIVALENT = {
 }
 const dir = new URL('./', import.meta.url)
 const doc = JSON.parse(readFileSync(new URL('../../RFC/Testvektoren-RFC-0300.json', dir), 'utf8'))
-const disable = l => l.replace('return fail(', 'void (').replace('return false', 'void 0').replace(/\bcontinue\b/, '{}')
+const disable = l => l.replace('return fail(', 'void (').replace('return { error', 'void { error').replace('return false', 'void 0').replace(/\bcontinue\b/, '{}')
 const markers = file => readFileSync(new URL(file, dir), 'utf8').split('\n').map(l => l.match(/CHECK:([A-Z_]+)/)?.[1]).filter(Boolean)
 const results = []
 for (const file of ['replay.mjs', 'page.mjs']) {
