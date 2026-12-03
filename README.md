@@ -264,6 +264,7 @@ Testvektoren: [RFC/Testvektoren.md](RFC/Testvektoren.md), [RFC/Testvektoren-RFC-
 
 Gegenproben und Interpreter-Tests: [Testumgebungen/](Testumgebungen/README.md)
 Referenz-Implementierung (Chunk-Pipeline): [reference/bcafs-pack/](reference/bcafs-pack/README.md)
+Ideenkatalog (projektübergreifend, Arbeitsdokument): [Ideen-Werkstatt/BCAFS-Ideenkatalog.md](Ideen-Werkstatt/BCAFS-Ideenkatalog.md), [Teil 2](Ideen-Werkstatt/BCAFS-Ideenkatalog-Teil-2.md)
 
 ---
 

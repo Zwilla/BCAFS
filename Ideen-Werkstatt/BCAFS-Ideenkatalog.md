@@ -148,7 +148,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 
 **Nutzen:** Identitätskontinuität über Generationen kryptografischer Verfahren, Proof of Possession, überprüfbare Migration und Rotation.
 
-**Kritischer Befund:** Der beschriebene Registrierungs-Output wird weiterhin durch einen klassischen secp256k1-Schlüssel kontrolliert. Ein zukünftiger Angreifer, der diesen Schlüssel brechen kann, könnte den UTXO ausgeben und dadurch den Widerrufsmechanismus missbrauchen. Die historische Verankerung allein schützt nicht den aktuellen Status.
+**Kritischer Befund:** Der beschriebene Registrierungs-Output wird weiterhin durch einen klassischen secp256k1-Schlüssel kontrolliert. Ein zukünftiger Angreifer, der diesen Schlüssel brechen kann, könnte den UTXO ausgeben und dadurch den Widerrufsmechanismus missbrauchen. Die historische Verankerung allein schützt nicht den aktuellen Status. **Nachtrag (Commit `0e36bca`):** Neue Registrierungen tragen eine Widerrufssperre (`revoke_hash`, PQ-Skizze §8.2); ein Angreifer mit gebrochenem ECDSA-Schlüssel scheitert damit im Script. Offen bleiben Altregistrierungen ohne `revoke_hash` und der Wettlauf nach Offenlegung von `r` (DEC-004).
 
 **Offen:** PQ-sicheres Zustands- und Widerrufsmodell, Migrationsregeln, Signaturpolitik, Bindung mehrerer Algorithmen, Beweisformate, Reorganisationen und zwei unabhängige Implementierungen. PQ-Schlüssel müssen lokal mit sicherem Zufall entstehen. Öffentliche Wetterdaten oder Blockhashes sind kein Ersatz für einen CSPRNG. Die Registrierung beweist nicht automatisch eine sichere Schlüsselerzeugung oder Nicht-Exportierbarkeit.
 
@@ -216,9 +216,9 @@ Beispiele für BCAFS-Ereignisse: `CREATE_OBJECT`, `UPDATE_OBJECT`, `TRANSFER_OBJ
 
 ```text
 Buch-Genesis / Autorisierungsanker
-  ├─ Entität A: CREATE → UPDATE → UPDATE
-  ├─ Entität B: CREATE → TRANSFER → UPDATE
-  └─ Entität C: CREATE → REVOKE
+  ├─ Entität A: CREATE_OBJECT → UPDATE_OBJECT → UPDATE_OBJECT
+  ├─ Entität B: CREATE_OBJECT → TRANSFER_OBJECT → UPDATE_OBJECT
+  └─ Entität C: CREATE_OBJECT → DELETE_OBJECT
 ```
 
 **Nutzen:** Kein globaler Schreibengpass pro Buch. Natürliche Partitionierung nach Entität.
@@ -251,7 +251,7 @@ Buch-Genesis / Autorisierungsanker
 
 **Offen:** Header-Synchronisierung, Kettenauswahl, Checkpoints, Reorg-Handling und Trennung zwischen Blockhöhe und ziviler Uhrzeit. Blockintervalle sind variabel; Blockheader sind keine präzise Echtzeituhr. Kurzlebige Sitzungen benötigen gegebenenfalls zusätzliche lokale monotone Zeit und Nonces.
 
-**Quellen:** [Projektstatus 01.12.2026](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md), [PQ-Schlüssel-Registrierung](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/identity/PQ-Schluessel-Registrierung.md).
+**Quellen:** [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/4d4001d8297fd85fd05130a2adfea4790c637a67/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md) (aktueller Stand); Fundstelle der Heartbeat-Aussage: [Projektstatus 01.12.2026, Abschnitt 3](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md), [PQ-Schlüssel-Registrierung](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/identity/PQ-Schluessel-Registrierung.md).
 
 ### IDEA-012 – Recovery und digitaler Totmannschalter
 
@@ -265,7 +265,7 @@ Buch-Genesis / Autorisierungsanker
 
 **Präzisierung v0.4:** M-01 (Grok laut RFC) begrenzt den Recovery-Zweig auf einen Eingang, um das beschriebene Pinning mit zusätzlichen Eingängen abzuwehren. Der kooperative Zweig darf im Normalfall weitere Eingänge zur Gebührenreserve verwenden. Im Pin-Fall benötigt der Owner eine ausreichende Reserve und die passende finale Ersatztransaktion. M-02 (absinkende Recovery-Frist) bleibt als Script-Grenze offen; der Replay warnt. Das reale Ersetzungs- und Gebührenverhalten ist noch zu testen.
 
-**Quelle:** [RFC-0300, Abschnitt 8](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md).
+**Quelle:** [RFC-0300, Abschnitt 12 (Recovery); Script-Zweig in Abschnitt 8](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md).
 
 ---
 
@@ -275,7 +275,7 @@ Buch-Genesis / Autorisierungsanker
 
 **Herkunft:** Repo – RFC-0403. Dialog – Discovery für Maschinen, Dienste und KI-Agenten.
 
-**Kern:** Flüchtige Interessen werden angekündigt, aggregiert und bei Bedarf erneuert. Ohne Erneuerung verfallen sie. Historie bleibt dauerhaft, Interesse nicht.
+**Kern:** Flüchtige Interessen werden angekündigt, aggregiert und bei Bedarf erneuert. Ohne Erneuerung verfallen sie. Historie ist dauerhaft **verankert**, Interesse nicht. Dauerhaft **abrufbar** ist Historie nur, wenn jemand sie aufbewahrt (IDEA-027, RFC-0300 §13a).
 
 | Nachricht | Aufgabe |
 |---|---|

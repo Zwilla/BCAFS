@@ -166,7 +166,7 @@ Interesse → optionaler Vertrag/Zahlung → Berechtigung → Leistung
 
 **Offen:** Bindung von Zahlungsnachweis, Angebot, Empfänger, Betrag und Leistung; Replay-Schutz; Erstattungen; Ausfallverhalten und faire Abwicklung. Ein Zahlungsbeweis allein beweist keine Leistungserbringung.
 
-**Quellen:** [RFC-0402](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0402.md), [Kauf per Bestellvertrag](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/payments/Kauf-per-Bestellvertrag.md), [Projektstatus](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md).
+**Quellen:** [RFC-0402](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0402.md), [Kauf per Bestellvertrag](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/payments/Kauf-per-Bestellvertrag.md), [Projektstatus 01.12.2026, Abschnitt 1](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md) (Fundstelle der Grenze Dateisystem/Zahlung; aktueller Stand: [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/4d4001d8297fd85fd05130a2adfea4790c637a67/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md)).
 
 ---
 
@@ -214,7 +214,7 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Offen:** FUSE-Prototyp, VFS-Semantik, Offline-/Cache-Verhalten, Schreibkonflikte, Ressourcenlimits, Rechteprüfung und sichere Trennung zwischen Kernel und Userspace. Erst nach stabiler Userspace-Implementierung über ein Kernel-Modul entscheiden.
 
-**Quellen:** [Kernel-Modul](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Kernel-Module/Readme.md), [Projektstatus](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md).
+**Quellen:** [Kernel-Modul](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Kernel-Module/Readme.md), [Projektstatus 01.12.2026, Abschnitt 3](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md) (Fundstelle der FUSE-Empfehlung; aktueller Stand: [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/4d4001d8297fd85fd05130a2adfea4790c637a67/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md)).
 
 ### IDEA-023 – Datenschutz als eigenständige Protokolldimension
 
@@ -286,6 +286,8 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 | Network Identity | BCA-gebundene Endpunkte und authentisierter Transport | 024 |
 | Privacy | Datenminimierung und Metadatenschutz über alle Module | 023 |
 | Settlement | Optionale Abrechnung und Gebührenfinanzierung | 019, 030 |
+| Software Distribution | Release-Manifeste, Publisher-Identität, austauschbare Mirrors | 020 |
+| Clients | Browser als schlüsselarmer Client, Betriebssystemintegration (FUSE, später Kernel) | 021, 022 |
 | Conformance | Spezifikationen, Testvektoren und Gegenproben | 026 |
 
 ## 10. Offene Sicherheits- und Architekturentscheidungen
@@ -295,7 +297,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 | DEC-001 | Wie beweisen Clients den aktuellen Status und nicht nur historischen Einschluss? | P0 | 001, 005, 011 |
 | DEC-002 | Wie erkennen Clients fehlende Historieneinträge und widersprüchliche Indizes? | P0 | 001, 003 |
 | DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? | P0 | 001, 003, 012, 017 |
-| DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? | P0 | 010, 011 |
+| DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? Teilantwort seit `0e36bca`: Widerrufssperre im Script (PQ-Skizze §8.2, im Interpreter 8/8) und Widerrufsregel für Verifizierer (§8.1). Einstufung laut Risikoanalyse (Verfasser: [Michael trägt ein]): Hoch, Wahrscheinlichkeit gering für neue Registrierungen. **Offen:** Altregistrierungen ohne `revoke_hash`; Wettlauf nach Offenlegung von `r` (§8.2 Punkt 3). | P0 | 010, 011 |
 | DEC-005 | Wie werden Root-, Owner-, Device-, Session- und Recovery-Schlüssel getrennt? | P0 | 007, 008, 012 |
 | DEC-006 | Welche Rechte und Formate gelten für BCA; welche Patentrechte sind zu klären? | P0 | 024 |
 | DEC-007 | Wie werden Reorganisationen und verschiedene Bestätigungstiefen verarbeitet? | P0 | 001, 005, 006 |
@@ -349,8 +351,8 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 
 - Das BCAFS-Repository bezeichnet sich als Alpha 0.1.
 - Manifest, Chunk-Format und Content Addressing werden im Repository als FINAL bezeichnet; eine Referenz-Chunk-Pipeline und Testvektoren existieren laut Projektstatus. FINAL bedeutet hier den Status des jeweiligen Projekts, keine unabhängige Zertifizierung.
-- RFC-0300 v0.4 berichtet 18/18 bestandene Interpreter-Tests für einen 620-Byte-Seiten-Output; M-01, M-02, Gebührenreserve und Archivierung sind im aktuellen Entwurf berücksichtigt. Testnet bleibt offen.
-- Für das Lease-Template berichtet der Projektstatus 18/18 bestandene Interpreter-Tests und ein 1.159-Byte-Script; Testnet-Prüfung war offen.
+- RFC-0300 v0.4 berichtet 18/18 bestandene Interpreter-Tests (14 Script-Fälle + 4 Builder-Prüfungen) für einen 620-Byte-Seiten-Output; M-01, M-02, Gebührenreserve und Archivierung sind im aktuellen Entwurf berücksichtigt. Testnet bleibt offen.
+- Für das Lease-Template berichtet der Projektstatus 18/18 bestandene Interpreter-Tests (16 Script-Fälle + 2 Builder-Prüfungen) und ein 1.159-Byte-Script; Testnet-Prüfung war offen.
 - Browser, Kernel, PQ-Registrierung, BCA-Sitzungen und Header-Heartbeat sind überwiegend konzeptionell. P2P und Zero Knowledge sind für später vorgesehen.
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
