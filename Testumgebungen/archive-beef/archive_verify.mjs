@@ -7,13 +7,15 @@
 // objects, test keys). TEST ASSUMPTION, carrier format is open (RFC-0300 §13): the page output (620 bytes)
 // pushes the page_hash, and the full page object (JCS) sits in output 1 of the same transaction as
 // OP_FALSE OP_RETURN <jcs>. The verifier checks page_hash(body) == pushed page_hash before the replay.
-// The verifier knows the book's GENESIS pages itself (like its header chain).
+// The verifier knows the book's GENESIS pages itself (like its header chain). It also rebuilds the page output
+// from the page fields (owner, recovery_deadline, recovery_authority) and compares it byte for byte with the
+// script on chain: the replay follows the page fields, the chain follows the script (Grok, Nachtrag P1b).
 // Unlocking scripts are placeholders: this test checks packing, membership and replay, not the spends
 // (the spend paths are checked in history-page/build_page.mjs).
 // Each mined page sits alone in its own block, so its BUMP is a single leaf with root = txid;
 // the "header chain" is a map height -> { merkleRoot, hash } held by the verifier.
 // Run: cd Testumgebungen && node archive-beef/archive_verify.mjs
-import { Beef, MerklePath, Transaction, LockingScript, UnlockingScript, OP, PrivateKey, Utils } from '@bsv/sdk'
+import { Beef, MerklePath, Transaction, LockingScript, UnlockingScript, OP, PrivateKey, PublicKey, Utils } from '@bsv/sdk'
 import { buildPage } from '../history-page/build_page.mjs'
 import { sha256 } from '../lib/script-lib.mjs'
 import { jcs as jcsPage, pageHash, signPage } from '../history-replay/page.mjs'
@@ -35,7 +37,7 @@ const placeholderUnlock = () => new UnlockingScript([{ op: OP.OP_1 }])
 const pageHashOf = tx => hex(tx.outputs[0].lockingScript.chunks[0].data ?? [])
 
 // ---- build a chain of real page outputs ----
-function makeChain (n, { mineTip = true, tipFunding = null, tamper = null } = {}) {
+function makeChain (n, { mineTip = true, tipFunding = null, tamper = null, scriptR = i => 1050000 + i } = {}) {
   const pages = []; let prev = null; let prevPage = null
   const W = owner.toPublicKey().toString()
   for (let i = 0; i < n; i++) {
@@ -47,7 +49,7 @@ function makeChain (n, { mineTip = true, tipFunding = null, tamper = null } = {}
     if (prev) tx.addInput({ sourceTransaction: prev, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff })
     else tx.addInput({ sourceTXID: 'aa'.repeat(32), sourceOutputIndex: 1, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // funding of CREATE (mined elsewhere)
     if (i === n - 1 && tipFunding) tx.addInput({ sourceTransaction: tipFunding, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // extra input (RFC-0300 §13)
-    tx.addOutput({ satoshis: 2000, lockingScript: buildPage(Buffer.from(page.page_hash, 'hex'), owner, 1050000 + i, RA) })
+    tx.addOutput({ satoshis: 2000, lockingScript: buildPage(Buffer.from(page.page_hash, 'hex'), owner, scriptR(i), RA) })
     tx.addOutput({ satoshis: 0, lockingScript: bodyOutput(page) })
     tx.bcafsPage = page
     if (i < n - 1 || mineTip) tx.merklePath = new MerklePath(900000 + i, [[{ offset: 0, hash: tx.id('hex'), txid: true }]])
@@ -103,6 +105,9 @@ function verifyArchive (env, expectedRef, headers, genesis = GENESIS) {
     const { tx, txid, bumpIndex } = ordered[i]; const ret = tx.outputs[1]?.lockingScript.chunks[1]; const body = ret?.op === OP.OP_RETURN && ret.data ? LockingScript.fromBinary(ret.data).chunks[0]?.data : undefined   // after OP_RETURN the SDK keeps the rest as one data chunk
     let page; try { page = JSON.parse(Buffer.from(body ?? []).toString('utf8')) } catch { return 'reject: page body missing' }
     if (!page || typeof page !== 'object' || pageHash(page) !== pageHashOf(tx) || page.page_hash !== pageHashOf(tx)) return 'reject: page body does not match page output'
+    const asKey = hexPub => ({ toPublicKey: () => PublicKey.fromString(hexPub) })
+    let expected; try { expected = buildPage(Buffer.from(page.page_hash, 'hex'), asKey(page.owner), page.recovery_deadline, asKey(page.recovery_authority)).toHex() } catch { expected = null }
+    if (expected !== tx.outputs[0].lockingScript.toHex()) return 'reject: page output script does not match page fields'
     const prevIn = i === 0 ? null : tx.inputs.find(inp => inp.sourceTXID === ordered[i - 1].txid)
     entries.push({ height: bumpIndex === undefined ? env.tip_height + 1 : beef.bumps[bumpIndex].blockHeight, carried_by: txid, page_vout: 0,
       spends_output_of: prevIn ? `${prevIn.sourceTXID}:${prevIn.sourceOutputIndex}` : null, page })
@@ -141,6 +146,8 @@ const pagesS = makeChain(4, { tamper: (i, p) => { if (i === 2) p.actor_sig = sig
 check('page 2 with a foreign signature (steps 1-3 pass)', verifyArchive(envS, archiveRef(envS), headersFor(pagesS)), 'reject: replay SIGNATURE at page 2')
 const pagesB = makeChain(4, { tamper: (i, p) => { if (i === 1) p.payload = { version_number: 7 } } }); const envB = makeEnvelope(pagesB)
 check('page body changed after page_hash was pushed', verifyArchive(envB, archiveRef(envB), headersFor(pagesB)), 'reject: page body does not match page output')
+const pagesR = makeChain(4, { scriptR: i => i === 1 ? 1050000 + 1 - 1000 : 1050000 + i }); const envR = makeEnvelope(pagesR)
+check('script R on page 1 differs from recovery_deadline', verifyArchive(envR, archiveRef(envR), headersFor(pagesR)), 'reject: page output script does not match page fields')
 check('replay without the writer in the known GENESIS', verifyArchive(env, ref, headers, []), 'reject: replay BOOK at page 0')
 
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(52)} -> ${got}`)
