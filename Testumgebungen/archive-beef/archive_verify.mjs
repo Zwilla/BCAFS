@@ -3,8 +3,12 @@
 // Envelope (JCS): type, version, chain_id, tip_txid, page_count, tip_height, tip_block_hash, beef, archive_signature.
 // Verification steps (6a): (1) archive_ref, (2) membership walk tip -> CREATE page, foreign tx rejected,
 // page_count, (3) every BUMP against the own header chain, tip_block_hash in the own main chain.
-// Step (4), the replay of §10.1 (prev_page_hash, signatures), is NOT done here; page bodies are not modelled.
-// Unlocking scripts are placeholders: this test checks packing and membership, not the spends
+// Step (4): replay of §10.1 with history-replay/replay.mjs on the pages of the package (real signed page
+// objects, test keys). TEST ASSUMPTION, carrier format is open (RFC-0300 §13): the page output (620 bytes)
+// pushes the page_hash, and the full page object (JCS) sits in output 1 of the same transaction as
+// OP_FALSE OP_RETURN <jcs>. The verifier checks page_hash(body) == pushed page_hash before the replay.
+// The verifier knows the book's GENESIS pages itself (like its header chain).
+// Unlocking scripts are placeholders: this test checks packing, membership and replay, not the spends
 // (the spend paths are checked in history-page/build_page.mjs).
 // Each mined page sits alone in its own block, so its BUMP is a single leaf with root = txid;
 // the "header chain" is a map height -> { merkleRoot, hash } held by the verifier.
@@ -12,27 +16,42 @@
 import { Beef, MerklePath, Transaction, LockingScript, UnlockingScript, OP, PrivateKey, Utils } from '@bsv/sdk'
 import { buildPage } from '../history-page/build_page.mjs'
 import { sha256 } from '../lib/script-lib.mjs'
+import { jcs as jcsPage, pageHash, signPage } from '../history-replay/page.mjs'
+import { replay } from '../history-replay/replay.mjs'
 
 const hex = b => Buffer.from(b).toString('hex')
 // JCS (RFC 8785) for a flat object of strings, integers and null: sorted keys, no whitespace
 const jcs = o => '{' + Object.keys(o).sort().map(k => JSON.stringify(k) + ':' + JSON.stringify(o[k])).join(',') + '}'
 const archiveRef = env => hex(sha256(Buffer.from(jcs(env), 'utf8')))
 
-const owner = PrivateKey.fromRandom(); const RA = PrivateKey.fromRandom()
+const testKey = n => new PrivateKey(hex(sha256(Buffer.from('BCAFS archive test key ' + n))), 16)   // throwaway test keys
+const owner = testKey('W'); const RA = testKey('RA'); const G = testKey('G')
+const mkPage = (signer, fields) => { const p = { version: 1, manifest_ref: null, ...fields }; p.page_hash = pageHash(p); p.actor_sig = signPage(signer, p.page_hash); return p }
+const gen0 = mkPage(G, { book_id: null, chain_id: null, page_class: 'GENESIS', page_number: 0, prev_page_hash: null, actor: G.toPublicKey().toString(), owner: G.toPublicKey().toString(),
+  recovery_authority: null, recovery_deadline: null, payload: { writers: [owner.toPublicKey().toString()], default_recovery_blocks: 150000, default_recovery_authority: RA.toPublicKey().toString() } })
+const GENESIS = [{ height: 899999, carried_by: 'ab'.repeat(32), page_vout: 0, spends_output_of: null, page: gen0 }]
+const bodyOutput = page => new LockingScript([{ op: OP.OP_FALSE }, { op: OP.OP_RETURN }, { op: jcsPage(page).length < 76 ? jcsPage(page).length : OP.OP_PUSHDATA2, data: [...Buffer.from(jcsPage(page))] }])
 const placeholderUnlock = () => new UnlockingScript([{ op: OP.OP_1 }])
 const pageHashOf = tx => hex(tx.outputs[0].lockingScript.chunks[0].data ?? [])
 
 // ---- build a chain of real page outputs ----
-function makeChain (n, { mineTip = true, tipFunding = null } = {}) {
-  const pages = []; let prev = null
+function makeChain (n, { mineTip = true, tipFunding = null, tamper = null } = {}) {
+  const pages = []; let prev = null; let prevPage = null
+  const W = owner.toPublicKey().toString()
   for (let i = 0; i < n; i++) {
+    const page = mkPage(owner, { book_id: gen0.page_hash, chain_id: i === 0 ? null : pages[0].bcafsPage.page_hash, page_class: i === 0 ? 'CREATE_OBJECT' : 'UPDATE_OBJECT',
+      page_number: i, prev_page_hash: prevPage?.page_hash ?? null, actor: W, owner: W, recovery_authority: RA.toPublicKey().toString(), recovery_deadline: 1050000 + i,
+      payload: i === 0 ? { object_type: 'file' } : { version_number: i } })
+    if (tamper) tamper(i, page)
     const tx = new Transaction()
     if (prev) tx.addInput({ sourceTransaction: prev, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff })
     else tx.addInput({ sourceTXID: 'aa'.repeat(32), sourceOutputIndex: 1, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // funding of CREATE (mined elsewhere)
     if (i === n - 1 && tipFunding) tx.addInput({ sourceTransaction: tipFunding, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // extra input (RFC-0300 §13)
-    tx.addOutput({ satoshis: 2000, lockingScript: buildPage(sha256(Buffer.from(`page ${i}`)), owner, 1050000 + i, RA) })
+    tx.addOutput({ satoshis: 2000, lockingScript: buildPage(Buffer.from(page.page_hash, 'hex'), owner, 1050000 + i, RA) })
+    tx.addOutput({ satoshis: 0, lockingScript: bodyOutput(page) })
+    tx.bcafsPage = page
     if (i < n - 1 || mineTip) tx.merklePath = new MerklePath(900000 + i, [[{ offset: 0, hash: tx.id('hex'), txid: true }]])
-    pages.push(tx); prev = tx
+    pages.push(tx); prev = tx; prevPage = page
   }
   return pages
 }
@@ -48,8 +67,8 @@ function makeEnvelope (pages, extraTxs = [], over = {}) {
     tip_height: 999999, tip_block_hash: hex(sha256(Buffer.from('block 999999'))), beef: Utils.toBase64(beef.toBinary()), archive_signature: null, ...over }
 }
 
-// ---- verifier (steps 1-3 of 6a) ----
-function verifyArchive (env, expectedRef, headers) {
+// ---- verifier (steps 1-4 of 6a) ----
+function verifyArchive (env, expectedRef, headers, genesis = GENESIS) {
   if (archiveRef(env) !== expectedRef) return 'reject: archive_ref'
   const beef = Beef.fromBinary(Utils.toArray(env.beef, 'base64'))
   const byId = new Map(beef.txs.map(t => [t.txid, t]))
@@ -78,6 +97,18 @@ function verifyArchive (env, expectedRef, headers) {
     if (!hdr || bump.computeRoot(t.txid) !== hdr.merkleRoot) return 'reject: BUMP not in header chain'
   }
   if (headers.get(env.tip_height)?.hash !== env.tip_block_hash) return 'stale: tip_block_hash not in main chain'
+  // (4) replay §10.1; heights from the BUMPs, an unmined tip counts at tip_height + 1 (earliest possible block)
+  const ordered = [...chain].reverse(); const entries = []
+  for (let i = 0; i < ordered.length; i++) {
+    const { tx, txid, bumpIndex } = ordered[i]; const ret = tx.outputs[1]?.lockingScript.chunks[1]; const body = ret?.op === OP.OP_RETURN && ret.data ? LockingScript.fromBinary(ret.data).chunks[0]?.data : undefined   // after OP_RETURN the SDK keeps the rest as one data chunk
+    let page; try { page = JSON.parse(Buffer.from(body ?? []).toString('utf8')) } catch { return 'reject: page body missing' }
+    if (!page || typeof page !== 'object' || pageHash(page) !== pageHashOf(tx) || page.page_hash !== pageHashOf(tx)) return 'reject: page body does not match page output'
+    const prevIn = i === 0 ? null : tx.inputs.find(inp => inp.sourceTXID === ordered[i - 1].txid)
+    entries.push({ height: bumpIndex === undefined ? env.tip_height + 1 : beef.bumps[bumpIndex].blockHeight, carried_by: txid, page_vout: 0,
+      spends_output_of: prevIn ? `${prevIn.sourceTXID}:${prevIn.sourceOutputIndex}` : null, page })
+  }
+  const r = replay({ genesis, chain: entries })
+  if (!r.valid) return `reject: replay ${r.reason} at page ${r.failed_at}`
   return chain[0].bumpIndex === undefined ? 'ok (provisional: tip not mined)' : 'ok'
 }
 
@@ -88,7 +119,7 @@ const check = (name, got, want) => { const ok = got === want; if (ok) pass++; ca
 const pages = makeChain(4); const headers = headersFor(pages)
 const env = makeEnvelope(pages); const ref = archiveRef(env)
 check('page output is the real 620-byte script', pages[0].outputs[0].lockingScript.toBinary().length, 620)
-check('valid archive, 4 mined pages', verifyArchive(env, ref, headers), 'ok')
+check('valid archive, 4 mined pages, replay valid', verifyArchive(env, ref, headers), 'ok')
 check('envelope changed after archive_ref', verifyArchive({ ...env, page_count: 4, tip_height: 999998 }, ref, headers), 'reject: archive_ref')
 const foreign = makeChain(1)[0]; foreign.outputs[0].satoshis = 7; foreign.merklePath = new MerklePath(800000, [[{ offset: 0, hash: foreign.id('hex'), txid: true }]])
 const envF = makeEnvelope(pages, [foreign]); check('foreign transaction in BEEF', verifyArchive(envF, archiveRef(envF), headers), 'reject: foreign transaction')
@@ -105,6 +136,13 @@ const pagesU = makeChain(3, { mineTip: false, tipFunding: funding }); const envU
 check('unmined tip + unmined funding parent of extra input', verifyArchive(envU, archiveRef(envU), headersFor(pagesU)), 'ok (provisional: tip not mined)')
 const envU2 = makeEnvelope(pagesU, [foreign]); check('unmined tip, plus a foreign transaction', verifyArchive(envU2, archiveRef(envU2), headersFor(pagesU)), 'reject: foreign transaction')
 
+// step 4: steps 1-3 pass, the replay rejects
+const pagesS = makeChain(4, { tamper: (i, p) => { if (i === 2) p.actor_sig = signPage(RA, p.page_hash) } }); const envS = makeEnvelope(pagesS)
+check('page 2 with a foreign signature (steps 1-3 pass)', verifyArchive(envS, archiveRef(envS), headersFor(pagesS)), 'reject: replay SIGNATURE at page 2')
+const pagesB = makeChain(4, { tamper: (i, p) => { if (i === 1) p.payload = { version_number: 7 } } }); const envB = makeEnvelope(pagesB)
+check('page body changed after page_hash was pushed', verifyArchive(envB, archiveRef(envB), headersFor(pagesB)), 'reject: page body does not match page output')
+check('replay without the writer in the known GENESIS', verifyArchive(env, ref, headers, []), 'reject: replay BOOK at page 0')
+
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(52)} -> ${got}`)
-console.log(`\n${pass}/${cases.length} Prüfungen wie erwartet. Umschlag mit 4 echten Seiten: ${jcs(env).length} Byte JCS (BEEF als Base64 ${env.beef.length} Zeichen).`)
+console.log(`\n${pass}/${cases.length} Prüfungen wie erwartet (Schritte 1–4). Umschlag mit 4 echten Seiten: ${jcs(env).length} Byte JCS (BEEF als Base64 ${env.beef.length} Zeichen).`)
 process.exit(pass === cases.length ? 0 : 1)
