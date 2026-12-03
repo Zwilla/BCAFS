@@ -57,7 +57,7 @@ Neu dazu: **Gemined heißt verankert, nicht dauerhaft abrufbar.** Die Kette bewe
 
 ### Technik
 
-5. Testvektoren und Referenz-Replay für RFC-0300.
+5. ~~Testvektoren und Referenz-Replay für RFC-0300~~ erledigt (P1): [RFC/Testvektoren-RFC-0300.md](../../RFC/Testvektoren-RFC-0300.md), JavaScript 20/20, Python 23/23 identisch.
 6. Multisig für `RA` (RFC-0405 §4.5).
 7. Testnet-Lauf für Lease und History-Book-Seite (Mindestwert der Reserve, G-29).
 8. `archive_ref` festlegen (RFC-0300, offener Punkt 6a).
@@ -83,4 +83,4 @@ Neu dazu: **Gemined heißt verankert, nicht dauerhaft abrufbar.** Die Kette bewe
 
 ## 6. Nächster Schritt (Empfehlung)
 
-Testvektoren und Referenz-Replay für RFC-0300, danach der Testnet-Lauf.
+Testvektoren und Referenz-Replay für RFC-0300 sind erledigt (P1). Weiter nach Groks Arbeitsdokument: P2 (Vergleich TUF/in-toto/Sigstore, Multisig-`RA`), P3 (Testnet-Lauf).
