@@ -205,7 +205,9 @@ RFC/
 ├─ RFC-0101.md                   Chunk Format
 ├─ RFC-0102.md, RFC-0102-Teil-2.md   Content Addressing
 ├─ RFC-0103.md, RFC-0103-Teil-2.md   Directory Manifest Format
+├─ RFC-0105.md                   Lieferweg UHRP (Entwurf)
 ├─ RFC-0300.md                   History Book (Entwurf)
+├─ Entwurf-Storage-Mempool.md    Markt für bezahlte Aufbewahrung (Entwurf, Nummer offen)
 ├─ RFC-0402.md                   Ökonomische Autorisierung (optional)
 ├─ RFC-0403.md                   Interest Layer
 ├─ RFC-0404.md                   Freigabe, Auslieferung und Wiederherstellung

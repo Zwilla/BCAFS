@@ -29,9 +29,9 @@ Die Erweiterung probiert die Lieferwege der Reihe nach:
 
 | Lieferweg | Hinweis |
 |---|---|
-| UHRP (`container_hash`, RFC-0105) | Standard-SDK, mehrere Hosts, Anzeigen laufen ab |
+| UHRP (`cipher_hash` als Locator, [RFC-0105](../RFC/RFC-0105.md)) | Standard-SDK, mindestens zwei Hosts, Anzeigen laufen ab und müssen verlängert werden |
 | Server des Verkäufers | nur erreichbar, solange er läuft |
-| Memory Pool / Kette (Transaktion ohne Gebühr) | kostenlos, Zeitfenster nicht garantiert; gemined = dauerhaft |
+| Memory Pool / Kette (Transaktion ohne Gebühr) | kostenlos, Zeitfenster nicht garantiert; gemined = im Block verankert, **Abruf aber nicht garantiert** (Knoten dürfen alte Blöcke prunen, RFC-0300 §13a) |
 | Testnet | erlaubt als zusätzlicher Weg, nicht für Freigaben |
 
 Egal woher die Bytes kommen:
@@ -211,7 +211,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 
 ## 14. Offene Punkte
 
-1. **RFC-0404** (Freigabe-Satoshi, `REDELIVERY`, Sitzungs-Zertifikat) und **RFC-0105** (UHRP, `container_hash`) schreiben.
+1. ~~**RFC-0404** und **RFC-0105** schreiben~~ – beide als Entwurf vorhanden; `container_hash` entfällt, Locator ist `cipher_hash` (RFC-0105 §2).
 2. **Feste BCAFS-Stufe `B'`** wählen und prüfen, dass sie mit keinem bekannten Standard kollidiert.
 3. **Standard-Dauer einer Sitzung** festlegen (Vorschlag: 8 Stunden, einstellbar).
 4. **Alltagshandy und Mainnet:** Die HUSKY-Regel „heißes Gerät = nur Testnet“ verbietet Mainnet-Signaturen mit dem normalen Handy (z. B. für Sitzungs-Zertifikate oder `REDELIVERY`). Entweder kaltes Gerät Pflicht oder Ausnahmen für Signaturen, die keine Satoshis bewegen.

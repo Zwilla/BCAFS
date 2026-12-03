@@ -22,7 +22,7 @@ Wie der Schlüssel zu einem Dritten kommt, regelt [RFC-0404](../../RFC/RFC-0404.
 |---|---|---|
 | Einmal verschlüsseln | ein Inhaltsschlüssel `k` pro Inhalt (§2.1) | ein DEK pro Datei (RFC-0101 §4) |
 | Speicher sieht nur Chiffrat | Chiffrat offen, nach Hash adressiert (§3.1) | `chunk_hash` über das Chiffrat (RFC-0101 §8) |
-| Ablage | UHRP, BRC-26 (§3.1) | Locator über UHRP vorgesehen (RFC-0105 geplant) |
+| Ablage | UHRP, BRC-26 (§3.1) | UHRP mit `cipher_hash` als Locator ([RFC-0105](../../RFC/RFC-0105.md)) |
 | Kanonische Form | RFC 8785 (JCS), dann SHA-256, dann Signatur (§4.2) | RFC 8785 (JCS) für Manifeste (RFC-0100) |
 | Stückweise prüfen | Segmente mit eigenem Tag (§2.3) | 4-KiB-Chunks mit eigenem Tag (RFC-0101 §2) |
 | Grenze ehrlich benannt | wer den Schlüssel hat, kann den Klartext weitergeben (§9) | Ende des **Rechts**, nicht der Möglichkeit (RFC-0405 §8) |
