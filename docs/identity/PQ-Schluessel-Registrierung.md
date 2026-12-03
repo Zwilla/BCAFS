@@ -205,7 +205,7 @@ Die SHAKE-Varianten haben dieselben Größen. „s“ steht für kleine Signatur
 
 Fehlt jeder Beleg, gilt die Registrierung als **angefochten**: nicht widerrufen, aber auch nicht mehr ohne Weiteres gültig. Ein Client zeigt das an und verlangt für kritische Vorgänge eine frische PQ-Signatur der Identität. Vor dem ECDSA-Stichtag (§10, Punkt 2) darf ein Client eine Ausgabe ohne Beleg wie bisher als Widerruf werten.
 
-**Grenze:** Die Regel ist eine Prüfregel für Clients, kein Konsens. Das Script selbst kann ML-DSA nicht praktikabel prüfen. Für Registrierungen **ohne** Widerrufssperre bleibt der Angreifer deshalb in der Lage, den Status auf „angefochten“ zu drücken.
+**Grenze:** Die Regel ist eine Prüfregel für Clients, kein Konsens (Einordnung in [RFC-0300 §16a](../../RFC/RFC-0300.md#16a-was-das-script-erzwingt-und-was-nur-der-replay-dec-003)). Das Script selbst kann ML-DSA nicht praktikabel prüfen. Für Registrierungen **ohne** Widerrufssperre bleibt der Angreifer deshalb in der Lage, den Status auf „angefochten“ zu drücken.
 
 ### 8.2 Widerrufssperre im Script (empfohlen)
 
