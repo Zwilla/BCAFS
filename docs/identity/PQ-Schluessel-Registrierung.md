@@ -111,15 +111,15 @@ Bei hybrider Registrierung kommt `sig_pq2` als viertes Feld hinzu: `<record> <si
 
 **Größe und Gebühr** (Schätzung; `sig_pq` als Rohbytes im PushDrop-Feld, Rest ~400 Byte; Base64 vergrößert um den Faktor 4/3, aufgerundet auf ein Vielfaches von 4):
 
-| Variante | Größe | bei 100 sat/kB |
+| Variante | Größe | beim Beispielwert 1 sat/kB |
 |---|---|---|
-| ML-DSA-65 + ML-KEM-768, Schlüssel als Base64 im JSON | ≈ 7,97 kB | ≈ 800 sat |
-| ML-DSA-65 ohne KEM, Base64 | ≈ 6,39 kB | ≈ 640 sat |
-| ML-DSA-65 + ML-KEM-768, Schlüssel als Rohbytes (offener Punkt 1) | ≈ 6,92 kB | ≈ 690 sat |
-| SLH-DSA-SHA2-128s allein (Signatur 7 856 Byte) | ≈ 8,37 kB | ≈ 840 sat |
-| hybrid ML-DSA-65 + SLH-DSA-SHA2-128s | ≈ 14,3 kB | ≈ 1 430 sat |
+| ML-DSA-65 + ML-KEM-768, Schlüssel als Base64 im JSON | ≈ 7,97 kB | ≈ 8 sat |
+| ML-DSA-65 ohne KEM, Base64 | ≈ 6,39 kB | ≈ 6,4 sat |
+| ML-DSA-65 + ML-KEM-768, Schlüssel als Rohbytes (offener Punkt 1) | ≈ 6,92 kB | ≈ 6,9 sat |
+| SLH-DSA-SHA2-128s allein (Signatur 7 856 Byte) | ≈ 8,37 kB | ≈ 8,4 sat |
+| hybrid ML-DSA-65 + SLH-DSA-SHA2-128s | ≈ 14,3 kB | ≈ 14,3 sat |
 
-Gebührensatz: [BSV AI Toolkit – Fees](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/fees.md). Dazu 1 sat im Output. *(Frühere Fassung: „≈ 6,9 kB“ ohne Base64-Aufschlag; korrigiert nach Prüfhinweis.)*
+Gebührensatz: 1 sat/kB als **Beispielwert** (Betreiberparameter, kein Netzwerkwert; Beschluss Michael Z. (Zwilla), 3. Dezember 2026; Teranode liefert 1 sat/kB aus, [RFC-0300 §13](../../RFC/RFC-0300.md#13-verankerung-auf-der-kette)); gezahlt wird in ganzen Satoshi. Die frühere Rechnung mit 100 sat/kB ([BSV AI Toolkit – Fees](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/fees.md)) ergab das Hundertfache. Dazu 1 sat im Output. *(Frühere Fassung: „≈ 6,9 kB“ ohne Base64-Aufschlag; korrigiert nach Prüfhinweis.)*
 
 **Zeitfenster:**
 
