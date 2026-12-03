@@ -9,7 +9,9 @@
 import { LockingScript, OP, PrivateKey } from '@bsv/sdk'
 import { push, pk, recoveryBranch, preimage, sign, run, sha256 } from '../lib/script-lib.mjs'
 
-export function buildPage (pageHash, owner, R, RA) {
+export function buildPage (pageHash, owner, R, RA, { validUntil } = {}) {
+  // R > valid_until where a usage deadline exists (Lease-Template §4.5.1 rule 3)
+  if (validUntil !== undefined && !(R > validUntil)) throw new Error(`R (${R}) must be greater than valid_until (${validUntil})`)
   return new LockingScript([
     push([...pageHash]), { op: OP.OP_DROP },        // page data (carrier format open, RFC-0300 §13)
     { op: OP.OP_IF },
@@ -59,6 +61,13 @@ const R2 = R + 52560
 const page2 = buildPage(sha256(Buffer.from('page 2')), owner, R2, RA)
 check('dead-man: newer page moves R (R+10 < R2)', recover(page2, RA, { lockTime: R + 10 }).ok, false)
 check('dead-man: newer page, RA after R2', recover(page2, RA, { lockTime: R2 + 10 }).ok, true)
+
+// builder parameter checks (N-08)
+const throws = f => { try { f(); return false } catch { return true } }
+check('builder: R as timestamp (500000001) rejected', throws(() => buildPage(sha256(Buffer.from('x')), owner, 500000001, RA)), true)
+check('builder: R = 0 rejected', throws(() => buildPage(sha256(Buffer.from('x')), owner, 0, RA)), true)
+check('builder: R <= valid_until rejected', throws(() => buildPage(sha256(Buffer.from('x')), owner, 950000, RA, { validUntil: 950000 })), true)
+check('builder: R > valid_until accepted', throws(() => buildPage(sha256(Buffer.from('x')), owner, 950001, RA, { validUntil: 950000 })), false)
 
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(46)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
 console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Seiten-Output ${page.toBinary().length} Byte (kooperativ + recovery).`)

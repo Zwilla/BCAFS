@@ -71,7 +71,7 @@ Das ist direkt die Antwort auf zwei offene BCAFS-Themen:
 - **Notfall-Transfer / Schlüsselverlust:** Ein Recovery-Zweig am Lease- oder History-Output gibt dem Eigentümer `O` nach einer langen absoluten Frist den Zugriff zurück, ohne Mitwirkung Dritter.
 - **Hängende Freigabe:** Reagiert `U` bei einer 2-von-2-Verlängerung nie, fällt der Satoshi nach der Recovery-Frist an `O`.
 
-**Umgesetzt und verlegt (2. Dezember 2026):** Der `recovery`-Zweig wurde zuerst als vierter Lease-Pfad gebaut, dann wieder entfernt: Im Lease ist er praktisch unerreichbar, weil `expire` ab `valid_until` ohne Signatur für jeden gültig ist und `R` dahinter liegt. Er lebt jetzt im History-Book-Seiten-Output ([RFC-0300](../../RFC/RFC-0300.md) §8; [Lease-Template](../../RFC/Lease-Template-RFC-0405.md) §4.3), wo er als Totmannschalter wirkt: 14/14 im Interpreter, 620 Byte (inkl. Pin-Schutz).
+**Umgesetzt und verlegt (2. Dezember 2026):** Der `recovery`-Zweig wurde zuerst als vierter Lease-Pfad gebaut, dann wieder entfernt: Im Lease ist er praktisch unerreichbar, weil `expire` ab `valid_until` ohne Signatur für jeden gültig ist und `R` dahinter liegt. Er lebt jetzt im History-Book-Seiten-Output ([RFC-0300](../../RFC/RFC-0300.md) §8; [Lease-Template](../../RFC/Lease-Template-RFC-0405.md) §4.3), wo er als Totmannschalter wirkt: 18/18 im Interpreter, 620 Byte (inkl. Pin-Schutz).
 
 ### 4.5 Vorsignierter Recovery-Graph
 
@@ -96,7 +96,7 @@ Das ist direkt die Antwort auf zwei offene BCAFS-Themen:
 ## 7. Empfehlung
 
 1. **RFC-0300 (History Book) schreiben**, mit cardtable als Blaupause für: Zustand = UTXO mit `prev`/`hash`-Kette (4.1), deterministischer Replay mit Testvektoren (4.2), die drei Zweige (3).
-2. **RFC-0405 um einen `recovery`-Pfad ergänzen** (4.4): absolute Frist, Output an `O`, als vierter Zweig im bestehenden Template. Direkt mit dem vorhandenen Werkzeug testbar.
+2. ~~RFC-0405 um einen `recovery`-Pfad ergänzen~~ – erprobt und wieder verworfen: Im Lease ist `recovery` unerreichbar (4.4). Der Recovery-Zweig sitzt stattdessen im Seiten-Output des History Books (RFC-0300 §8), mit Pin-Schutz und Totmannschalter.
 3. **Die Replay-Methodik übernehmen:** `State = f(confirmed txs)`, rein, gegen Vektoren geprüft, „Vektor gewinnt“.
 
 Kein Code von cardtable wird kopiert; übernommen werden Muster und Methodik. cardtable ist MIT, eine spätere Übernahme einzelner Script-Muster wäre mit Namensnennung möglich.

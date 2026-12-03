@@ -24,7 +24,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "ANNOUNCE",
 
-  "objectId": "bcafs:example",
+  "object_id": "bcafs:example",
 
   "lifetime": 300
 }
@@ -52,7 +52,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "ANNOUNCE",
 
-  "objectId": "bcafs:example",
+  "object_id": "bcafs:example",
 
   "lifetime": 0
 }
@@ -80,7 +80,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "DIGEST",
 
-  "senderStateHash": "abc123"
+  "sender_state_hash": "abc123"
 }
 ```
 
@@ -88,7 +88,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "senderStateHash": "abc123"
+  "sender_state_hash": "abc123"
 }
 ```
 
@@ -96,7 +96,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "inSync": true
+  "in_sync": true
 }
 ```
 
@@ -112,7 +112,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "DIGEST",
 
-  "senderStateHash": "abc123"
+  "sender_state_hash": "abc123"
 }
 ```
 
@@ -120,7 +120,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "senderStateHash": "xyz789"
+  "sender_state_hash": "xyz789"
 }
 ```
 
@@ -128,7 +128,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "inSync": false,
+  "in_sync": false,
 
   "action": "RESYNC_REQUIRED"
 }
@@ -218,13 +218,13 @@ Ziel ist die Überprüfung von:
 {
   "type": "ANNOUNCE",
 
-  "objectId": "bcafs:example",
+  "object_id": "bcafs:example",
 
   "lifetime": 300,
 
-  "createdAt": 1000,
+  "created_at": 1000,
 
-  "currentTime": 1400
+  "current_time": 1400
 }
 ```
 
@@ -248,13 +248,13 @@ Ziel ist die Überprüfung von:
 {
   "type": "REFRESH_INTEREST",
 
-  "objectId": "bcafs:example",
+  "object_id": "bcafs:example",
 
   "lifetime": 300,
 
-  "createdAt": 1000,
+  "created_at": 1000,
 
-  "currentTime": 1200
+  "current_time": 1200
 }
 ```
 
@@ -278,7 +278,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "WITHDRAW_INTEREST",
 
-  "objectId": "bcafs:example"
+  "object_id": "bcafs:example"
 }
 ```
 
@@ -304,7 +304,7 @@ Sender A
 
 ```json
 {
-  "objectId": "bcafs:doc-1"
+  "object_id": "bcafs:doc-1"
 }
 ```
 
@@ -312,7 +312,7 @@ Sender B
 
 ```json
 {
-  "objectId": "bcafs:doc-1"
+  "object_id": "bcafs:doc-1"
 }
 ```
 
@@ -320,11 +320,11 @@ Sender B
 
 ```json
 {
-  "aggregatedObjects": [
+  "aggregated_objects": [
     "bcafs:doc-1"
   ],
 
-  "upstreamCount": 1
+  "upstream_count": 1
 }
 ```
 

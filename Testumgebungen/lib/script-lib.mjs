@@ -60,6 +60,7 @@ const requireSingleInput = () => [
 ]
 
 function gateExpire (D) {
+  assertBlockHeight('valid_until', D)
   return [
     ...checkSighash41(),
     // nSequence [-44:-40] == feffffff
@@ -71,7 +72,6 @@ function gateExpire (D) {
   ]
 }
 
-// Full three-path lease locking script.
 // enforce nSequence == 0xFFFFFFFE so consensus actually applies the nLockTime gate
 const requireNonFinalSeq = () => [{ op: OP.OP_DUP }, ...lastN(44), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, bytes('feffffff'), { op: OP.OP_EQUALVERIFY }]
 // nLockTime [-8:-4] >= R
@@ -81,10 +81,16 @@ const requireLockTimeAtLeast = R => [{ op: OP.OP_DUP }, ...lastN(8), ...asm(['4n
 // (e.g. 500000001) passes "nLockTime >= R" and is final at once ("type confusion", BRC-215).
 const requireBlockHeightLockTime = () => [{ op: OP.OP_DUP }, ...lastN(8), ...asm(['4n']), { op: OP.OP_SPLIT }, { op: OP.OP_DROP }, { op: OP.OP_BIN2NUM }, ...asm(['500000000n']), { op: OP.OP_LESSTHAN }, { op: OP.OP_VERIFY }]
 
+// Parameter checks (Lease-Template §4.5.1): deadlines are absolute block heights 1 <= h < 500000000.
+function assertBlockHeight (name, h) {
+  if (!Number.isInteger(h) || h < 1 || h >= 500000000) throw new Error(`${name} must be a block height 1 <= h < 500000000 (got ${h})`)
+}
+
 // Recovery branch (pattern from cardtable spec/recovery-rules.md): after the absolute deadline R,
 // the designated recovery authority RA may spend; RA chooses the output. Stack in: preimage, 0x41, sig_RA.
 // Used by the history-page output (RFC-0300 §8). Removed from the lease (Lease-Template §4.3).
 function recoveryBranch (R, RA) {
+  assertBlockHeight('R', R)
   return [
     pk(RA), { op: OP.OP_CHECKSIGVERIFY },
     ...authenticate(), ...checkSighash41(),
@@ -113,4 +119,4 @@ function run (lock, unlockChunks, ctx) {
 }
 
 
-export { sha256, H256, u64, varint, push, asm, lastN, bytes, pk, checkSighash41, checkOutO, authenticate, gateExpire, requireNonFinalSeq, requireLockTimeAtLeast, requireBlockHeightLockTime, requireSingleInput, recoveryBranch, preimage, sign, run }
+export { sha256, H256, u64, varint, push, asm, lastN, bytes, pk, checkSighash41, checkOutO, authenticate, gateExpire, requireNonFinalSeq, requireLockTimeAtLeast, requireBlockHeightLockTime, requireSingleInput, assertBlockHeight, recoveryBranch, preimage, sign, run }

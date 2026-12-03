@@ -210,7 +210,7 @@ RFC/
 ├─ RFC-0403.md                   Interest Layer
 ├─ RFC-0404.md                   Freigabe, Auslieferung und Wiederherstellung
 ├─ RFC-0405.md                   Zeitlich begrenzte, exklusive Freigabe
-├─ Lease-Template-RFC-0405.md    Lease-Script, vier Pfade, im Interpreter geprüft
+├─ Lease-Template-RFC-0405.md    Lease-Script, drei Pfade, im Interpreter geprüft
 ├─ Testvektoren.md               Übersicht Testvektoren
 ├─ Testvektoren-0100-0102.md     berechnete Werte
 ├─ Testvektoren-RFC-0402.md

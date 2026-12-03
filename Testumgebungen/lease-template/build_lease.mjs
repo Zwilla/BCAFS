@@ -86,6 +86,11 @@ check('extend only U signs (U + U)', extendCase({ signers: [U, U] }).ok, false)
 check('extend wrong signers (O + O)', extendCase({ signers: [O, O] }).ok, false)
 check('extend alone with seq FFFFFFFF (replaces held expire)', extendCase({ signers: [U, O], seq: 0xffffffff }).ok, true)
 
+// builder parameter checks (N-08)
+const throws = f => { try { f(); return false } catch { return true } }
+check('builder: valid_until as timestamp rejected', throws(() => buildLease(1800000000, OUT_O, U, O)), true)
+check('builder: valid_until = 0 rejected', throws(() => buildLease(0, OUT_O, U, O)), true)
+
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(42)} valid=${String(got).padEnd(5)} (erwartet ${want})`)
 console.log(`\n${pass}/${cases.length} Testfälle wie erwartet. Lock-Script ${SIZE} Byte (drei Pfade: release, extend, expire).`)
 process.exit(pass === cases.length ? 0 : 1)

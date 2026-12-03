@@ -253,7 +253,7 @@ Off-Chain:
 | [RFC-0101](RFC/RFC-0101.md) | Chunk Format (AES-256-GCM, kompatibel mit BRC-369) | FINAL v2.1 |
 | [RFC-0102](RFC/RFC-0102.md) | Content Addressing | FINAL v1.0 |
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
-| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery) | DRAFT v0.1 |
+| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery) | DRAFT v0.3 |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |
 | [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
 | [RFC-0404](RFC/RFC-0404.md) | Freigabe, Auslieferung und Wiederherstellung (auf BRC-369) | DRAFT v0.1 |

@@ -25,7 +25,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Mitwirkende | `CONTRIBUTORS.md` |
 | Kernel-Modul | Konzept `Kernel-Module/Readme.md` (`bcafs.ko`, Lesepfad im Kernel, Vertrauen im Daemon) |
 | Browser-Erweiterung | Konzept v0.5 `Browser-Erweiterung/Readme.md` (2 Teile): Browser als „Encryptor“ ohne private Schlüssel, Sitzung per QR, BCA-Sitzungs-IDs, Öffnen per Handy-QR oder Passkey |
-| Zeitlich begrenzte Freigabe | **RFC-0405** (Draft v0.2): Lease mit Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte |
+| Zeitlich begrenzte Freigabe | **RFC-0405** (damals Draft v0.2, heute v0.10): Lease mit Zeitfenster, exklusiv, automatisches Ende, keine Weitergabe; eigene Werke bleiben eigene Objekte |
 | Zahlungen | RFC-0402 als optionale Erweiterung gekennzeichnet; Kaufablauf ausgelagert nach `docs/payments/Kauf-per-Bestellvertrag.md` |
 | BCA-Nutzungsrechte | Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5) (noch offen; die `PATENTS`-Erklärung der BSV Association deckt BCA nicht ab) |
 | Verschlüsselung | **RFC-0101 v2.0: AES-256-GCM**, IV = `salt ‖ index`, kein AAD, Schlüssel-Zusage `key_digest`; Chiffrat byte-identisch mit BRC-369 (Testvektoren von BRC-369 nachgerechnet, eigene Vektoren mit `@bsv/sdk` gegengeprüft); RFC-0100 v1.4 mit neuen Pflichtfeldern |
@@ -44,9 +44,9 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 | Manifest, Chunk, Content Addressing (RFC-0100–0102) | ✅ FINAL | offene Punkte siehe Abschnitt 4 |
 | Chunk-Pipeline Phase 1 | ✅ Referenz | [reference/bcafs-pack](../../reference/bcafs-pack/README.md): Datei→Chunks→AES-256-GCM→Merkle→Manifest, Testvektoren reproduziert, Rundlauf |
 | Directory Manifest (RFC-0103) | 🟡 Draft | |
-| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template geprüft (3 Pfade, 16/16, 1159 B); recovery aus dem Lease entfernt und ins History Book verlegt; Testnet offen |
+| Zeitlich begrenzte Freigabe (RFC-0405) | 🟡 Draft v0.10 | Lease-Template geprüft (3 Pfade, 18/18, 1159 B); recovery aus dem Lease entfernt und ins History Book verlegt; Testnet offen |
 | Freigabe/Auslieferung (RFC-0404) | 🟡 Draft v0.1 | auf BRC-369; Transport und Testvektoren offen |
-| History Book | 🟡 Draft v0.3 ([RFC-0300](../../RFC/RFC-0300.md)); Seiten-Output geprüft (14/14, 620 B, inkl. Pin-Schutz M-01) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
+| History Book | 🟡 Draft v0.3 ([RFC-0300](../../RFC/RFC-0300.md)); Seiten-Output geprüft (18/18, 620 B, inkl. Pin-Schutz M-01) | Ereignis = Transaktion; 1Sat Ordinals oder PushDrop (Punkt 16); Suche über Overlays (`@bsv/overlay`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Locator | 🟡 Konzept | **über UHRP vorgesehen** (BRC-26; ts-sdk `StorageUploader`/`StorageDownloader`, Overlay `ls_uhrp`; [Dienst „File storage“](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)); RFC-0105 geplant |
 | Herzschlag / Blockheader | 🟡 Konzept | Blockheader als fälschungssichere Uhr und Puls; Quelle: Dienst „Block headers“ (Chaintracks, `BlockHeadersService`, [Dienste im BSV-Stack](https://bsvblockchain.com/docs/concepts/architecture/#what-the-services-do)) |
 | Kernel-Modul | 🟡 Konzept | Empfehlung: zuerst FUSE |
@@ -83,7 +83,7 @@ Dokumente im Repo haben höchstens 500 Zeilen; längere werden in Teile aufgetei
 
 ### Technik
 
-12. **Lease-Template (RFC-0405):** alle drei Pfade (`release`, `extend`, `expire`) festgelegt und im Interpreter geprüft (15/15 Testfälle, Drei-Pfad-Script 1159 Byte): [RFC/Lease-Template-RFC-0405.md](../../RFC/Lease-Template-RFC-0405.md), Werkzeug [Testumgebungen/lease-template/](../../Testumgebungen/lease-template/README.md). Offen: Testnet-Test (G-29), eventuelle eigene BRC neben BRC-215.
+12. **Lease-Template (RFC-0405):** alle drei Pfade (`release`, `extend`, `expire`) festgelegt und im Interpreter geprüft (18/18 Testfälle, Drei-Pfad-Script 1159 Byte): [RFC/Lease-Template-RFC-0405.md](../../RFC/Lease-Template-RFC-0405.md), Werkzeug [Testumgebungen/lease-template/](../../Testumgebungen/lease-template/README.md). Offen: Testnet-Test (G-29), eventuelle eigene BRC neben BRC-215.
 13. **Chunk-Speicherung in Containern:** Ein verschlüsselter Chunk hat 4 112 Byte (RFC-0101 v2.0) und belegt einzeln gespeichert zwei 4-KiB-Blöcke einer SSD. Chunks einer Version deshalb gebündelt in Container-Dateien ablegen (vgl. `container_hash`, RFC-0105 geplant); Format festlegen. Einrichtung des Entwicklungsrechners: [docs/Entwicklungsrechner-Linux.md](../../docs/Entwicklungsrechner-Linux.md).
 14. ~~Genesis-Verhalten von `nLockTime` und `OP_CHECKLOCKTIMEVERIFY` bestätigen~~ – **erledigt**: ab Genesis No-ops ([BSV Docs: Script opcodes – Locktime](https://bsvblockchain.com/docs/reference/script-opcodes/#locktime)), Finalität über `nLockTime`/`nSequence` ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)); seit Chronicle (7. April 2026) zusätzlich `OP_SUBSTR`/`OP_LEFT`/`OP_RIGHT` ([Protocol eras](https://protocol.bsvblockchain.org/specification/opcodes#protocol-eras)). Siehe RFC-0405, Abschnitt 5.
 15. WebAuthn-PRF in Browser-Erweiterungen prüfen.

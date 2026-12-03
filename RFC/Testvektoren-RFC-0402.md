@@ -26,8 +26,8 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "objectId": "bcafs:test-object",
-  "accessModel": "free"
+  "object_id": "bcafs:test-object",
+  "access_model": "free"
 }
 ```
 
@@ -35,7 +35,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": true
+  "access_granted": true
 }
 ```
 
@@ -49,8 +49,8 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "objectId": "bcafs:test-object",
-  "accessModel": "pay-per-access",
+  "object_id": "bcafs:test-object",
+  "access_model": "pay-per-access",
 
   "payment": {
     "amount": 5,
@@ -64,7 +64,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": true,
+  "access_granted": true,
   "event": "PAYMENT_ACCESS"
 }
 ```
@@ -79,8 +79,8 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "objectId": "bcafs:test-object",
-  "accessModel": "pay-per-access"
+  "object_id": "bcafs:test-object",
+  "access_model": "pay-per-access"
 }
 ```
 
@@ -88,7 +88,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": false,
+  "access_granted": false,
   "reason": "payment_required"
 }
 ```
@@ -103,7 +103,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "objectId": "bcafs:test-object",
+  "object_id": "bcafs:test-object",
 
   "payment": {
     "amount": 5,
@@ -117,7 +117,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": false,
+  "access_granted": false,
   "reason": "invalid_settlement"
 }
 ```
@@ -128,17 +128,19 @@ Ziel ist die Überprüfung von:
 
 ## Subscription aktiv
 
+> **Hinweis:** In diesem Vektor der optionalen Erweiterung RFC-0402 sind `valid_until` und `current_time` **Unix-Zeitstempel**. Im Kern (RFC-0001 §4.7.1, RFC-0405) ist `valid_until` dagegen **immer eine Blockhöhe**. Die Angleichung von RFC-0402 an Blockhöhen ist offen.
+
 ### Eingabe
 
 ```json
 {
-  "objectId": "bcafs:test-object",
+  "object_id": "bcafs:test-object",
 
   "subscription": {
-    "validUntil": 2000000000
+    "valid_until": 2000000000
   },
 
-  "currentTime": 1900000000
+  "current_time": 1900000000
 }
 ```
 
@@ -146,7 +148,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": true
+  "access_granted": true
 }
 ```
 
@@ -160,13 +162,13 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "objectId": "bcafs:test-object",
+  "object_id": "bcafs:test-object",
 
   "subscription": {
-    "validUntil": 1800000000
+    "valid_until": 1800000000
   },
 
-  "currentTime": 1900000000
+  "current_time": 1900000000
 }
 ```
 
@@ -174,7 +176,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": false,
+  "access_granted": false,
   "reason": "subscription_expired"
 }
 ```
@@ -191,7 +193,7 @@ Ziel ist die Überprüfung von:
 {
   "type": "PAYMENT_ACCESS",
 
-  "objectId": "bcafs:test-object",
+  "object_id": "bcafs:test-object",
 
   "amount": 5,
 
@@ -203,7 +205,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "eventAccepted": true
+  "event_accepted": true
 }
 ```
 
@@ -221,7 +223,7 @@ Ziel ist die Überprüfung von:
 
   "consumer": "pubkey:bob",
 
-  "paymentConfirmed": true
+  "payment_confirmed": true
 }
 ```
 
@@ -229,7 +231,7 @@ Ziel ist die Überprüfung von:
 
 ```json
 {
-  "accessGranted": true
+  "access_granted": true
 }
 ```
 

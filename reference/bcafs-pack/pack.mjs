@@ -87,6 +87,12 @@ export function packFile (data, { dek = newDEK(), salt = randomBytes(4), name = 
 /** Prüfung in fester Reihenfolge (RFC-0101 §15): chunk_hash, cipher_hash, merkle_root, dann
  *  key_digest, dann GCM-Tags; zum Schluss content_hash des Klartexts. */
 export function verifyAndDecrypt (manifest, blobs, dek) {
+  // structure first (RFC-0101 §12): counts and lengths must match before any hashing
+  if (blobs.length !== manifest.chunk_count) throw new Error(`chunk_count stimmt nicht (${blobs.length} statt ${manifest.chunk_count})`)
+  if (manifest.chunk_count !== Math.ceil(manifest.size / CHUNK)) throw new Error('chunk_count passt nicht zu size')
+  if (manifest.cipher_length !== manifest.size + 16 * manifest.chunk_count) throw new Error('cipher_length passt nicht zu size und chunk_count')
+  const total = blobs.reduce((n, b) => n + b.length, 0)
+  if (total !== manifest.cipher_length) throw new Error(`cipher_length stimmt nicht (${total} statt ${manifest.cipher_length})`)
   for (let i = 0; i < blobs.length; i++)
     if (hex(sha256(blobs[i])) !== manifest.chunks[i]) throw new Error(`chunk_hash[${i}] stimmt nicht (Speicher/Lieferweg)`)
   if (hex(sha256(Buffer.concat(blobs))) !== manifest.cipher_hash) throw new Error('cipher_hash stimmt nicht')
@@ -95,5 +101,6 @@ export function verifyAndDecrypt (manifest, blobs, dek) {
   const salt = Buffer.from(manifest.salt, 'hex')
   const data = Buffer.concat(blobs.map((b, i) => decryptChunk(b, dek, salt, i)))   // wirft bei falschem Tag (Eigentümer)
   if (hex(sha256(data)) !== manifest.content_hash) throw new Error('content_hash stimmt nicht (Klartext weicht vom Manifest ab)')
+  if (data.length !== manifest.size) throw new Error('size stimmt nicht')
   return data
 }

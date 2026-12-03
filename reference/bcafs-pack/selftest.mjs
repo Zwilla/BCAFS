@@ -55,5 +55,14 @@ eq('key_digest (TEST_DEK)', keyDigest(TEST_DEK).toString('hex'), '8f54226084791b
   eq('Negativtest falscher DEK wirft', String(threw), 'true')
 }
 
+// Negativtests Struktur: fehlender Chunk, manipulierte Länge
+{
+  const { manifest, blobs, dek } = packFile(Buffer.alloc(10500, 0x61), { dek: TEST_DEK, salt: TEST_SALT })
+  const t = f => { try { f(); return 'kein Fehler' } catch (e) { return e.message.split(' ')[0] } }
+  eq('Negativtest fehlender Chunk', t(() => verifyAndDecrypt(manifest, blobs.slice(0, 2), dek)), 'chunk_count')
+  eq('Negativtest falsche cipher_length', t(() => verifyAndDecrypt({ ...manifest, cipher_length: manifest.cipher_length + 1 }, blobs, dek)), 'cipher_length')
+  eq('Negativtest falsche size', t(() => verifyAndDecrypt({ ...manifest, size: manifest.size + 1 }, blobs, dek)), 'cipher_length')
+}
+
 console.log(fails === 0 ? '\nAlle Testvektoren reproduziert.' : `\n${fails} Abweichung(en).`)
 process.exit(fails === 0 ? 0 : 1)

@@ -168,7 +168,7 @@ Jeder Testvektor besteht aus:
 
   "input": {},
 
-  "expectedOutput": {}
+  "expected_output": {}
 }
 ```
 
@@ -217,7 +217,7 @@ Erwartete Ausgabe:
 
 ```json
 {
-  "currentOwner": "pubkey:abc123"
+  "current_owner": "pubkey:abc123"
 }
 ```
 
@@ -298,7 +298,7 @@ Jeder Testvektor enthält:
 
 ```json
 {
-  "bcafsVersion": "0.1-alpha"
+  "bcafs_version": "0.1-alpha"
 }
 ```
 

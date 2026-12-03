@@ -3,7 +3,8 @@
 # Einziger Unterschied zum Original (lee-makros.sx): "00 cat bin2num 1add" statt
 # "00 cat 1add". Das zusätzliche OP_BIN2NUM entfernt das überflüssige Vorzeichenbyte,
 # das bei nVersion = 1 zu "non-minimally encoded script number" führt.
-# Ergebnis (pushtx-interpreter/pushtx_spend.mjs, 2. Dezember 2026): 426 Byte,
+# Ergebnis (pushtx-interpreter/pushtx_spend.mjs, 2. Dezember 2026): Makro 425 Byte
+# (426 Byte mit dem OP_CHECKSIG, das das Testskript anhängt),
 # 1000/1000 gültig bei nVersion = 1, alle manipulierten Preimages abgelehnt.
 # Grundlage ist Lees Makro; Nutzung auf Grundlage seiner informellen Erlaubnis
 # (https://x.com/Brendan_Lee__/status/2128089817166860428), siehe Kopf von lee-makros.sx.

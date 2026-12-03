@@ -28,6 +28,6 @@ also
 00 cat bin2num 1add
 ```
 
-Damit: 426 Byte, 1000/1000 gültig bei `nVersion = 1`, alle manipulierten Preimages abgelehnt (`pushtx_spend.mjs`, 2. Dezember 2026). Diese eine Änderung ist eine BCAFS-Anpassung; das umgebende Makro bleibt Lees Werk.
+Damit: Makro 425 Byte (426 Byte im Testskript, das ein `OP_CHECKSIG` anhängt), 1000/1000 gültig bei `nVersion = 1`, alle manipulierten Preimages abgelehnt (`pushtx_spend.mjs`, 2. Dezember 2026). Diese eine Änderung ist eine BCAFS-Anpassung; das umgebende Makro bleibt Lees Werk.
 
 Für eine eventuelle BRC-Einreichung wird die Quelle erneut sauber referenziert.

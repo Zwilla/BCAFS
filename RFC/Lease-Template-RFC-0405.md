@@ -6,7 +6,7 @@
 
 ## 1. Zweck
 
-Dieses Dokument legt das Script eines BCAFS-Lease-Outputs fest: die konkrete Umsetzung des `expire`-Pfades aus RFC-0405 §5.2, mit Bytes und Interpreter-Tests. `release` und `extend` nutzen gewöhnliche Signaturen und sind unten nur skizziert.
+Dieses Dokument legt das Script eines BCAFS-Lease-Outputs fest: die konkrete Umsetzung der drei Pfade `release`, `extend` und `expire` aus RFC-0405 §5.2, mit Bytes und Interpreter-Tests (18/18, §4.4). Außerdem beschreibt es den Recovery-Baustein, der im History Book eingesetzt wird (§4.3, §4.5).
 
 Der `expire`-Pfad ist der sicherheitskritische, weil er **ohne Signatur** auskommt: Nach `valid_until` darf ihn jeder auslösen. Er muss deshalb selbst erzwingen, dass die Transaktion genau an den Eigentümer `O` zurückgeht und nicht als „Pin“ missbraucht wird.
 
@@ -134,7 +134,7 @@ Unlocking (im Seiten-Output): `<preimage> <0x41> <sig_RA> OP_0`
 
 ### 4.4 Im Interpreter geprüft
 
-Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Drei-Pfad-Script **1159 Byte**, 16/16 Testfälle (2. Dezember 2026):
+Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs). Drei-Pfad-Script **1159 Byte**, 18/18 Testfälle (16 Script-Fälle plus 2 Builder-Prüfungen; 3. Dezember 2026):
 
 | Pfad | Fall | Ergebnis |
 |---|---|---|
@@ -145,7 +145,7 @@ Werkzeug: [`build_lease.mjs`](../Testumgebungen/lease-template/build_lease.mjs).
 | extend | nur `U` + `U`, nur `O` + `O` | ✅ je ungültig |
 | extend | allein mit `nSequence = 0xFFFFFFFF` (ersetzt eine gehaltene `expire`, RFC-0405 §5.1) | ✅ gültig |
 
-Der Recovery-Baustein ist im History-Book-Seiten-Output geprüft ([`build_page.mjs`](../Testumgebungen/history-page/build_page.mjs), 14/14, 620 Byte): kooperativ durch den Eigentümer, auch allein mit `0xFFFFFFFF`; Recovery durch `RA` nach `R`; abgelehnt vor `R`, durch Fremde, mit finalem `nSequence`, mit zusätzlichem Eingang, mit zukünftigem und mit vergangenem Zeitstempel; Totmannschalter (eine neuere Seite mit späterem `R` blockiert die alte Frist).
+Der Recovery-Baustein ist im History-Book-Seiten-Output geprüft ([`build_page.mjs`](../Testumgebungen/history-page/build_page.mjs), 18/18 inkl. 4 Builder-Prüfungen, 620 Byte): kooperativ durch den Eigentümer, auch allein mit `0xFFFFFFFF`; Recovery durch `RA` nach `R`; abgelehnt vor `R`, durch Fremde, mit finalem `nSequence`, mit zusätzlichem Eingang, mit zukünftigem und mit vergangenem Zeitstempel; Totmannschalter (eine neuere Seite mit späterem `R` blockiert die alte Frist).
 
 ### 4.5 Recovery-Frist `R` und Recovery-Instanz `RA`
 
@@ -155,7 +155,7 @@ Diese Regeln gelten für jeden Output, der den Recovery-Baustein trägt, heute d
 
 Die Recovery-Frist `R` wird beim Anlegen des Outputs gewählt und als Konstante in den Script-Bytecode geschrieben. Danach ist sie für diesen Output **unveränderlich**. Im History Book setzt jede neue Seite ein neues `R` (Totmannschalter, RFC-0300 §8).
 
-Regeln beim Anlegen (die Software lehnt sonst ab):
+Regeln beim Anlegen (die Software lehnt sonst ab; in den Referenz-Buildern umgesetzt: `assertBlockHeight` in `Testumgebungen/lib/script-lib.mjs` für Regeln 1 und 2, `buildPage(…, { validUntil })` für Regel 3, jeweils mit Tests):
 
 1. `R` ist eine **absolute Blockhöhe**, kein Zeitstempel und keine Dauer: `R = aktuelle Höhe + gewählte Dauer in Blöcken`. Relative Fristen über `nSequence` gibt es auf BSV seit Genesis nicht mehr ([Sequence and Locktime](https://protocol.bsvblockchain.org/concepts/sequence-and-locktime)).
 2. `R < 500 000 000` (Blockhöhen-Semantik von `nLockTime`, wie `valid_until`).
@@ -195,7 +195,7 @@ Grundsätze:
 2. Bei einer Multisig-`RA` sollte der Eigentümer **mitzeichnen können, aber nicht müssen** (2-von-3).
 3. `RA` wird wie `R` beim Anlegen festgelegt und ist danach unveränderlich.
 
-> **Stand der Implementierung:** Der geprüfte Baustein (History-Book-Seite, 14/14) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
+> **Stand der Implementierung:** Der geprüfte Baustein (History-Book-Seite, 18/18) unterstützt `RA` derzeit als **einzelnen Schlüssel** (`<RA> OP_CHECKSIGVERIFY`). Eine Multisig-`RA` (2-von-3) braucht einen geänderten `recovery`-Zweig mit `OP_CHECKMULTISIG` und eigene Testfälle. Bis dahin ist die Multisig-Empfehlung eine Zielvorgabe, kein geprüfter Stand.
 
 ---
 

@@ -3,7 +3,7 @@
 //   node cli.mjs unpack <ordner> <ziel-datei>        -> prüft und entschlüsselt (braucht dek.hex im Ordner)
 // Der DEK wird hier zur Veranschaulichung als dek.hex gespeichert. In der echten BCAFS-Nutzung
 // wird er nie im Klartext abgelegt, sondern im Secure Element gewrappt (RFC-0101 §4).
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
 import { packFile, verifyAndDecrypt } from './pack.mjs'
 
@@ -14,7 +14,8 @@ if (cmd === 'pack') {
   mkdirSync(b, { recursive: true })
   blobs.forEach((blob, i) => writeFileSync(join(b, manifest.chunks[i] + '.chunk'), blob))
   writeFileSync(join(b, 'manifest.json'), JSON.stringify(manifest, null, 2))
-  writeFileSync(join(b, 'dek.hex'), dek.toString('hex'))
+  writeFileSync(join(b, 'dek.hex'), dek.toString('hex'), { mode: 0o600 })   // nur der Eigentümer darf lesen
+  chmodSync(join(b, 'dek.hex'), 0o600)   // auch wenn die Datei schon existierte
   console.log(`gepackt: ${manifest.chunk_count} Chunk(s), ${manifest.cipher_length} Byte Chiffrat`)
   console.log(`object_id  = bcafs:file:${manifest.content_hash}`)
   console.log(`merkle_root= ${manifest.merkle_root}`)

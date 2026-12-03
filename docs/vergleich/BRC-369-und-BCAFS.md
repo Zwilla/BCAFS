@@ -10,7 +10,7 @@ BRC-369 regelt, **wie ein verschlüsselter Inhalt an viele Empfänger freigegebe
 einmal verschlüsseln, das Chiffrat offen ablegen, den Schlüssel einzeln an jeden Empfänger geben, der eine Bedingung erfüllt.
 
 BCAFS regelt bisher vor allem, **wie eine Datei gespeichert wird** (RFC-0100, RFC-0101) und **wem eine Freigabe gehört** (RFC-0405).
-Wie der Schlüssel zu einem Dritten kommt, ist offen. Genau das sollte RFC-0404 klären.
+Wie der Schlüssel zu einem Dritten kommt, regelt [RFC-0404](../../RFC/RFC-0404.md).
 
 **Empfehlung:** RFC-0404 baut auf BRC-369 auf, statt einen eigenen Weg zu erfinden. BCAFS übernimmt dafür vier Ideen (Abschnitt 4) und behält sein Speicherformat.
 
