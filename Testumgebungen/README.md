@@ -23,6 +23,7 @@ Voraussetzung: Node.js 22 oder neuer. Für `brc-106-opcodes` nur `bash` und `cur
 | `lease-template/` | RFC-0405: Lease-Script mit drei Pfaden (`release`, `extend`, `expire`) | `node lease-template/build_lease.mjs` | 18/18, 1159 Byte |
 | `history-page/` | RFC-0300 §8: Seiten-Output (kooperativ + Recovery, Totmannschalter) | `node history-page/build_page.mjs` | 18/18, 620 Byte |
 | `pq-revoke/` | PQ-Schlüssel-Registrierung §6, §8.2: Widerrufssperre (Hash-Vorabbild zusätzlich zur ECDSA-Signatur) gegen Widerruf durch gebrochenes ECDSA | `node pq-revoke/build_revoke.mjs` | 8/8, Lock B 93 Byte (+35) |
+| `archive-beef/` | RFC-0300 §17 Punkt 6a: Wie BEEF (BRC-62) und Atomic BEEF (BRC-95) eine Kette geminter Seiten packen | `node archive-beef/beef_chain.mjs` | 6/6: gewöhnliches BEEF behält alle 4 Seiten (422 Byte), Atomic BEEF nur die Spitze |
 | `lib/` | gemeinsame Bausteine (SX-Assembler, OP_PUSH_TX-Authentifizierung, Preimage-Prüfungen, Recovery-Zweig) | – | von `lease-template`, `history-page` und `pq-revoke` genutzt |
 | `brc-106-opcodes/` | Opcode-Namen in Node und SDKs (Grundlage für [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392)) | `bash brc-106-opcodes/opcode_vergleich.sh` | Node v1.2.3, TS-, Go- und Py-SDK für `0xb1`–`0xbc` und `0xf9`–`0xff` |
 
