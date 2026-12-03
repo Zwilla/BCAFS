@@ -42,7 +42,7 @@ Nachvollziehbare Dokumentation der Entwicklung von:
 
 ### Locator
 
-🟡 Konzept: über UHRP vorgesehen
+🟡 Entwurf: RFC-0105 (UHRP)
 
 ### P2P
 
@@ -56,9 +56,13 @@ Nachvollziehbare Dokumentation der Entwicklung von:
 
 ## Dokumente
 
+### [Projektstatus_03-12-2026_003.md](Projektstatus_03-12-2026_003.md)
+
+Aktueller Gesamtstatus (Verfügbarkeit, RFC-0105, Storage-Mempool, Prüfstand).
+
 ### [Projektstatus_01-12-2026_002.md](Projektstatus_01-12-2026_002.md)
 
-Aktueller Gesamtstatus (Grenze Dateisystem / Zahlung, neue Konzepte, offene Punkte).
+Status vom 1. Dezember 2026 (Grenze Dateisystem / Zahlung, neue Konzepte, offene Punkte).
 
 ### [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
 

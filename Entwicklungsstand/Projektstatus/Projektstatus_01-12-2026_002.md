@@ -1,5 +1,5 @@
 # BCAFS – Projektstatus
-**Stand: 1. Dezember 2026** · Vorgänger: [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
+**Stand: 1. Dezember 2026 (abgelöst durch [Projektstatus_03-12-2026_003.md](Projektstatus_03-12-2026_003.md))** · Vorgänger: [Projektstatus_29-11-2026_001.md](Projektstatus_29-11-2026_001.md)
 
 ---
 
