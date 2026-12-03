@@ -254,7 +254,7 @@ Off-Chain:
 | [RFC-0102](RFC/RFC-0102.md) | Content Addressing | FINAL v1.0 |
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
 | [RFC-0105](RFC/RFC-0105.md) | Lieferweg UHRP (Locator, Hosts, Verlängerung) | DRAFT v0.1 |
-| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery, Verfügbarkeit) | DRAFT v0.4 |
+| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery, Verfügbarkeit, Script oder Replay, Archivpaket) | DRAFT v0.5 |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |
 | [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
 | [RFC-0404](RFC/RFC-0404.md) | Freigabe, Auslieferung und Wiederherstellung (auf BRC-369) | DRAFT v0.1 |
