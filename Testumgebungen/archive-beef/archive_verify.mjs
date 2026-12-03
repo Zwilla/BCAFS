@@ -10,6 +10,9 @@
 // The verifier knows the book's GENESIS pages itself (like its header chain). It also rebuilds the page output
 // from the page fields (owner, recovery_deadline, recovery_authority) and compares it byte for byte with the
 // script on chain: the replay follows the page fields, the chain follows the script (Grok, Nachtrag P1b).
+// DELETE_OBJECT (RFC-0300 §8, decided by Michael on 3 December 2026): the page output is the canonical tombstone
+// OP_FALSE OP_RETURN <page_hash> (bytes 00 6a 20 + page_hash) with value 0 sat; it is accepted only as the last page.
+// The tombstone is recognised in every step (isPage, pageHashOf, walk, step 4), not only in step 4 (ChatGPT-Nachtrag P1d §1).
 // Unlocking scripts are placeholders: this test checks packing, membership and replay, not the spends
 // (the spend paths are checked in history-page/build_page.mjs).
 // Each mined page sits alone in its own block, so its BUMP is a single leaf with root = txid;
@@ -34,23 +37,33 @@ const gen0 = mkPage(G, { book_id: null, chain_id: null, page_class: 'GENESIS', p
 const GENESIS = [{ height: 899999, carried_by: 'ab'.repeat(32), page_vout: 0, spends_output_of: null, page: gen0 }]
 const bodyOutput = page => new LockingScript([{ op: OP.OP_FALSE }, { op: OP.OP_RETURN }, { op: jcsPage(page).length < 76 ? jcsPage(page).length : OP.OP_PUSHDATA2, data: [...Buffer.from(jcsPage(page))] }])
 const placeholderUnlock = () => new UnlockingScript([{ op: OP.OP_1 }])
-const pageHashOf = tx => hex(tx.outputs[0].lockingScript.chunks[0].data ?? [])
+const isTombstoneLike = ls => ls.chunks[0]?.op === OP.OP_FALSE && ls.chunks[1]?.op === OP.OP_RETURN
+const tombstone = hashHex => LockingScript.fromHex('006a20' + hashHex)   // canonical DELETE_OBJECT output
+// page_hash pushed by the page output: first push of the page script, or the push after OP_FALSE OP_RETURN of a tombstone
+// (after OP_RETURN the SDK keeps the rest as one data chunk, so it is parsed again)
+const pageHashOf = tx => { const ls = tx.outputs[0].lockingScript
+  if (!isTombstoneLike(ls)) return hex(ls.chunks[0].data ?? [])
+  try { return hex(LockingScript.fromBinary(ls.chunks[1].data ?? []).chunks[0]?.data ?? []) } catch { return '' } }
 
 // ---- build a chain of real page outputs ----
-function makeChain (n, { mineTip = true, tipFunding = null, tamper = null, scriptR = i => 1050000 + i } = {}) {
+// deleteTip: the last page is DELETE_OBJECT; its output 0 is the tombstone, or a variant for the negative cases
+function makeChain (n, { mineTip = true, tipFunding = null, tamper = null, scriptR = i => 1050000 + i, deleteTip = null } = {}) {
   const pages = []; let prev = null; let prevPage = null
   const W = owner.toPublicKey().toString()
   for (let i = 0; i < n; i++) {
-    const page = mkPage(owner, { book_id: gen0.page_hash, chain_id: i === 0 ? null : pages[0].bcafsPage.page_hash, page_class: i === 0 ? 'CREATE_OBJECT' : 'UPDATE_OBJECT',
-      page_number: i, prev_page_hash: prevPage?.page_hash ?? null, actor: W, owner: W, recovery_authority: RA.toPublicKey().toString(), recovery_deadline: 1050000 + i,
-      payload: i === 0 ? { object_type: 'file' } : { version_number: i } })
+    const del = deleteTip && i === n - 1
+    const page = mkPage(owner, { book_id: gen0.page_hash, chain_id: i === 0 ? null : pages[0].bcafsPage.page_hash, page_class: i === 0 ? 'CREATE_OBJECT' : del ? 'DELETE_OBJECT' : 'UPDATE_OBJECT',
+      page_number: i, prev_page_hash: prevPage?.page_hash ?? null, actor: W, owner: W, recovery_authority: del ? null : RA.toPublicKey().toString(), recovery_deadline: del ? null : 1050000 + i,
+      payload: i === 0 ? { object_type: 'file' } : del ? null : { version_number: i } })
     if (tamper) tamper(i, page)
     const tx = new Transaction()
     if (prev) tx.addInput({ sourceTransaction: prev, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff })
     else tx.addInput({ sourceTXID: 'aa'.repeat(32), sourceOutputIndex: 1, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // funding of CREATE (mined elsewhere)
     if (i === n - 1 && tipFunding) tx.addInput({ sourceTransaction: tipFunding, sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff }) // extra input (RFC-0300 §13)
-    tx.addOutput({ satoshis: 2000, lockingScript: buildPage(Buffer.from(page.page_hash, 'hex'), owner, scriptR(i), RA) })
+    if (!del) tx.addOutput({ satoshis: 2000, lockingScript: buildPage(Buffer.from(page.page_hash, 'hex'), owner, scriptR(i), RA) })
+    else tx.addOutput({ satoshis: deleteTip.value ?? 0, lockingScript: deleteTip.script ? deleteTip.script(page.page_hash) : tombstone(page.page_hash) })
     tx.addOutput({ satoshis: 0, lockingScript: bodyOutput(page) })
+    if (del) tx.addOutput({ satoshis: 1999, lockingScript: new LockingScript([{ op: 33, data: [...owner.toPublicKey().encode(true)] }, { op: OP.OP_CHECKSIG }]) }) // reserve back to owner (wallet rule)
     tx.bcafsPage = page
     if (i < n - 1 || mineTip) tx.merklePath = new MerklePath(900000 + i, [[{ offset: 0, hash: tx.id('hex'), txid: true }]])
     pages.push(tx); prev = tx; prevPage = page
@@ -74,11 +87,12 @@ function verifyArchive (env, expectedRef, headers, genesis = GENESIS) {
   if (archiveRef(env) !== expectedRef) return 'reject: archive_ref'
   const beef = Beef.fromBinary(Utils.toArray(env.beef, 'base64'))
   const byId = new Map(beef.txs.map(t => [t.txid, t]))
-  const isPage = tx => tx.outputs[0]?.lockingScript.chunks.length > 2 && tx.outputs[0].lockingScript.chunks[1].op === OP.OP_DROP
+  const isPage = tx => !!tx.outputs[0] && (isTombstoneLike(tx.outputs[0].lockingScript) || (tx.outputs[0].lockingScript.chunks.length > 2 && tx.outputs[0].lockingScript.chunks[1].op === OP.OP_DROP))
   // (2) walk from the tip back to the CREATE page (page_hash == chain_id)
   const chain = []; let cur = byId.get(env.tip_txid)
   while (cur) {
     const tx = cur.tx; if (!tx || !isPage(tx)) return 'reject: tip or page missing'
+    if (chain.length > 0 && isTombstoneLike(tx.outputs[0].lockingScript)) return 'reject: tombstone is not the last page'
     chain.push(cur)
     if (pageHashOf(tx) === env.chain_id) break
     const prevIn = tx.inputs.find(i => i.sourceOutputIndex === 0 && byId.get(i.sourceTXID)?.tx && isPage(byId.get(i.sourceTXID).tx))
@@ -106,8 +120,13 @@ function verifyArchive (env, expectedRef, headers, genesis = GENESIS) {
     let page; try { page = JSON.parse(Buffer.from(body ?? []).toString('utf8')) } catch { return 'reject: page body missing' }
     if (!page || typeof page !== 'object' || pageHash(page) !== pageHashOf(tx) || page.page_hash !== pageHashOf(tx)) return 'reject: page body does not match page output'
     const asKey = hexPub => ({ toPublicKey: () => PublicKey.fromString(hexPub) })
-    let expected; try { expected = buildPage(Buffer.from(page.page_hash, 'hex'), asKey(page.owner), page.recovery_deadline, asKey(page.recovery_authority)).toHex() } catch { expected = null }
-    if (expected !== tx.outputs[0].lockingScript.toHex()) return 'reject: page output script does not match page fields'
+    if (page.page_class === 'DELETE_OBJECT') {   // canonical tombstone, value 0 sat (RFC-0300 §8)
+      if (tombstone(page.page_hash).toHex() !== tx.outputs[0].lockingScript.toHex()) return 'reject: DELETE output is not the canonical tombstone'
+      if (tx.outputs[0].satoshis !== 0) return 'reject: tombstone value is not 0'
+    } else {
+      let expected; try { expected = buildPage(Buffer.from(page.page_hash, 'hex'), asKey(page.owner), page.recovery_deadline, asKey(page.recovery_authority)).toHex() } catch { expected = null }
+      if (expected !== tx.outputs[0].lockingScript.toHex()) return 'reject: page output script does not match page fields'
+    }
     const prevIn = i === 0 ? null : tx.inputs.find(inp => inp.sourceTXID === ordered[i - 1].txid)
     entries.push({ height: bumpIndex === undefined ? env.tip_height + 1 : beef.bumps[bumpIndex].blockHeight, carried_by: txid, page_vout: 0,
       spends_output_of: prevIn ? `${prevIn.sourceTXID}:${prevIn.sourceOutputIndex}` : null, page })
@@ -148,6 +167,17 @@ const pagesB = makeChain(4, { tamper: (i, p) => { if (i === 1) p.payload = { ver
 check('page body changed after page_hash was pushed', verifyArchive(envB, archiveRef(envB), headersFor(pagesB)), 'reject: page body does not match page output')
 const pagesR = makeChain(4, { scriptR: i => i === 1 ? 1050000 + 1 - 1000 : 1050000 + i }); const envR = makeEnvelope(pagesR)
 check('script R on page 1 differs from recovery_deadline', verifyArchive(envR, archiveRef(envR), headersFor(pagesR)), 'reject: page output script does not match page fields')
+// DELETE_OBJECT as the last page: tombstone (RFC-0300 §8); each negative case fails only at its own check
+const runD = (opts, n = 4) => { const p = makeChain(n, opts); const e = makeEnvelope(p); return verifyArchive(e, archiveRef(e), headersFor(p)) }
+check('valid archive ending in DELETE_OBJECT (tombstone, 0 sat)', runD({ deleteTip: {} }), 'ok')
+check('tombstone is 3 + 32 bytes, value 0', (() => { const o = makeChain(2, { deleteTip: {} })[1].outputs[0]; return o.lockingScript.toBinary().length + '/' + o.satoshis })(), '35/0')
+check('DELETE output spendable (page script instead of tombstone)', runD({ deleteTip: { value: 2000, script: h => buildPage(Buffer.from(h, 'hex'), owner, 1050003, RA) } }), 'reject: DELETE output is not the canonical tombstone')
+check('tombstone with a wrong page_hash', runD({ deleteTip: { script: () => tombstone('ee'.repeat(32)) } }), 'reject: page body does not match page output')
+check('tombstone not canonical (OP_PUSHDATA1 for the hash)', runD({ deleteTip: { script: h => LockingScript.fromHex('006a4c20' + h) } }), 'reject: DELETE output is not the canonical tombstone')
+check('tombstone with value 1 sat', runD({ deleteTip: { value: 1 } }), 'reject: tombstone value is not 0')
+{ const p = makeChain(3, { deleteTip: {} }); const t = new Transaction(); t.addInput({ sourceTransaction: p[2], sourceOutputIndex: 0, unlockingScript: placeholderUnlock(), sequence: 0xffffffff })
+  t.addOutput({ satoshis: 0, lockingScript: buildPage(Buffer.from(p[2].bcafsPage.page_hash, 'hex'), owner, 1050009, RA) }); t.merklePath = new MerklePath(900003, [[{ offset: 0, hash: t.id('hex'), txid: true }]])
+  const e = makeEnvelope([...p, t]); check('page after a tombstone (modelled, not spendable on chain)', verifyArchive(e, archiveRef(e), headersFor([...p, t])), 'reject: tombstone is not the last page') }
 check('replay without the writer in the known GENESIS', verifyArchive(env, ref, headers, []), 'reject: replay BOOK at page 0')
 
 for (const [ok, name, got, want] of cases) console.log(`${ok ? 'OK  ' : 'FAIL'} ${name.padEnd(52)} -> ${got}`)
