@@ -105,7 +105,7 @@ sig_pq2 = Sign_{pq2_alg}(pq2_priv, msg)           (nur bei hybrider Registrierun
 
 Bei hybrider Registrierung kommt `sig_pq2` als viertes Feld hinzu: `<record> <sig_ec> <sig_pq> <sig_pq2> OP_2DROP OP_2DROP <identity> OP_CHECKSIG`.
 
-**Mit Widerrufssperre (empfohlen, §8.2):** `<record> <sig_ec> <sig_pq> OP_DROP OP_2DROP OP_SHA256 <revoke_hash> OP_EQUALVERIFY <identity> OP_CHECKSIG`. Ausgeben verlangt dann zusätzlich das Widerrufsgeheimnis `r`. Im Interpreter geprüft: [Testumgebungen/pq-revoke](../../Testumgebungen/pq-revoke/build_revoke.mjs), 8/8, 35 Byte mehr als ohne Sperre.
+**Mit Widerrufssperre (empfohlen, §8.2):** `<record> <sig_ec> <sig_pq> OP_DROP OP_2DROP OP_SHA256 <revoke_hash> OP_EQUALVERIFY <identity> OP_CHECKSIG`. Ausgeben verlangt dann die ECDSA-Signatur **und** das Widerrufsgeheimnis `r`. Hybride Form mit vier Feldern: `<record> <sig_ec> <sig_pq> <sig_pq2> OP_2DROP OP_2DROP OP_SHA256 <revoke_hash> OP_EQUALVERIFY <identity> OP_CHECKSIG`. Im Interpreter geprüft: [Testumgebungen/pq-revoke](../../Testumgebungen/pq-revoke/build_revoke.mjs), 13/13; 35 Byte mehr als ohne Sperre.
 
 **Warum ausgebbar statt `OP_FALSE OP_RETURN`:** Solange der Output unverbraucht ist, gilt die Registrierung. Ausgeben heißt widerrufen. Das ist dasselbe Muster wie der `revocationOutpoint` in [BRC-169 §9](https://github.com/bsv-blockchain/BRCs/blob/master/peer-to-peer/0169.md). Grenze, dort ebenfalls benannt: SPV beweist die Aufnahme in einen Block, aber nicht, dass ein Output **unverbraucht** ist; dafür braucht es einen Index der Ausgaben.
 
@@ -179,7 +179,7 @@ Die SHAKE-Varianten haben dieselben Größen. „s“ steht für kleine Signatur
 2. Signiert vom **alten PQ-Schlüssel** und vom **neuen PQ-Schlüssel**; ECDSA zusätzlich, solange sie noch als sicher gilt.
 3. Dieselbe Transaktion **gibt den alten Output aus**. Alt ungültig und neu gültig werden so in einem Schritt wirksam.
 
-**Widerruf ohne Nachfolger:** alten Output ausgeben, ohne neuen Datensatz.
+**Widerruf ohne Nachfolger:** alten Output ausgeben, ohne neuen Datensatz, oder einen Datensatz `KEY_REVOKE` veröffentlichen (§8.1).
 
 **Nach dem „Q-Day“:** ECDSA-Signaturen zählen für neue Registrierungen nicht mehr. Gültig bleiben Ketten, die vorher angelegt wurden und ab dann nur über PQ-Signaturen fortgeführt werden. Daraus folgt die Empfehlung: **jetzt registrieren**, solange ECDSA noch trägt.
 
@@ -189,13 +189,15 @@ Die SHAKE-Varianten haben dieselben Größen. „s“ steht für kleine Signatur
 2. `record_hash` neu berechnen, `sig_pq` mit `pq_pub` prüfen.
 3. `sig_ec` mit `identity` prüfen; liegt der Block nach dem festgelegten Stichtag für ECDSA, stattdessen die Kette über `prev` bis zu einer Registrierung vor dem Stichtag verfolgen.
 4. `recent_block` liegt vor dem Block der Transaktion und ist in der Hauptkette.
-5. Output unverbraucht (Index der Ausgaben, mit dessen Grenzen). Ist er verbraucht, entscheidet §8.1, ob das ein Widerruf ist.
+5. Trägt der Datensatz `revoke_hash`: Das Output-Script ist byte-gleich mit der Vorlage aus §6 (mit Widerrufssperre), und `revoke_hash` im Script ist gleich `revoke_hash` im Datensatz. Sonst gilt die Registrierung als ohne Sperre (Variante A).
+6. Output unverbraucht (Index der Ausgaben, mit dessen Grenzen). Ist er verbraucht, entscheidet §8.1, ob das ein Widerruf ist.
+7. Kein PQ-signierter Nachfolger und kein `KEY_REVOKE` mit `prev` = diesem Output in einer geminten Transaktion (§8.1, Index mit denselben Grenzen).
 
 ### 8.1 Widerrufsregel für Verifizierer
 
 **Befund** (Ideenkatalog IDEA-010, Miguel und ChatGPT, 3. Dezember 2026): Der Output in §6 ist nur mit `<identity> OP_CHECKSIG` gesperrt, also mit secp256k1. Wer diesen Schlüssel nach dem „Q-Day“ bricht, kann den Output ausgeben und damit die PQ-Registrierung **widerrufen**, ohne den PQ-Schlüssel zu kennen. Einen eigenen Nachfolger kann er nicht einsetzen, denn dafür braucht er die Signatur des alten PQ-Schlüssels (§8, Schlüsselwechsel, Punkt 2). Er kann die Identität also lahmlegen, nicht übernehmen. Im Interpreter nachgestellt: Testfall „A: Q-Day attacker …“ in [build_revoke.mjs](../../Testumgebungen/pq-revoke/build_revoke.mjs).
 
-**Regel:** Ein verbrauchter Registrierungs-Output zählt nur dann als Widerruf, wenn die ausgebende Transaktion einen der folgenden Belege enthält:
+**Regel:** Ein verbrauchter Registrierungs-Output zählt nur dann als Widerruf, wenn einer der folgenden Belege vorliegt. Die beiden PQ-signierten Belege dürfen in der ausgebenden oder in einer **eigenen** geminten Transaktion stehen (§8.2 Punkt 3 und Punkt 5); `r` steht naturgemäß in der ausgebenden:
 
 | Beleg | Wirkung |
 |---|---|
@@ -213,10 +215,16 @@ Die Sperre aus §6 bindet das Ausgeben zusätzlich an ein Geheimnis `r`, dessen 
 
 1. **Erzeugung:** `r` sind 32 Byte aus dem CSPRNG (§3), gesichert wie der PQ-Schlüssel. Vorschlag für eine Ableitung ohne zusätzliche Sicherung: `r = SHA-256("BCAFS pq revoke v1" ‖ pq_seed ‖ uint32_be(n))`, `n` = laufende Nummer der Registrierung. Offen (§10, Punkt 7).
 2. **Jede Registrierung hat ihr eigenes `r`.** Ein `r` wird beim Widerruf öffentlich und ist danach verbraucht.
-3. **Wettlauf:** Sobald die Widerrufs-Transaktion im Netz ist, kennt jeder `r`. Ein Angreifer mit gebrochenem ECDSA-Schlüssel könnte mit `r` eine konkurrierende Ausgabe bauen. Der Output ist dann trotzdem verbraucht, der Widerruf geschieht also so oder so. Er kann aber die neue Registrierung aus derselben Transaktion verdrängen. Deshalb gilt: **Eine neue Registrierung mit gültiger Signatur des alten PQ-Schlüssels ist auch in einer eigenen Transaktion gültig.**
-4. **Prüfung im Interpreter** (`@bsv/sdk` `Spend`, [build_revoke.mjs](../../Testumgebungen/pq-revoke/build_revoke.mjs)): Eigentümer mit `r` gibt aus; Angreifer mit ECDSA-Schlüssel, aber ohne `r`, scheitert; `r` ohne ECDSA-Schlüssel scheitert; leeres `r` scheitert. 8/8. Lock A (ohne Sperre) 58 Byte, Lock B (mit Sperre) 93 Byte, jeweils mit kurzen Platzhaltern für die Datenfelder.
+3. **Wettlauf (Grenze, im Test nachgestellt):** `r` ist **nicht** an die Transaktion gebunden. Sobald die Widerrufs-Transaktion im Netz ist, kennt jeder `r`. Wer zusätzlich den ECDSA-Schlüssel hat, kann eine **andere** gültige Ausgabe mit eigenen Outputs bauen (Testfall „B race: ECDSA key + revealed r, other outputs“, gültig). Der Output ist dann trotzdem verbraucht, der Widerruf geschieht also so oder so. Der Angreifer kann aber die neue Registrierung aus derselben Transaktion verdrängen. Deshalb gilt: **Eine neue Registrierung mit gültiger Signatur des alten PQ-Schlüssels ist auch in einer eigenen Transaktion gültig.** Nachgewiesen von Grok (3. Dezember 2026); Abhilfe siehe §8.3, Vorabfestlegung.
+4. **Prüfung im Interpreter** (`@bsv/sdk` `Spend`, [build_revoke.mjs](../../Testumgebungen/pq-revoke/build_revoke.mjs)): Eigentümer mit `r` gibt aus; Angreifer mit ECDSA-Schlüssel, aber ohne `r`, scheitert; `r` ohne ECDSA-Schlüssel scheitert; leeres `r` scheitert; Wettlauf wie in Punkt 3; dieselben drei Kernfälle für die hybride Form. 13/13. Lock A (ohne Sperre) 58 Byte, Lock B (mit Sperre) 93 Byte, Lock B hybrid 101 Byte, jeweils mit kurzen Platzhaltern für die Datenfelder.
+5. **`r` verloren:** Dann ist der Output nie mehr ausgebbar. Widerruf und Wechsel laufen trotzdem: ein `KEY_REVOKE` bzw. eine neue Registrierung mit `prev` = diesem Output, signiert vom alten PQ-Schlüssel, in einer eigenen Transaktion (Regel §8.1). Der Output bleibt als toter UTXO stehen; ein Verifizierer darf „unverbraucht“ deshalb nie allein als „gültig“ werten (§8, Prüfreihenfolge Schritt 7). Sind `r` **und** der alte PQ-Schlüssel verloren, ist kein Widerruf mehr möglich; dann hilft nur ein Ablaufdatum (§8.3) oder Recovery nach RFC-0300.
 
 ### 8.3 Weitere Möglichkeiten (nicht gewählt)
+
+**Weiterentwicklung: Vorabfestlegung des nächsten Schlüssels („pre-rotation“ wie KERI).** KERI legt bei jeder Rotation den Hash des **nächsten** Schlüsselsatzes fest; die nächste Rotation „must be signed by the keys which were previously in the commitment and are now revealed in the event“, unter anderem um „potential risks from broken public key cryptography schemes or quantum computing attacks“ zu mindern (KERI KID0005, Quelle 10). Das Internet-Draft beschreibt diese Schlüssel als „one-time use set of unexposed but pre-committed rotation keypairs“ (draft-ssmith-keri-00, Abschnitt 1.3, Quelle 11). Übertragen auf BCAFS:
+
+- **Im Datensatz (Client-Regel):** `next_pq_hash` = SHA-256 des nächsten öffentlichen PQ-Schlüssels. Ein Nachfolger ist nur gültig, wenn sein `pq_pub` zu `next_pq_hash` passt und er mit diesem Schlüssel signiert ist. Ein gestohlenes `r` oder ein gebrochener aktueller Schlüssel reicht dann nicht für einen eigenen Nachfolger. Nicht im Script durchsetzbar (ML-DSA im Script nicht praktikabel).
+- **Im Script:** Statt `r` der Hash eines **Lamport- oder WOTS-Schlüssels**, der die Ausgabe über OP_PUSH_TX selbst signiert. Dann ist der Widerruf an die konkrete Transaktion gebunden, und der Wettlauf aus §8.2 Punkt 3 entfällt; `r` ist kein kopierbares Inhaber-Geheimnis mehr. Größe und Kosten ungeprüft, nicht im Interpreter getestet.
 
 | Möglichkeit | Vorteil | Nachteil |
 |---|---|---|
@@ -245,7 +253,7 @@ Der wertvolle Kern der Idee – ein öffentlicher, nicht von einem Hersteller ab
 4. **Gerätebescheinigung:** welche Formate `attestation` zulässt.
 5. **Bezug zu BCAFS:** Identität in RFC-0001, Ereignis im History Book, Schlüssel-Epochen (geplante RFC-0406), ML-KEM für die DEK-Übergabe nach RFC-0404.
 6. **Eigene BRC:** Im BRCs-Repository gibt es (Stand 24. November 2026) noch keinen Standard für die Registrierung post-quantensicherer Schlüssel. Kandidat für eine Einreichung, sobald Testvektoren vorliegen.
-7. **Widerrufsgeheimnis:** Ableitung von `r` aus dem PQ-Seed (§8.2) oder eigene Sicherung; Format von `KEY_REVOKE`; ob ältere Registrierungen ohne `revoke_hash` mit einer neuen Registrierung nachgerüstet werden sollen.
+7. **Widerrufsgeheimnis:** Ableitung von `r` aus dem PQ-Seed (§8.2) oder eigene Sicherung; Format von `KEY_REVOKE`; ob ältere Registrierungen ohne `revoke_hash` mit einer neuen Registrierung nachgerüstet werden sollen; ob `next_pq_hash` (§8.3) Pflichtfeld wird.
 
 ---
 
@@ -260,3 +268,5 @@ Der wertvolle Kern der Idee – ein öffentlicher, nicht von einem Hersteller ab
 7. Anthropic, „Galactic quasi-polynomial quantum algorithms for integral and module lattices“, November 2026 ([PDF](https://raw.githubusercontent.com/anthropics/formal-math/main/lattices/papers/01-quasi-polynomial-quantum-algorithms.pdf)).
 8. D. Castelvecchi, „Anthropic releases quantum code-breaking algorithm — but the Internet is safe for now“, *Nature*, 1. Dezember 2026 ([d41586-026-03913-3](https://www.nature.com/articles/d41586-026-03913-3)).
 9. NIST, FIPS 205 „Stateless Hash-Based Digital Signature Standard“ (SLH-DSA), August 2024, Tabelle 2 ([PDF](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf)).
+10. Decentralized Identity Foundation, KERI KID0005 „Next Key Configuration Commitment“ ([identity.foundation/keri/kids/kid0005.html](https://identity.foundation/keri/kids/kid0005.html)), gelesen am 3. Dezember 2026.
+11. S. Smith, „Key Event Receipt Infrastructure (KERI)“, draft-ssmith-keri-00, 27. Juli 2023, Abschnitt 1.3 ([datatracker.ietf.org](https://datatracker.ietf.org/doc/html/draft-ssmith-keri-00)), gelesen am 3. Dezember 2026.
