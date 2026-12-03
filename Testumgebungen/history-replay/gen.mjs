@@ -18,6 +18,12 @@ function mk (signer, fields) {
   page.page_hash = pageHash(page); page.actor_sig = signPage(K[signer], page.page_hash); return page
 }
 const resign = (signer, page) => { const { page_hash, actor_sig, ...b } = page; return mk(signer, b) }
+// JCS without the number guard of page.mjs (P1c §2.6): page_hash and actor_sig are correct, so only the number rule
+// (VALUES / G_VALUES) can reject the page. Fractions and 2^53 serialise as JSON.stringify does (RFC 8785 §3.2.2.3).
+const jcsLoose = v => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(jcsLoose).join(',') + ']'
+  : '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + jcsLoose(v[k])).join(',') + '}'
+const mkLoose = (signer, page) => { const { page_hash, actor_sig, ...b } = page; const h = sha(Buffer.concat([Buffer.from(DOMAIN), Buffer.from(jcsLoose(b))]))
+  return { ...b, page_hash: h, actor_sig: signPage(K[signer], h) } }
 
 // ---- book: GENESIS at height 100, writer W ----
 const genPage = (signer, fields) => mk(signer, { chain_id: null, page_class: 'GENESIS', actor: P[signer], owner: P.G, ...fields })
@@ -82,8 +88,8 @@ add('TV-0300-032', 'unbekannte version 2 (§11 Punkt 5)', { genesis: G, chain: a
 add('TV-0300-033', 'UPDATE ohne Pflichtfeld version_number (§7)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, payload: {} }) }) })
 add('TV-0300-034', 'TRANSFER mit owner ≠ payload.new_owner', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, owner: P.W }) }) })
 add('TV-0300-035', 'DELETE mit Recovery-Frist (§7: kein Recovery-Zweig)', { genesis: G, chain: at(main, 4, e => { e.page = resign('B', { ...e.page, recovery_authority: P.RA, recovery_deadline: 400 }) }) })
-add('TV-0300-036', 'Zahl mit Bruch (recovery_deadline 300.5, §6.1)', { genesis: G, chain: at(main, 1, e => { e.page.recovery_deadline = 300.5 }) })
-add('TV-0300-037', 'Zahl 2^53 (§6.1)', { genesis: G, chain: at(main, 1, e => { e.page.recovery_deadline = 2 ** 53 }) })
+add('TV-0300-036', 'Zahl mit Bruch (recovery_deadline 300.5, §6.1)', { genesis: G, chain: at(main, 1, e => { e.page = mkLoose('W', { ...e.page, recovery_deadline: 300.5 }) }) })
+add('TV-0300-037', 'Zahl 2^53 (§6.1)', { genesis: G, chain: at(main, 1, e => { e.page = mkLoose('W', { ...e.page, recovery_deadline: 2 ** 53 }) }) })
 add('TV-0300-038', 'page_number springt (2 statt 1)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_number: 2 }) }) })
 add('TV-0300-039', 'Output-Bindung: Transaktion gibt nicht den Seiten-Output der Vorgängerin aus', { genesis: G, chain: at(main, 2, e => { e.spends_output_of = sha('tx elsewhere') + ':0' }) })
 add('TV-0300-040', 'Output-Bindung: richtige txid, falscher vout', { genesis: G, chain: at(main, 2, e => { e.spends_output_of = main[1].carried_by + ':1' }) })
@@ -111,7 +117,7 @@ add('TV-0300-056', 'spätere GENESIS von Fremdem X', { genesis: withGen(genX({},
 add('TV-0300-057', 'spätere GENESIS mit falscher book_id', { genesis: withGen(genX({ book_id: 'ee'.repeat(32) })), chain: createX })
 add('TV-0300-058', 'spätere GENESIS mit falscher Signatur', { genesis: withGen((() => { const g = genX(); g.actor_sig = signPage(K.X, g.page_hash); return g })()), chain: createX })
 add('TV-0300-059', 'spätere GENESIS mit falschem page_hash', { genesis: withGen((() => { const g = genX(); g.payload = { ...g.payload, default_recovery_blocks: 201 }; return g })()), chain: createX })
-add('TV-0300-060', 'spätere GENESIS mit Zahl 2^53', { genesis: withGen((() => { const g = genX(); g.payload = { ...g.payload, default_recovery_blocks: 2 ** 53 }; return g })()), chain: createX })
+add('TV-0300-060', 'spätere GENESIS mit Zahl 2^53', { genesis: withGen((() => { const g = genX(); return mkLoose('G', { ...g, payload: { ...g.payload, default_recovery_blocks: 2 ** 53 } }) })()), chain: createX })
 add('TV-0300-061', 'spätere GENESIS mit version 2', { genesis: withGen(genX({ version: 2 })), chain: createX })
 add('TV-0300-062', 'Eintrag in der Genesis-Liste mit Klasse UPDATE_OBJECT', { genesis: withGen(genX({ page_class: 'UPDATE_OBJECT' })), chain: createX })
 add('TV-0300-063', 'CREATE ohne object_type', { genesis: G, chain: at(main, 0, e => { e.page = resign('W', { ...e.page, payload: {} }) }) })
@@ -150,6 +156,22 @@ add('TV-0300-089', 'actor_sig mit recovery_id 4', { genesis: G, chain: at(main, 
 { const { book_id, ...rest } = gen0; const g = resign('G', rest)
   add('TV-0300-090', 'erste GENESIS-Seite ohne Feld book_id: Buch ungültig, FIELDS an der Genesis (§10.3)', { genesis: [{ ...clone(G[0]), page: g }], chain: at(main, 0, e => { e.page = resign('W', { ...e.page, book_id: g.page_hash }) }) }) }
 
+// ---- P1c §2: gaps ----
+add('TV-0300-091', 'Seite 1: spends_output_of zeigt nicht auf den Seiten-Output von Seite 0', { genesis: G, chain: at(main, 1, e => { e.spends_output_of = sha('tx elsewhere') + ':0' }) })
+add('TV-0300-092', 'Seite 1: falscher prev_page_hash', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, prev_page_hash: 'ab'.repeat(32) }) }) })
+add('TV-0300-093', 'REVOKE_ACCESS (Felder nicht festgelegt)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'REVOKE_ACCESS', payload: { grant_page_hash: 'ab'.repeat(32) } }) }) })
+add('TV-0300-094', 'gültig: recovery_deadline 1 (untere Grenze)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: 1 }) }) })
+add('TV-0300-095', 'gültig: recovery_deadline 499 999 999 (obere Grenze)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_deadline: 499999999 }) }) })
+add('TV-0300-096', 'unbekannte Klasse mit RA und R null, owner unverändert', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, page_class: 'ARCHIVE_OBJECT', payload: null, recovery_authority: null, recovery_deadline: null }) }) })
+add('TV-0300-097', 'Bruch in einer Liste (payload.tags [1, 1.5]), korrekt signiert', { genesis: G, chain: at(main, 1, e => { e.page = mkLoose('W', { ...e.page, payload: { version_number: 1, tags: [1, 1.5] } }) }) })
+// decision 5: every page after DELETE_OBJECT is ENDED, whatever else is wrong with it (ChatGPT-Nachtrag P1d §6)
+const afterDel = (fields, entry = {}) => [...main.map(clone), { height: 106, carried_by: sha('tx after delete'), page_vout: 0, spends_output_of: `${main[4].carried_by}:0`, ...entry,
+  page: mk('B', { book_id: BOOK, chain_id: main[0].page.page_hash, page_class: 'UPDATE_OBJECT', page_number: 5, prev_page_hash: main[4].page.page_hash, actor: P.B, owner: P.B, payload: { version_number: 3 }, recovery_authority: P.RA, recovery_deadline: 600, ...fields }) }]
+add('TV-0300-098', 'nach DELETE: Seite mit version 2', { genesis: G, chain: afterDel({ version: 2 }) })
+add('TV-0300-099', 'nach DELETE: neues CREATE_OBJECT', { genesis: G, chain: afterDel({ page_class: 'CREATE_OBJECT', payload: { object_type: 'file' } }) })
+add('TV-0300-100', 'nach DELETE: unbekannte Klasse', { genesis: G, chain: afterDel({ page_class: 'ARCHIVE_OBJECT' }) })
+add('TV-0300-101', 'nach DELETE: falsche Output-Bindung', { genesis: G, chain: afterDel({}, { spends_output_of: sha('tx elsewhere') + ':0' }) })
+
 let pass = 0
 const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '012': 'RECOVERY_TOO_EARLY', '013': 'RECOVERY_TOO_EARLY', '020': 'PREV_HASH', '021': 'PAGE_HASH',
   '022': 'SIGNATURE', '023': 'SIGNATURE', '024': 'SIGNATURE', '025': 'NOT_AUTHORIZED', '026': 'NOT_WRITER', '027': 'NOT_WRITER', '029': 'NOT_AUTHORIZED', '030': 'NOT_AUTHORIZED',
@@ -158,7 +180,8 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '050': 'OUTPUT_BINDING', '051': 'PREV_HASH', '052': 'PAGE_NUMBER', '053': 'BOOK', '054': 'BOOK', '055': 'NOT_WRITER', '056': 'NOT_WRITER', '057': 'NOT_WRITER',
   '058': 'NOT_WRITER', '059': 'NOT_WRITER', '060': 'NOT_WRITER', '061': 'NOT_WRITER', '062': 'NOT_WRITER', '063': 'FIELDS', '064': 'FIELDS', '065': 'FIELDS', '066': 'FIELDS',
   '067': 'FIELDS', '068': 'FIELDS', '069': 'FIELDS', '070': 'FIELDS', '071': 'FIELDS', '072': 'FIELDS', '073': 'FIELDS', '074': 'FIELDS', '075': 'FIELDS', '076': 'FIELDS',
-  '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS', '088': 'valid', '089': 'SIGNATURE', '090': 'FIELDS' }
+  '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS', '088': 'valid', '089': 'SIGNATURE', '090': 'FIELDS',
+  '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED' }
 for (const c of cases) {
   c.expected = replay(clone(c.input))
   const got = c.expected.valid ? 'valid' : c.expected.reason

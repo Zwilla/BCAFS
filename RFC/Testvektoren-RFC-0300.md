@@ -48,10 +48,10 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 
 | Code | Marken (in dieser Reihenfolge) |
 |---|---|
+| `ENDED` | `ENDED`: jede Seite nach `DELETE_OBJECT`, vor allen anderen Prüfungen (Beschluss 5; Befund ChatGPT-Nachtrag P1d §6) |
 | `VERSION` | `VERSION` (`version` ≠ 1, §11 Punkt 5) |
 | `FIELDS` | `CLASS_UNKNOWN`, `CLASS_GENESIS` (GENESIS in Objekt-Kette), `CLASS_CREATE_LATE` (CREATE nicht als Seite 0), `VALUES` (Bruch, Betrag ≥ 2^53, `true`/`false`; §6.1) |
 | `OUTPUT_BINDING` | `BINDING_FIRST` (Seite 0 nicht `null`), `BINDING` (≠ `carried_by:page_vout` der Vorgängerin) |
-| `ENDED` | `ENDED` (Seite nach `DELETE_OBJECT`, auch RECOVERY) |
 | `PREV_HASH` | `PREV_FIRST`, `PREV` |
 | `PAGE_NUMBER` | `NUMBER_FIRST`, `NUMBER` |
 | `CHAIN_ID` | `CHAIN_FIRST_CLASS` (Seite 0 nicht CREATE), `CHAIN_FIRST_NULL`, `CHAIN_ID` |
@@ -131,7 +131,16 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 078 | `GRANT_ACCESS` | `UNSUPPORTED` |
 | 088; 089 | `actor_sig` mit hohem `s`; `recovery_id` 4 | gültig; `SIGNATURE` |
 
-Zusammen 3 Seitenvektoren und 75 Replay-Vektoren.
+| 091, 092 | Seite 1: falsches `spends_output_of`; falscher `prev_page_hash` | `OUTPUT_BINDING`; `PREV_HASH` |
+| 093 | `REVOKE_ACCESS` | `UNSUPPORTED` |
+| 094, 095 | `recovery_deadline` 1 und 499 999 999 (Grenzen) | gültig (094 mit `R_DECREASE`) |
+| 096 | unbekannte Klasse, RA und R `null`, owner unverändert | `FIELDS` |
+| 097 | Bruch in einer Liste, korrekt signiert | `FIELDS` |
+| 098–101 | nach DELETE: `version` 2; neues CREATE; unbekannte Klasse; falsche Output-Bindung | `ENDED` |
+
+Die Vektoren 036, 037, 060 und 097 sind mit einer JCS ohne Zahlenprüfung gehasht und signiert (`jcsLoose` in `gen.mjs`); `page_hash` und `actor_sig` stimmen, nur die Zahlenregel lehnt ab (P1c §2.6).
+
+Zusammen 3 Seitenvektoren und 86 Replay-Vektoren.
 
 ---
 
@@ -148,19 +157,19 @@ Zusammen 3 Seitenvektoren und 75 Replay-Vektoren.
 | `G_CHAIN_ID` | 044 | `RECOVERY_ACTOR` | 029, 030 |
 | `G_PAGE_HASH` | 059 | `RECOVERY_HEIGHT` | 012, 013 |
 | `G_SIGNATURE` | 058 | `NOT_OWNER` | 025 |
-| `G_FIRST_BOOK` | 043, 090 | `UNSUPPORTED` | 078 |
+| `G_FIRST_BOOK` | 043, 090 | `UNSUPPORTED` | 078, 093 |
 | `G_LATER_BOOK` | 057 | `F_RA` | 073 |
 | `G_LATER_OWNER` | 055, 056 | `F_R` | 085 |
 | `VERSION` | 032 | `F_R_MIN` | 075 |
 | `CLASS_UNKNOWN` | 045 | `F_R_MAX` | 076 |
 | `CLASS_GENESIS` | 046 | `F_CREATE_TYPE` | 086 |
 | `CLASS_CREATE_LATE` | 083 | `F_CREATE_TYPE_VALUE` | 064 |
-| `VALUES` | 036, 037, 082 | `F_CREATE_OWNER` | 065 |
+| `VALUES` | 036, 037, 082, 097 | `F_CREATE_OWNER` | 065 |
 | `BINDING_FIRST` | 050 | `F_UPDATE_VERSION` | 033 |
-| `BINDING` | 039, 040 | `F_UPDATE_OWNER` | 066 |
-| `ENDED` | 031, 081 | `F_NEW_OWNER` | 087 |
+| `BINDING` | 039, 040, 091 | `F_UPDATE_OWNER` | 066 |
+| `ENDED` | 031, 081, 098–101 | `F_NEW_OWNER` | 087 |
 | `PREV_FIRST` | 051 | `F_NEW_OWNER_SET` | 034, 069 |
-| `PREV` | 020 | `F_DELETE_OWNER` | 070 |
+| `PREV` | 020, 092 | `F_DELETE_OWNER` | 070 |
 | `NUMBER_FIRST` | 052 | `F_DELETE_RA` | 071 |
 | `NUMBER` | 038 | `F_DELETE_R` | 072 |
 | `CHAIN_FIRST_CLASS` | 048 | `SIG_FORMAT` (page.mjs) | 079, 080 |

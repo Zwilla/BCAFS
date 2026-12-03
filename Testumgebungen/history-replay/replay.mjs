@@ -51,6 +51,7 @@ export function replay ({ genesis, chain }) {
   for (let i = 0; i < chain.length; i++) {
     const e = chain[i]; const p = e.page; const h = e.height; const cls = p.page_class; const pl = p.payload
     const fail = reason => ({ valid: false, failed_at: i, reason, state, warnings })
+    if (state?.ended) return fail('ENDED')                     // decision 5: every page after DELETE // CHECK:ENDED
     if (p.version !== 1) return fail('VERSION')                                                    // CHECK:VERSION
     if (!CLASSES.includes(cls)) return fail('FIELDS')                                               // CHECK:CLASS_UNKNOWN
     if (cls === 'GENESIS') return fail('FIELDS')                                                    // CHECK:CLASS_GENESIS
@@ -58,7 +59,6 @@ export function replay ({ genesis, chain }) {
     if (!valuesOk(p)) return fail('FIELDS')                                                         // CHECK:VALUES
     if (i === 0 && e.spends_output_of !== null) return fail('OUTPUT_BINDING')                       // CHECK:BINDING_FIRST
     if (i > 0 && e.spends_output_of !== `${prevEntry.carried_by}:${prevEntry.page_vout}`) return fail('OUTPUT_BINDING') // CHECK:BINDING
-    if (state?.ended) return fail('ENDED')                                                          // CHECK:ENDED
     if (i === 0 && p.prev_page_hash !== null) return fail('PREV_HASH')                              // CHECK:PREV_FIRST
     if (i > 0 && p.prev_page_hash !== prev.page_hash) return fail('PREV_HASH')                      // CHECK:PREV
     if (i === 0 && p.page_number !== 0) return fail('PAGE_NUMBER')                                  // CHECK:NUMBER_FIRST

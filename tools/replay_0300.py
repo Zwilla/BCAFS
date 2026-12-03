@@ -108,13 +108,13 @@ def replay(inp):
         p, h = e["page"], e["height"]
         cls, pl = p["page_class"], p["payload"]
         def fail(code): return {"valid": False, "failed_at": i, "reason": code, "state": state, "warnings": warnings}
+        if state and state["ended"]: return fail("ENDED")   # decision 5: every page after DELETE_OBJECT is ENDED
         if p["version"] != 1: return fail("VERSION")
         if cls not in CLASSES or cls == "GENESIS": return fail("FIELDS")
         if i > 0 and cls == "CREATE_OBJECT": return fail("FIELDS")
         if not values_ok(p): return fail("FIELDS")
         binding = None if i == 0 else "%s:%d" % (prev_entry["carried_by"], prev_entry["page_vout"])
         if e["spends_output_of"] != binding: return fail("OUTPUT_BINDING")
-        if state and state["ended"]: return fail("ENDED")
         if p["prev_page_hash"] != (prev["page_hash"] if prev else None): return fail("PREV_HASH")
         if p["page_number"] != (prev["page_number"] + 1 if prev else 0): return fail("PAGE_NUMBER")
         if i == 0 and (cls != "CREATE_OBJECT" or p["chain_id"] is not None): return fail("CHAIN_ID")
@@ -138,7 +138,8 @@ def replay(inp):
         if cls == "CREATE_OBJECT": ok = has(pl, "object_type") and pl["object_type"] in ("file", "directory", "link") and p["owner"] == p["actor"]
         elif cls == "UPDATE_OBJECT": ok = has(pl, "version_number") and p["owner"] == state["owner"]
         elif cls in ("TRANSFER_OBJECT", "RECOVERY"): ok = has(pl, "new_owner") and p["owner"] == pl["new_owner"]
-        else: ok = p["owner"] == state["owner"] and ra is None and rd is None   # DELETE_OBJECT
+        elif cls == "DELETE_OBJECT": ok = p["owner"] == state["owner"] and ra is None and rd is None
+        else: ok = False   # no other class reaches this point (FIELDS); explicit instead of falling into DELETE
         if not ok: return fail("FIELDS")
         if prev and prev["recovery_deadline"] is not None and rd is not None and rd < prev["recovery_deadline"]:
             warnings.append({"at": i, "warning": "R_DECREASE"})
