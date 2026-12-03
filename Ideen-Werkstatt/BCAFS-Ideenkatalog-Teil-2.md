@@ -55,7 +55,7 @@
 
 **Nutzen:** Austauschbare Hosts, Wiederveröffentlichung identischer Bytes unter demselben Hash und unabhängige Integritätsprüfung. Mindestens zwei unabhängige bezahlte Hosts und eine eigene Kopie sind im Entwurf vorgesehen. Anzeigen haben Laufzeiten und müssen rechtzeitig erneuert werden. Ein nicht erreichbarer Host ist kein Beweis, dass das Objekt nicht existiert.
 
-**Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage, Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
+**Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage (wie die 4112-Byte-Chunks auf der eigenen Platte gebündelt werden; für die Auslieferung ist das geklärt, dort ist das Chiffrat selbst der Container, RFC-0105 §2; offen laut Projektstatus 03.12.2026, Punkt 11), Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
 
 **Quellen:** [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BRC-26](https://hub.bsvblockchain.org/brc/overlays/0026).
 
@@ -78,11 +78,11 @@
 
 **Herkunft:** Repo – RFC-0300 v0.4 §13a und RFC-0105; externe Grundlagen: BEEF (BRC-62/BRC-95), UHRP (BRC-26), Pruning-Konzept des Bitcoin-Whitepapers §7. Dialog – generische Beweisverfügbarkeit als eigenständige Sicherheitsanforderung.
 
-**Kern:** Gemined bedeutet verankert, nicht dauerhaft abrufbar. Ein Client bewahrt laut RFC-0300 das BEEF aller Seiten der benötigten Objekt-Kette auf. Zusätzlich sind mindestens zwei unabhängige bezahlte Archiv-Hosts empfohlen; `archive_ref` soll das Paket referenzieren (Format offen). Blockheader ermöglichen die Prüfung, nicht die Rekonstruktion fehlender Bytes.
+**Kern:** Gemined bedeutet verankert, nicht dauerhaft abrufbar. Ein Client bewahrt laut RFC-0300 das BEEF aller Seiten der benötigten Objekt-Kette auf. Zusätzlich sind mindestens zwei unabhängige bezahlte Archiv-Hosts empfohlen; `archive_ref` soll das Paket referenzieren; Format als Vorschlag in RFC-0300 v0.5, §17 Punkt 6a (Umschlag in JCS, gewöhnliches BEEF nach BRC-62, kein Atomic BEEF; Prüfschritte 1–3 im Test 10/10). Blockheader ermöglichen die Prüfung, nicht die Rekonstruktion fehlender Bytes.
 
 **Nutzen:** Unabhängiger Replay auch nach Pruning, tragfähige Recovery-Pakete und Migration zwischen Archiv-Hosts ohne Neuschreiben der Historie.
 
-**Offen:** Kanonisches Archivformat, konsistenter Snapshot/Referenzzeitpunkt (keine Selbstreferenz), Aktualisierung, Nachweis der Vollständigkeit bis zu einem definierten Zustand, Statusprüfung, Verschlüsselung/Metadaten und Wiederanlauf nach Verlust. Ein Archiv kann eine gültige, aber veraltete Historie enthalten. Ein pauschaler Teranode-Retention-Standard von 288 Blöcken ist laut Projektstatus nicht belegt.
+**Offen:** Kanonisches Archivformat (Vorschlag: RFC-0300 Punkt 6a), konsistenter Snapshot/Referenzzeitpunkt (dort: Prüfhöhe `tip_height`/`tip_block_hash`; `archive_ref` außerhalb des Pakets, keine Selbstreferenz), Aktualisierung, Nachweis der Vollständigkeit bis zu einem definierten Zustand, Statusprüfung, Verschlüsselung/Metadaten und Wiederanlauf nach Verlust. Ein Archiv kann eine gültige, aber veraltete Historie enthalten. Ein pauschaler Teranode-Retention-Standard von 288 Blöcken ist laut Projektstatus nicht belegt.
 
 **Quellen:** [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md).
 
@@ -296,8 +296,8 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 |---|---|---|---|
 | DEC-001 | Wie beweisen Clients den aktuellen Status und nicht nur historischen Einschluss? | P0 | 001, 005, 011 |
 | DEC-002 | Wie erkennen Clients fehlende Historieneinträge und widersprüchliche Indizes? | P0 | 001, 003 |
-| DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? | P0 | 001, 003, 012, 017 |
-| DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? Teilantwort seit `0e36bca`: Widerrufssperre im Script (PQ-Skizze §8.2, im Interpreter 8/8) und Widerrufsregel für Verifizierer (§8.1). Einstufung laut Risikoanalyse (Verfasser: [Michael trägt ein]): Hoch, Wahrscheinlichkeit gering für neue Registrierungen. **Offen:** Altregistrierungen ohne `revoke_hash`; Wettlauf nach Offenlegung von `r` (§8.2 Punkt 3). | P0 | 010, 011 |
+| DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? Teilantwort: Tabelle in RFC-0300 v0.5 §16a (15 Regeln mit Datei:Zeile). | P0 | 001, 003, 012, 017 |
+| DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? Teilantwort seit `0e36bca`: Widerrufssperre im Script (PQ-Skizze §8.2, im Interpreter 13/13 inkl. hybrider Form und nachgestelltem Wettlauf, `470b84f`) und Widerrufsregel für Verifizierer (§8.1). Einstufung laut Risikoanalyse (Verfasser: [Michael trägt ein]): Hoch, Wahrscheinlichkeit gering für neue Registrierungen. **Offen:** Altregistrierungen ohne `revoke_hash`; Wettlauf nach Offenlegung von `r` (§8.2 Punkt 3). | P0 | 010, 011 |
 | DEC-005 | Wie werden Root-, Owner-, Device-, Session- und Recovery-Schlüssel getrennt? | P0 | 007, 008, 012 |
 | DEC-006 | Welche Rechte und Formate gelten für BCA; welche Patentrechte sind zu klären? | P0 | 024 |
 | DEC-007 | Wie werden Reorganisationen und verschiedene Bestätigungstiefen verarbeitet? | P0 | 001, 005, 006 |
@@ -308,7 +308,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 | DEC-012 | Welche Anwendungsrechte sind wirklich widerrufbar? | P1 | 015, 017, 018 |
 | DEC-013 | Welche existierenden BRCs und Industriestandards werden unverändert verwendet? | P1 | alle |
 | DEC-014 | Welche gemeinsamen Request-, Zertifikats- und Manifestformate gelten? | P1 | 007, 009, 014 |
-| DEC-015 | Welches Archivformat und welche Freshness-/Vollständigkeitsnachweise gelten für Replay? | P0 | 001, 005, 027 |
+| DEC-015 | Welches Archivformat und welche Freshness-/Vollständigkeitsnachweise gelten für Replay? Teilantwort: RFC-0300 Punkt 6a; Lückenlosigkeit beweisbar, Aktualität der Spitze bleibt Behauptung bis zur Prüfhöhe. | P0 | 001, 005, 027 |
 | DEC-016 | Wie werden Storage-Angebote, Vertrag, Challenge und Zahlung verbindlich gekoppelt? | P1 | 028, 029 |
 | DEC-017 | Wie werden tatsächliche Host-Unabhängigkeit, Retention und Wiederanlauf erprobt? | P1 | 016, 027, 029 |
 | DEC-018 | Welche Gebühren- und Ersetzungsregeln sind auf realen BSV-Knoten nachgewiesen? | P1 | 012, 030 |
