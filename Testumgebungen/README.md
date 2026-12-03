@@ -22,7 +22,8 @@ Voraussetzung: Node.js 22 oder neuer. Für `brc-106-opcodes` nur `bash` und `cur
 | `pushtx-interpreter/` | RFC-0405 §5.5: OP_PUSH_TX-Makros im Interpreter `Spend` aus `@bsv/sdk` | `node pushtx-interpreter/pushtx_spend.mjs MAKROS.sx [LÄUFE]` | siehe unten |
 | `lease-template/` | RFC-0405: Lease-Script mit drei Pfaden (`release`, `extend`, `expire`) | `node lease-template/build_lease.mjs` | 18/18, 1159 Byte |
 | `history-page/` | RFC-0300 §8: Seiten-Output (kooperativ + Recovery, Totmannschalter) | `node history-page/build_page.mjs` | 18/18, 620 Byte |
-| `lib/` | gemeinsame Bausteine (SX-Assembler, OP_PUSH_TX-Authentifizierung, Preimage-Prüfungen, Recovery-Zweig) | – | von den beiden oberen genutzt |
+| `pq-revoke/` | PQ-Schlüssel-Registrierung §6, §8.2: Widerrufssperre (Hash-Vorabbild zusätzlich zur ECDSA-Signatur) gegen Widerruf durch gebrochenes ECDSA | `node pq-revoke/build_revoke.mjs` | 8/8, Lock B 93 Byte (+35) |
+| `lib/` | gemeinsame Bausteine (SX-Assembler, OP_PUSH_TX-Authentifizierung, Preimage-Prüfungen, Recovery-Zweig) | – | von `lease-template`, `history-page` und `pq-revoke` genutzt |
 | `brc-106-opcodes/` | Opcode-Namen in Node und SDKs (Grundlage für [bsv-blockchain/BRCs#392](https://github.com/bsv-blockchain/BRCs/pull/392)) | `bash brc-106-opcodes/opcode_vergleich.sh` | Node v1.2.3, TS-, Go- und Py-SDK für `0xb1`–`0xbc` und `0xf9`–`0xff` |
 
 ## Erwartete Werte

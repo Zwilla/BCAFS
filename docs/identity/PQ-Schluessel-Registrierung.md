@@ -59,6 +59,7 @@ Dafür reicht eine BSV-Transaktion mit einem doppelt signierten Datensatz. Der p
   "recent_block": "000000000000000003a1…",
   "recent_height": 978100,
   "prev": null,
+  "revoke_hash": "9f2c…",
   "attestation": null
 }
 ```
@@ -71,6 +72,7 @@ Dafür reicht eine BSV-Transaktion mit einem doppelt signierten Datensatz. Der p
 | `kem_alg`, `kem_pub` | nein | neuer Verschlüsselungsschlüssel |
 | `recent_block`, `recent_height` | ja | Hash und Höhe eines aktuellen Blocks → „frühestens danach signiert“ |
 | `prev` | bei Wechsel | `txid:vout` der vorigen Registrierung derselben Identität |
+| `revoke_hash` | ja (ab dieser Fassung) | `SHA-256(r)` des Widerrufsgeheimnisses `r` (§8.2); steht so auch im Output-Script und ist damit von der PQ-Signatur mit erfasst |
 | `attestation` | nein | Bescheinigung eines Secure Elements, dass der Schlüssel dort entstand und nicht exportierbar ist (Abschnitt 7) |
 
 Kanonisch nach RFC 8785, dann `record_hash = SHA-256(kanonisch)`. Base64 für die großen Schlüssel ist eine Ausnahme von RFC-0100 §16 (nur Hashes sind Hex); offen, siehe Abschnitt 10.
@@ -102,6 +104,8 @@ sig_pq2 = Sign_{pq2_alg}(pq2_priv, msg)           (nur bei hybrider Registrierun
 ```
 
 Bei hybrider Registrierung kommt `sig_pq2` als viertes Feld hinzu: `<record> <sig_ec> <sig_pq> <sig_pq2> OP_2DROP OP_2DROP <identity> OP_CHECKSIG`.
+
+**Mit Widerrufssperre (empfohlen, §8.2):** `<record> <sig_ec> <sig_pq> OP_DROP OP_2DROP OP_SHA256 <revoke_hash> OP_EQUALVERIFY <identity> OP_CHECKSIG`. Ausgeben verlangt dann zusätzlich das Widerrufsgeheimnis `r`. Im Interpreter geprüft: [Testumgebungen/pq-revoke](../../Testumgebungen/pq-revoke/build_revoke.mjs), 8/8, 35 Byte mehr als ohne Sperre.
 
 **Warum ausgebbar statt `OP_FALSE OP_RETURN`:** Solange der Output unverbraucht ist, gilt die Registrierung. Ausgeben heißt widerrufen. Das ist dasselbe Muster wie der `revocationOutpoint` in [BRC-169 §9](https://github.com/bsv-blockchain/BRCs/blob/master/peer-to-peer/0169.md). Grenze, dort ebenfalls benannt: SPV beweist die Aufnahme in einen Block, aber nicht, dass ein Output **unverbraucht** ist; dafür braucht es einen Index der Ausgaben.
 
@@ -185,7 +189,40 @@ Die SHAKE-Varianten haben dieselben Größen. „s“ steht für kleine Signatur
 2. `record_hash` neu berechnen, `sig_pq` mit `pq_pub` prüfen.
 3. `sig_ec` mit `identity` prüfen; liegt der Block nach dem festgelegten Stichtag für ECDSA, stattdessen die Kette über `prev` bis zu einer Registrierung vor dem Stichtag verfolgen.
 4. `recent_block` liegt vor dem Block der Transaktion und ist in der Hauptkette.
-5. Output unverbraucht (Index der Ausgaben, mit dessen Grenzen).
+5. Output unverbraucht (Index der Ausgaben, mit dessen Grenzen). Ist er verbraucht, entscheidet §8.1, ob das ein Widerruf ist.
+
+### 8.1 Widerrufsregel für Verifizierer
+
+**Befund** (Ideenkatalog IDEA-010, Miguel und ChatGPT, 3. Dezember 2026): Der Output in §6 ist nur mit `<identity> OP_CHECKSIG` gesperrt, also mit secp256k1. Wer diesen Schlüssel nach dem „Q-Day“ bricht, kann den Output ausgeben und damit die PQ-Registrierung **widerrufen**, ohne den PQ-Schlüssel zu kennen. Einen eigenen Nachfolger kann er nicht einsetzen, denn dafür braucht er die Signatur des alten PQ-Schlüssels (§8, Schlüsselwechsel, Punkt 2). Er kann die Identität also lahmlegen, nicht übernehmen. Im Interpreter nachgestellt: Testfall „A: Q-Day attacker …“ in [build_revoke.mjs](../../Testumgebungen/pq-revoke/build_revoke.mjs).
+
+**Regel:** Ein verbrauchter Registrierungs-Output zählt nur dann als Widerruf, wenn die ausgebende Transaktion einen der folgenden Belege enthält:
+
+| Beleg | Wirkung |
+|---|---|
+| neue Registrierung mit `prev` = dieser Output, signiert vom **alten** PQ-Schlüssel (§8) | Wechsel: alt ungültig, neu gültig |
+| Datensatz `KEY_REVOKE` mit `prev` = dieser Output, signiert vom **alten** PQ-Schlüssel | Widerruf ohne Nachfolger |
+| das Widerrufsgeheimnis `r` (§8.2), passend zu `revoke_hash` | Widerruf; nur wer `r` kennt, kann so ausgeben |
+
+Fehlt jeder Beleg, gilt die Registrierung als **angefochten**: nicht widerrufen, aber auch nicht mehr ohne Weiteres gültig. Ein Client zeigt das an und verlangt für kritische Vorgänge eine frische PQ-Signatur der Identität. Vor dem ECDSA-Stichtag (§10, Punkt 2) darf ein Client eine Ausgabe ohne Beleg wie bisher als Widerruf werten.
+
+**Grenze:** Die Regel ist eine Prüfregel für Clients, kein Konsens. Das Script selbst kann ML-DSA nicht praktikabel prüfen. Für Registrierungen **ohne** Widerrufssperre bleibt der Angreifer deshalb in der Lage, den Status auf „angefochten“ zu drücken.
+
+### 8.2 Widerrufssperre im Script (empfohlen)
+
+Die Sperre aus §6 bindet das Ausgeben zusätzlich an ein Geheimnis `r`, dessen Hash `revoke_hash` im Script und im Datensatz steht. Eine Hash-Vorabbildung zu finden ist auch mit Quantenrechnern praktisch nicht möglich (Grover halbiert nur die Sicherheitsstufe, bei SHA-256 bleiben etwa 128 Bit).
+
+1. **Erzeugung:** `r` sind 32 Byte aus dem CSPRNG (§3), gesichert wie der PQ-Schlüssel. Vorschlag für eine Ableitung ohne zusätzliche Sicherung: `r = SHA-256("BCAFS pq revoke v1" ‖ pq_seed ‖ uint32_be(n))`, `n` = laufende Nummer der Registrierung. Offen (§10, Punkt 7).
+2. **Jede Registrierung hat ihr eigenes `r`.** Ein `r` wird beim Widerruf öffentlich und ist danach verbraucht.
+3. **Wettlauf:** Sobald die Widerrufs-Transaktion im Netz ist, kennt jeder `r`. Ein Angreifer mit gebrochenem ECDSA-Schlüssel könnte mit `r` eine konkurrierende Ausgabe bauen. Der Output ist dann trotzdem verbraucht, der Widerruf geschieht also so oder so. Er kann aber die neue Registrierung aus derselben Transaktion verdrängen. Deshalb gilt: **Eine neue Registrierung mit gültiger Signatur des alten PQ-Schlüssels ist auch in einer eigenen Transaktion gültig.**
+4. **Prüfung im Interpreter** (`@bsv/sdk` `Spend`, [build_revoke.mjs](../../Testumgebungen/pq-revoke/build_revoke.mjs)): Eigentümer mit `r` gibt aus; Angreifer mit ECDSA-Schlüssel, aber ohne `r`, scheitert; `r` ohne ECDSA-Schlüssel scheitert; leeres `r` scheitert. 8/8. Lock A (ohne Sperre) 58 Byte, Lock B (mit Sperre) 93 Byte, jeweils mit kurzen Platzhaltern für die Datenfelder.
+
+### 8.3 Weitere Möglichkeiten (nicht gewählt)
+
+| Möglichkeit | Vorteil | Nachteil |
+|---|---|---|
+| Hash-basierte Einmalsignatur (Lamport, WOTS) im Script, über OP_PUSH_TX an die Transaktion gebunden | Widerruf ist kryptografisch an die konkrete Transaktion gebunden, kein Wettlauf wie in §8.2 Punkt 3 | großes Script, Größe ungeprüft; nicht im Interpreter getestet |
+| Kein UTXO-Widerruf, nur signierte Widerrufs-Datensätze (`OP_FALSE OP_RETURN`) und ein Index | unabhängig von secp256k1 | „nicht widerrufen“ ist ohne vollständigen Index nicht beweisbar |
+| Ablaufdatum der Registrierung mit Pflicht zur Erneuerung | begrenzt den Schaden jeder Lücke | laufende Kosten, Erneuerung nach dem Q-Day nur noch mit PQ-Signatur |
 
 ---
 
@@ -208,6 +245,7 @@ Der wertvolle Kern der Idee – ein öffentlicher, nicht von einem Hersteller ab
 4. **Gerätebescheinigung:** welche Formate `attestation` zulässt.
 5. **Bezug zu BCAFS:** Identität in RFC-0001, Ereignis im History Book, Schlüssel-Epochen (geplante RFC-0406), ML-KEM für die DEK-Übergabe nach RFC-0404.
 6. **Eigene BRC:** Im BRCs-Repository gibt es (Stand 24. November 2026) noch keinen Standard für die Registrierung post-quantensicherer Schlüssel. Kandidat für eine Einreichung, sobald Testvektoren vorliegen.
+7. **Widerrufsgeheimnis:** Ableitung von `r` aus dem PQ-Seed (§8.2) oder eigene Sicherung; Format von `KEY_REVOKE`; ob ältere Registrierungen ohne `revoke_hash` mit einer neuen Registrierung nachgerüstet werden sollen.
 
 ---
 
