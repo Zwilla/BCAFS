@@ -37,6 +37,7 @@ Dafür reicht eine BSV-Transaktion mit einem doppelt signierten Datensatz. Der p
 |---|---|---|---|
 | Signatur | **ML-DSA-65** (FIPS 204) | 1 952 Byte | Signieren, Registrierung |
 | Verschlüsselung (optional) | **ML-KEM-768** (FIPS 203) | 1 184 Byte | Schlüssel austauschen, z. B. DEK-Übergabe in BCAFS |
+| Signatur, Alternative | **SLH-DSA-SHA2-128s** (FIPS 205, hashbasiert) | 32 Byte | langlebige Identitäten; nicht auf Gitter-Annahmen gestützt (§7.1) |
 
 1. Zufall aus dem CSPRNG des Betriebssystems oder dem Zufallsgenerator eines Secure Elements, wie in RFC-0101 §4. **Keine** öffentlich beobachtbaren Quellen (Wetter, Kurse, Blockhashes) als Ersatz.
 2. ML-DSA-65 erzeugt das Schlüsselpaar aus einem 32-Byte-Seed. Gespeichert wird nur der Seed, gewrappt wie ein DEK (Secure Enclave, StrongBox, TPM, Passkey-PRF).
@@ -65,7 +66,8 @@ Dafür reicht eine BSV-Transaktion mit einem doppelt signierten Datensatz. Der p
 | Feld | Pflicht | Bedeutung |
 |---|---|---|
 | `identity` | ja | bestehender secp256k1-Identitätsschlüssel (33 Byte, Hex) |
-| `pq_alg`, `pq_pub` | ja | neuer Signaturschlüssel |
+| `pq_alg`, `pq_pub` | ja | neuer Signaturschlüssel; erlaubte Werte für `pq_alg`: `ML-DSA-65`, `SLH-DSA-SHA2-128s`, `SLH-DSA-SHA2-128f`, `SLH-DSA-SHA2-192s`, `SLH-DSA-SHA2-256s` (§7.1). Weitere Werte kommen über eine neue `version` hinzu, nie durch Umdeuten eines bestehenden Werts |
+| `pq2_alg`, `pq2_pub` | nein | zweiter Signaturschlüssel für eine **hybride** Registrierung (z. B. ML-DSA-65 + SLH-DSA); dann signieren beide (§5) |
 | `kem_alg`, `kem_pub` | nein | neuer Verschlüsselungsschlüssel |
 | `recent_block`, `recent_height` | ja | Hash und Höhe eines aktuellen Blocks → „frühestens danach signiert“ |
 | `prev` | bei Wechsel | `txid:vout` der vorigen Registrierung derselben Identität |
@@ -80,12 +82,14 @@ Kanonisch nach RFC 8785, dann `record_hash = SHA-256(kanonisch)`. Base64 für di
 ```text
 msg     = SHA-256("BCAFS key register v1" || record_hash)
 sig_ec  = ECDSA-secp256k1(identity_priv, msg)     (DER, low-S)
-sig_pq  = ML-DSA-65.Sign(pq_priv, msg)            (3 309 Byte)
+sig_pq  = Sign_{pq_alg}(pq_priv, msg)             (ML-DSA-65: 3 309 Byte; SLH-DSA-SHA2-128s: 7 856 Byte)
+sig_pq2 = Sign_{pq2_alg}(pq2_priv, msg)           (nur bei hybrider Registrierung)
 ```
 
 - `sig_ec` beweist: Der Inhaber der **alten** Identität hat den neuen Schlüssel benannt.
 - `sig_pq` beweist: Wer den Schlüssel benennt, besitzt auch den **neuen** privaten Schlüssel (Proof of Possession). Ohne sie könnte jemand einen fremden öffentlichen PQ-Schlüssel auf sich registrieren.
 - Die Domänen-Zeichenkette verhindert, dass eine Signatur aus einem anderen Zusammenhang wiederverwendet wird.
+- **Hybrid:** Ist `pq2_alg` gesetzt, müssen **beide** PQ-Signaturen gültig sein. Die Registrierung bleibt dann sicher, solange **eines** der beiden Verfahren hält (§7.1).
 
 ---
 
@@ -97,9 +101,21 @@ sig_pq  = ML-DSA-65.Sign(pq_priv, msg)            (3 309 Byte)
 <record> <sig_ec> <sig_pq> OP_DROP OP_2DROP <identity> OP_CHECKSIG
 ```
 
+Bei hybrider Registrierung kommt `sig_pq2` als viertes Feld hinzu: `<record> <sig_ec> <sig_pq> <sig_pq2> OP_2DROP OP_2DROP <identity> OP_CHECKSIG`.
+
 **Warum ausgebbar statt `OP_FALSE OP_RETURN`:** Solange der Output unverbraucht ist, gilt die Registrierung. Ausgeben heißt widerrufen. Das ist dasselbe Muster wie der `revocationOutpoint` in [BRC-169 §9](https://github.com/bsv-blockchain/BRCs/blob/master/peer-to-peer/0169.md). Grenze, dort ebenfalls benannt: SPV beweist die Aufnahme in einen Block, aber nicht, dass ein Output **unverbraucht** ist; dafür braucht es einen Index der Ausgaben.
 
-**Größe und Gebühr:** etwa 1 952 (`pq_pub`) + 1 184 (`kem_pub`) + 3 309 (`sig_pq`) + ~400 Byte Rest ≈ 6,9 kB. Bei 100 sat/kB ([BSV AI Toolkit – Fees](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/fees.md)) rund 700 sat, ohne KEM-Schlüssel rund 580 sat. Dazu 1 sat im Output. Keine Abhängigkeit von der Gebührenhöhe außer den Kosten.
+**Größe und Gebühr** (Schätzung; `sig_pq` als Rohbytes im PushDrop-Feld, Rest ~400 Byte; Base64 vergrößert um den Faktor 4/3, aufgerundet auf ein Vielfaches von 4):
+
+| Variante | Größe | bei 100 sat/kB |
+|---|---|---|
+| ML-DSA-65 + ML-KEM-768, Schlüssel als Base64 im JSON | ≈ 7,97 kB | ≈ 800 sat |
+| ML-DSA-65 ohne KEM, Base64 | ≈ 6,39 kB | ≈ 640 sat |
+| ML-DSA-65 + ML-KEM-768, Schlüssel als Rohbytes (offener Punkt 1) | ≈ 6,92 kB | ≈ 690 sat |
+| SLH-DSA-SHA2-128s allein (Signatur 7 856 Byte) | ≈ 8,37 kB | ≈ 840 sat |
+| hybrid ML-DSA-65 + SLH-DSA-SHA2-128s | ≈ 14,3 kB | ≈ 1 430 sat |
+
+Gebührensatz: [BSV AI Toolkit – Fees](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/fees.md). Dazu 1 sat im Output. *(Frühere Fassung: „≈ 6,9 kB“ ohne Base64-Aufschlag; korrigiert nach Prüfhinweis.)*
 
 **Zeitfenster:**
 
@@ -122,6 +138,32 @@ Prüfbar mit Blockheadern allein, ohne Vertrauen in einen Dienst (SPV, Dienst �
 | Der Schlüssel ist nicht widerrufen (mit Ausgaben-Index). | – |
 
 „Nicht exportierbar“ lässt sich nur mit einer **Gerätebescheinigung** belegen (Feld `attestation`, z. B. Android Key Attestation, Apple App Attest, TPM-Quote). Dann vertraut man dem Hersteller des Geräts. Ohne Bescheinigung gilt: Selbstverwahrung, Verantwortung beim Besitzer.
+
+---
+
+### 7.1 Langfrist-Risiko strukturierter Gitter (Stand Dezember 2026)
+
+Am 30. November 2026 hat Anthropic die Arbeit „Galactic quasi-polynomial quantum algorithms for integral and module lattices“ veröffentlicht (Quelle 7). Sie gibt quasi-polynomielle **Quanten**-Algorithmen für Modul-Gitter kleinen Rangs über Zweierpotenz-Kreisteilungsringen an, also für die Klasse, auf der ML-KEM und ML-DSA beruhen.
+
+- **Keine praktische Auswirkung heute.** Die Arbeit selbst sagt: „The algorithms are galactic … not practical for the parameter sets of ML-KEM and ML-DSA“; die Standards legen `n = 256` fest, der Vorteil zeigt sich nur asymptotisch (Quelle 7, Abstract und Abschnitt zu den Parameterfamilien).
+- **Geringeres Langfrist-Vertrauen.** Anthropic schreibt in einer Stellungnahme: „These results do, however, lower our long-term confidence in structured lattices“ (zitiert in Nature, Quelle 8).
+- **ML-KEM und ML-DSA sind nicht gebrochen.** Diese Skizze behauptet das nicht.
+
+Folgen für die Registrierung:
+
+1. **Algorithmus-Agilität:** `pq_alg` nennt das Verfahren ausdrücklich (§4). Ein späterer Wechsel läuft über den bestehenden Weg: neue Registrierung mit `prev`, alter Output wird ausgegeben (§8).
+2. **Zweite Familie zulassen:** SLH-DSA (FIPS 205) ist hashbasiert und stützt sich nicht auf Gitter-Annahmen. Es eignet sich für langlebige Identitäten oder als zweite Signatur einer hybriden Registrierung (`pq2_alg`). Kosten: deutlich größere Signaturen.
+
+SLH-DSA-Größen nach FIPS 205, Tabelle 2 (öffentlicher Schlüssel `2n`, privater Schlüssel `4n` Byte):
+
+| Parametersatz | öffentlich | privat | Signatur |
+|---|---|---|---|
+| SLH-DSA-SHA2-128s | 32 | 64 | 7 856 |
+| SLH-DSA-SHA2-128f | 32 | 64 | 17 088 |
+| SLH-DSA-SHA2-192s | 48 | 96 | 16 224 |
+| SLH-DSA-SHA2-256s | 64 | 128 | 29 792 |
+
+Die SHAKE-Varianten haben dieselben Größen. „s“ steht für kleine Signaturen bei langsamerem Signieren, „f“ für schnelleres Signieren bei größeren Signaturen.
 
 ---
 
@@ -177,3 +219,6 @@ Der wertvolle Kern der Idee – ein öffentlicher, nicht von einem Hersteller ab
 4. BRC-62 (BEEF) und BRC-74 (BUMP, Merkle-Pfade), BRCs-Repository.
 5. BSV Association, „[BSV AI Toolkit – Fees](https://github.com/bsv-blockchain/bsv-ai-toolkit/blob/main/content/facts/fees.md)“.
 6. RFC-0101 §4 (Zufall für Schlüssel), RFC-0100 §16 (Kodierung), dieses Repository.
+7. Anthropic, „Galactic quasi-polynomial quantum algorithms for integral and module lattices“, November 2026 ([PDF](https://raw.githubusercontent.com/anthropics/formal-math/main/lattices/papers/01-quasi-polynomial-quantum-algorithms.pdf)).
+8. D. Castelvecchi, „Anthropic releases quantum code-breaking algorithm — but the Internet is safe for now“, *Nature*, 1. Dezember 2026 ([d41586-026-03913-3](https://www.nature.com/articles/d41586-026-03913-3)).
+9. NIST, FIPS 205 „Stateless Hash-Based Digital Signature Standard“ (SLH-DSA), August 2024, Tabelle 2 ([PDF](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf)).
