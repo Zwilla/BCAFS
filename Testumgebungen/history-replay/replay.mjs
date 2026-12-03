@@ -25,12 +25,12 @@ export const valuesOk = v => typeof v === 'boolean' ? false : typeof v === 'numb
 // The first valid GENESIS page founds the book; its book_id must be present and null, otherwise the book is
 // invalid (error FIELDS at that genesis entry). A later one counts only with the same book_id and signed by the
 // owner of the last valid GENESIS page. Other invalid entries are ignored.
-// PROVISIONAL key rule (proposal of Grok, P1c §3.4, extended by ChatGPT-Nachtrag P1d §5; not decided by Michael):
-// a key is 66 lowercase hex characters, prefix 02 or 03, and x is the x coordinate of a point on secp256k1.
+// Key rule (Grok P1c §3.4, ChatGPT P1d §5; decided by Michael, 3 Dec 2026): 66 hex characters, prefix 02 or 03, x on
+// secp256k1. Upper, lower and mixed case are allowed and stay as written (no normalisation; compared as strings).
 const FP = 2n ** 256n - 2n ** 32n - 977n
 const powMod = (b, e) => { let r = 1n; b %= FP; for (; e > 0n; e >>= 1n) { if (e & 1n) r = r * b % FP; b = b * b % FP } return r }
 export const keyOk = k => {
-  if (typeof k !== 'string' || !/^0[23][0-9a-f]{64}$/.test(k)) return false
+  if (typeof k !== 'string' || !/^0[23][0-9a-fA-F]{64}$/.test(k)) return false
   const x = BigInt('0x' + k.slice(2)); return x < FP && powMod((x * x * x + 7n) % FP, (FP - 1n) / 2n) === 1n
 }
 const intOk = v => Number.isSafeInteger(v)

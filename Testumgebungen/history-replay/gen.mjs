@@ -173,7 +173,7 @@ add('TV-0300-099', 'nach DELETE: neues CREATE_OBJECT', { genesis: G, chain: afte
 add('TV-0300-100', 'nach DELETE: unbekannte Klasse', { genesis: G, chain: afterDel({ page_class: 'ARCHIVE_OBJECT' }) })
 add('TV-0300-101', 'nach DELETE: falsche Output-Bindung', { genesis: G, chain: afterDel({}, { spends_output_of: sha('tx elsewhere') + ':0' }) })
 
-// ---- P1c §3, P1d §4/§5: hardening (key rule PROVISIONAL) ----
+// ---- P1c §3, P1d §4/§5: hardening (key rule decided by Michael, 3 December 2026) ----
 const NOPT = '02' + (5).toString(16).padStart(64, '0')   // x = 5 has no point on secp256k1
 const gOnly = (payload, fields = {}, entry = {}) => [{ ...clone(G[0]), ...entry, page: genPage('G', { book_id: null, page_number: 0, prev_page_hash: null, payload, ...fields }) }]
 const pl0 = gen0.payload
@@ -193,10 +193,21 @@ gCase('TV-0300-111', 'GENESIS-Eintrag mit height als Zeichenkette zählt nicht',
 gCase('TV-0300-112', 'GENESIS-Eintrag mit page_vout 0.5 zählt nicht', gOnly(pl0, {}, { page_vout: 0.5 }))
 add('TV-0300-113', 'TRANSFER an owner 5 (Zahl statt Schlüssel)', { genesis: G, chain: at(main, 2, e => { e.page = resign('W', { ...e.page, owner: 5, payload: { new_owner: 5 } }) }) })
 add('TV-0300-114', 'recovery_authority mit 64 statt 66 Zeichen', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: P.RA.slice(2) }) }) })
-add('TV-0300-115', 'recovery_authority in Großbuchstaben', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: P.RA.toUpperCase() }) }) })
+add('TV-0300-115', 'gültig: recovery_authority in Großbuchstaben (bleibt wie geschrieben)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: P.RA.toUpperCase() }) }) })
 add('TV-0300-116', 'recovery_authority ohne Kurvenpunkt', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: NOPT }) }) })
 add('TV-0300-117', 'recovery_authority mit Präfix 04 und 66 Zeichen', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, recovery_authority: '04' + P.RA.slice(2) }) }) })
-add('TV-0300-118', 'actor in Großbuchstaben (Signatur gültig)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, actor: P.W.toUpperCase() }) }) })
+add('TV-0300-118', 'actor in Großbuchstaben, owner klein geschrieben: als Zeichenkette verschieden', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, actor: P.W.toUpperCase() }) }) })
+add('TV-0300-119', 'actor unkomprimiert (04…, 130 Zeichen, Signatur gültig)', { genesis: G, chain: at(main, 1, e => { e.page = resign('W', { ...e.page, actor: K.W.toPublicKey().encode(false, 'hex') }) }) })
+const upB = P.B.toUpperCase(); const mixB = P.B.slice(0, 34) + P.B.slice(34).toUpperCase()
+{ const t = build([['W', 101, 'CREATE_OBJECT', P.W, { object_type: 'file' }, P.RA, 300], ['W', 102, 'UPDATE_OBJECT', P.W, { version_number: 1 }, P.RA.toUpperCase(), 300],
+    ['W', 103, 'TRANSFER_OBJECT', upB, { new_owner: upB }, P.RA, 300]], 'case')
+  add('TV-0300-120', 'gültig: Schlüssel groß geschrieben bleiben groß (RA, owner, new_owner)', { genesis: G, chain: t })
+  const u = [...t.map(clone)]; const last = u.at(-1)
+  const pageB = (actor, owner) => mk('B', { book_id: BOOK, chain_id: u[0].page.page_hash, page_class: 'UPDATE_OBJECT', page_number: 3, prev_page_hash: last.page.page_hash, actor, owner, payload: { version_number: 2 }, recovery_authority: P.RA, recovery_deadline: 300 })
+  const nx = (actor, owner, tag) => [...u.map(clone), { height: 104, carried_by: sha(tag), page_vout: 0, spends_output_of: `${last.carried_by}:0`, page: pageB(actor, owner) }]
+  add('TV-0300-121', 'gültig: owner groß, Folgeseite mit actor und owner ebenso groß', { genesis: G, chain: nx(upB, upB, 'tx case up') })
+  add('TV-0300-122', 'owner groß, Folgeseite mit actor klein geschrieben: anderer Schlüssel-String', { genesis: G, chain: nx(P.B, P.B, 'tx case low') })
+  add('TV-0300-123', 'owner groß, Folgeseite mit actor gemischt geschrieben', { genesis: G, chain: nx(mixB, mixB, 'tx case mix') }) }
 
 // ---- P1d §7: verifyPage tested directly (pub, digest, signature). Keys marked "forged" are recovered from a
 // chosen (r, s, recovery_id); nobody knows their private key. They show what each signature check catches. ----
@@ -229,7 +240,8 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '077': 'FIELDS', '078': 'UNSUPPORTED', '079': 'SIGNATURE', '080': 'SIGNATURE', '081': 'ENDED', '082': 'FIELDS', '083': 'FIELDS', '084': 'BOOK', '085': 'FIELDS', '086': 'FIELDS', '087': 'FIELDS', '088': 'valid', '089': 'SIGNATURE', '090': 'FIELDS',
   '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED',
   '102': 'BOOK', '103': 'BOOK', '104': 'valid', '105': 'valid', '106': 'BOOK', '107': 'BOOK', '108': 'BOOK', '109': 'FIELDS', '110': 'FIELDS', '111': 'BOOK', '112': 'BOOK',
-  '113': 'FIELDS', '114': 'FIELDS', '115': 'FIELDS', '116': 'FIELDS', '117': 'FIELDS', '118': 'FIELDS' }
+  '113': 'FIELDS', '114': 'FIELDS', '115': 'valid', '116': 'FIELDS', '117': 'FIELDS', '118': 'NOT_AUTHORIZED',
+  '119': 'FIELDS', '120': 'valid', '121': 'valid', '122': 'NOT_AUTHORIZED', '123': 'NOT_AUTHORIZED' }
 // Full expected results written by hand for security-relevant cases (ChatGPT-Nachtrag P1d §9): valid, reason,
 // failed_at, failed_in, state and warnings do not come from replay(); hashes are taken from the input pages only.
 const hashAt = (inp, k) => inp.chain[k].page.page_hash

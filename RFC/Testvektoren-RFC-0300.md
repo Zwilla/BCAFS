@@ -61,7 +61,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `BOOK` | `BOOK` (Folgeseite ≠ Vorgängerin) |
 | `PAGE_HASH` | `PAGE_HASH` |
 | `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_RANGE_R`, `SIG_RANGE_S` (`1 <= r, s < n`, wie `replay_0300.py`), `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
-| `FIELDS` | `K_ACTOR`: `actor` erfüllt die Schlüsselregel (vorläufig, §5), nach `SIGNATURE` und vor der Berechtigung |
+| `FIELDS` | `K_ACTOR`: `actor` erfüllt die Schlüsselregel (§5), nach `SIGNATURE` und vor der Berechtigung |
 | `FIELDS` mit `failed_in: "genesis"` | `G_FIRST_BOOK` (nur bei CREATE: erste sonst gültige GENESIS-Seite ohne `book_id` = `null`) |
 | `BOOK` | `BOOK_MISSING` (kein Buch in `genesis_at(h − 1)`), `BOOK_GENESIS` (CREATE-`book_id` ≠ Buch) |
 | `NOT_WRITER` | `NOT_WRITER` |
@@ -104,7 +104,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Der Output von `DELETE_OBJECT` ist der Tombstone `OP_FALSE OP_RETURN <page_hash>`, Wert 0 sat | §8 | `archive_verify.mjs` (Archiv mit DELETE) |
 | `GRANT_ACCESS`, `REVOKE_ACCESS` ergeben `UNSUPPORTED` | §10.1 | 078 |
 
-**Vorläufig, Vorschlag bis Michael entscheidet** (Grok, P1c §3.4; erweitert nach ChatGPT-Nachtrag P1d §5): **Schlüsselregel.** Ein Schlüssel ist eine Zeichenkette aus 66 Zeichen lowercase Hex, beginnt mit `02` oder `03`, und `x` ist die x-Koordinate eines Punkts auf secp256k1. Sie gilt für `actor`, `owner`, `recovery_authority` (außer DELETE), die Writer und `default_recovery_authority` einer GENESIS-Seite; `payload.new_owner` ist über `owner` = `new_owner` mit abgedeckt. Vektoren 105–108, 113–118. Ohne diese Regel nahm der Replay z. B. `owner: 5` nach TRANSFER oder `recovery_authority: "abc"` als gültig an. Ganze Zahlen für `height` und `page_vout` (P1c §3.3): 109–112.
+**Schlüsselregel** (Vorschlag Grok, P1c §3.4, erweitert nach ChatGPT-Nachtrag P1d §5; **beschlossen** von Michael Z. (Zwilla), 3. Dezember 2026): Ein Schlüssel ist eine Zeichenkette aus 66 Hex-Zeichen, beginnt mit `02` oder `03`, und `x` ist die x-Koordinate eines Punkts auf secp256k1. **Groß, klein oder gemischt geschrieben ist zulässig und bleibt so, wie es geschrieben ist**: Nichts wird normalisiert, Schlüssel werden als Zeichenketten verglichen. Folge: Derselbe Schlüssel in anderer Schreibweise ist für Eigentum und Berechtigung ein anderer Eintrag (122, 123); eine Wallet schreibt einen Schlüssel deshalb immer gleich. Für `actor_sig` gilt weiter lowercase Hex (RFC-0100 §9; 080, S09). Sie gilt für `actor`, `owner`, `recovery_authority` (außer DELETE), die Writer und `default_recovery_authority` einer GENESIS-Seite; `payload.new_owner` ist über `owner` = `new_owner` mit abgedeckt. Vektoren 105–108, 113–123. Ohne diese Regel nahm der Replay z. B. `owner: 5` nach TRANSFER oder `recovery_authority: "abc"` als gültig an. Ganze Zahlen für `height` und `page_vout` (P1c §3.3): 109–112.
 
 **Noch offen** (in den Vektoren so umgesetzt): `object_type` ∈ {`file`, `directory`, `link`}; `version_number` ohne Monotonie-Prüfung.
 
@@ -146,12 +146,13 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 
 | 102–108 | GENESIS ohne `writers`; `writers` als Zeichenkette; ungültige, dann gültige erste GENESIS; spätere GENESIS mit ungültigem Writer; `owner` 5; `default_recovery_authority` "abc"; Writer ohne Kurvenpunkt | `BOOK`, `BOOK`, gültig, gültig, `BOOK`, `BOOK`, `BOOK` |
 | 109–112 | `height` "102"; `page_vout` "0"; GENESIS-Eintrag mit `height` "100"; mit `page_vout` 0,5 | `FIELDS`, `FIELDS`, `BOOK`, `BOOK` |
-| 113–118 | TRANSFER an `owner` 5; RA mit 64 Zeichen; RA groß geschrieben; RA ohne Kurvenpunkt; RA mit Präfix `04`; `actor` groß geschrieben (Signatur gültig) | `FIELDS` |
+| 113–118 | TRANSFER an `owner` 5; RA mit 64 Zeichen; RA groß geschrieben; RA ohne Kurvenpunkt; RA mit Präfix `04`; `actor` groß, `owner` klein geschrieben | `FIELDS`, `FIELDS`, gültig, `FIELDS`, `FIELDS`, `NOT_AUTHORIZED` |
+| 119–123 | `actor` unkomprimiert (130 Zeichen, Signatur gültig); Schlüssel groß geschrieben (RA, `owner`, `new_owner`); Folgeseite ebenso groß; Folgeseite klein; Folgeseite gemischt | `FIELDS`, gültig, gültig, `NOT_AUTHORIZED`, `NOT_AUTHORIZED` |
 | S01–S12 | `verifyPage` allein: niedriges und hohes `s` gültig; `r` = 0, `s` = 0, `s` = 1 + n, `r` = n + 2, `recovery_id` 4 (forged), `recovery_id` umgedreht, Großbuchstaben, 128 Zeichen; gültig `r` = `s` = 1 und `recovery_id` 3 mit `x = r + n` (forged) | S01, S02, S11, S12 gültig, sonst abgelehnt |
 
 Die Vektoren 036, 037, 060 und 097 sind mit einer JCS ohne Zahlenprüfung gehasht und signiert (`jcsLoose` in `gen.mjs`); `page_hash` und `actor_sig` stimmen, nur die Zahlenregel lehnt ab (P1c §2.6).
 
-Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 12 Signaturvektoren.
+Zusammen 3 Seitenvektoren, 108 Replay-Vektoren und 12 Signaturvektoren.
 
 **Erwartung von Hand** (Befund ChatGPT-Nachtrag P1d §9): Für 010–014, 025, 031, 043, 090, 094, 098, 101, 104 und 113 steht das vollständige Ergebnis (`valid`, `reason`, `failed_at`, `failed_in`, `state`, `warnings`) ausgeschrieben in `gen.mjs` (`FIXED`), unabhängig von `replay()`; nur die Hashes werden aus den Eingabeseiten genommen. Weicht der Replay ab, schlägt `gen.mjs` fehl, die Vektordatei wird dann nicht als bestanden gemeldet. Für die übrigen Fälle ist nur der Code (bzw. `gültig`) von Hand festgelegt, der Rest stammt aus `replay()` und wird von der Python-Fassung gegengeprüft.
 
@@ -165,7 +166,7 @@ Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 12 Signaturvektoren.
 |---|---|---|---|
 | `G_ENTRY_HEIGHT` | 111 | `PAGE_HASH` | 021 |
 | `G_ENTRY_VOUT` | 112 | `SIGNATURE` | 022, 023, 024, 079, 080, 089 |
-| `G_HEIGHT` | 027 | `K_ACTOR` | 118 |
+| `G_HEIGHT` | 027 | `K_ACTOR` | 119 |
 | `G_VALUES` | 060 | `BOOK_MISSING` | 084 |
 | `G_VERSION` | 061 | `BOOK_GENESIS` | 053 |
 | `G_CLASS` | 062 | `NOT_WRITER` | 026, 027, 044, 055, 056, 057, 058, 059, 060, 061, 062 |
@@ -175,7 +176,7 @@ Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 12 Signaturvektoren.
 | `G_WRITERS_LIST` | 102, 103, 104 | `NOT_OWNER` | 025 |
 | `G_WRITERS_KEYS` | 105, 108 | `UNSUPPORTED` | 078, 093 |
 | `G_OWNER` | 106 | `K_OWNER` | 113 |
-| `G_DRA` | 107 | `K_RA` | 073, 114, 115, 116, 117 |
+| `G_DRA` | 107 | `K_RA` | 073, 114, 116, 117 |
 | `G_FIRST_BOOK` | 043, 090 | `F_R` | 085 |
 | `G_LATER_BOOK` | 057 | `F_R_MIN` | 075 |
 | `G_LATER_OWNER` | 055, 056 | `F_R_MAX` | 076 |

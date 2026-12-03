@@ -49,6 +49,10 @@ def mul(k, pt):
 
 def decompress(hexpub):
     b = bytes.fromhex(hexpub)
+    if len(b) == 65 and b[0] == 4:   # uncompressed, accepted by @bsv/sdk PublicKey.fromString as well
+        x, y = int.from_bytes(b[1:33], "big"), int.from_bytes(b[33:], "big")
+        if (y * y - x**3 - 7) % P: raise ValueError("not on curve")
+        return (x, y)
     if len(b) != 33 or b[0] not in (2, 3): raise ValueError("compressed key expected")
     x = int.from_bytes(b[1:], "big"); y = pow((x**3 + 7) % P, (P + 1) // 4, P)
     if (y * y - x**3 - 7) % P: raise ValueError("not on curve")
@@ -85,8 +89,8 @@ def values_ok(v):
 def int_ok(v): return isinstance(v, int) and not isinstance(v, bool) and abs(v) < 2**53
 
 def key_ok(k):
-    """PROVISIONAL key rule (P1c §3.4, P1d §5, not decided): 66 lowercase hex, prefix 02/03, x on secp256k1."""
-    if not isinstance(k, str) or len(k) != 66 or k[:2] not in ("02", "03") or any(c not in "0123456789abcdef" for c in k):
+    """Key rule (decided by Michael, 3 Dec 2026): 66 hex characters in any case, kept as written; prefix 02/03; x on curve."""
+    if not isinstance(k, str) or len(k) != 66 or k[:2] not in ("02", "03") or any(c not in "0123456789abcdefABCDEF" for c in k):
         return False
     x = int(k[2:], 16)
     return x < P and pow((x**3 + 7) % P, (P - 1) // 2, P) == 1
