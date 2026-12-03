@@ -209,6 +209,17 @@ const upB = P.B.toUpperCase(); const mixB = P.B.slice(0, 34) + P.B.slice(34).toU
   add('TV-0300-122', 'owner groß, Folgeseite mit actor klein geschrieben: anderer Schlüssel-String', { genesis: G, chain: nx(P.B, P.B, 'tx case low') })
   add('TV-0300-123', 'owner groß, Folgeseite mit actor gemischt geschrieben', { genesis: G, chain: nx(mixB, mixB, 'tx case mix') }) }
 
+// ---- decision E (Michael, 3 December 2026): the book is determined by its founding hash, not by list order ----
+const foreign = bookId => ({ height: 99, carried_by: sha('tx foreign genesis ' + bookId), page_vout: 0, spends_output_of: null,
+  page: genPage('X', { owner: P.X, book_id: bookId, page_number: 0, prev_page_hash: null, payload: { writers: [P.X], default_recovery_blocks: 200, default_recovery_authority: P.X } }) })
+add('TV-0300-124', 'gültig: fremde GENESIS mit book_id null steht vorne in der Liste', { genesis: [foreign(null), ...clone(G)], chain: main })
+add('TV-0300-125', 'gültig: fremde GENESIS mit book_id ≠ null steht vorne in der Liste', { genesis: [foreign('aa'.repeat(32)), ...clone(G)], chain: main })
+add('TV-0300-126', 'gültig: Genesis-Liste umgekehrt (spätere GENESIS vor der Gründung)', { genesis: [gx(genX()), ...clone(G)], chain: createX })
+add('TV-0300-127', 'spätere GENESIS unterhalb der Gründungshöhe (Block 99) zählt nicht', { genesis: [...clone(G), gx(genX(), 99)], chain: createX })
+{ // two later GENESIS pages in block 100: the one with the larger page_hash counts last and removes X again
+  const add1 = genX(); let drop; for (let b = 201; ; b++) { drop = genX({ payload: { writers: [P.W], default_recovery_blocks: b, default_recovery_authority: P.RA } }); if (drop.page_hash > add1.page_hash) break }
+  add('TV-0300-128', 'zwei spätere GENESIS im selben Block: es gilt die Reihenfolge (Höhe, page_hash), nicht die Liste', { genesis: [...clone(G), gx(drop), gx(add1)], chain: createX }) }
+
 // ---- P1d §7: verifyPage tested directly (pub, digest, signature). Keys marked "forged" are recovered from a
 // chosen (r, s, recovery_id); nobody knows their private key. They show what each signature check catches. ----
 const h64 = v => v.toString(16).padStart(64, '0'); const SH = '22'.repeat(32)
@@ -241,7 +252,8 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED',
   '102': 'BOOK', '103': 'BOOK', '104': 'valid', '105': 'valid', '106': 'BOOK', '107': 'BOOK', '108': 'BOOK', '109': 'FIELDS', '110': 'FIELDS', '111': 'BOOK', '112': 'BOOK',
   '113': 'FIELDS', '114': 'FIELDS', '115': 'valid', '116': 'FIELDS', '117': 'FIELDS', '118': 'NOT_AUTHORIZED',
-  '119': 'FIELDS', '120': 'valid', '121': 'valid', '122': 'NOT_AUTHORIZED', '123': 'NOT_AUTHORIZED' }
+  '119': 'FIELDS', '120': 'valid', '121': 'valid', '122': 'NOT_AUTHORIZED', '123': 'NOT_AUTHORIZED',
+  '124': 'valid', '125': 'valid', '126': 'valid', '127': 'NOT_WRITER', '128': 'NOT_WRITER' }
 // Full expected results written by hand for security-relevant cases (ChatGPT-Nachtrag P1d §9): valid, reason,
 // failed_at, failed_in, state and warnings do not come from replay(); hashes are taken from the input pages only.
 const hashAt = (inp, k) => inp.chain[k].page.page_hash
@@ -260,7 +272,10 @@ const FIXED = {
   '098': inp => ({ valid: false, failed_at: 5, reason: 'ENDED', state: st(P.B, true, inp, 4), warnings: [] }),
   '101': inp => ({ valid: false, failed_at: 5, reason: 'ENDED', state: st(P.B, true, inp, 4), warnings: [] }),
   '104': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
-  '113': inp => ({ valid: false, failed_at: 2, reason: 'FIELDS', state: st(P.W, false, inp, 1), warnings: [] })
+  '113': inp => ({ valid: false, failed_at: 2, reason: 'FIELDS', state: st(P.W, false, inp, 1), warnings: [] }),
+  '124': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
+  '125': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
+  '128': () => ({ valid: false, failed_at: 0, reason: 'NOT_WRITER', state: null, warnings: [] })
 }
 for (const c of cases) {
   c.expected = replay(clone(c.input))

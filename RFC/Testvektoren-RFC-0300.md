@@ -62,8 +62,8 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `PAGE_HASH` | `PAGE_HASH` |
 | `SIGNATURE` | `SIG_FORMAT` (130 Zeichen lowercase Hex), `SIG_REC_RANGE`, `SIG_RANGE_R`, `SIG_RANGE_S` (`1 <= r, s < n`, wie `replay_0300.py`), `SIG_ECDSA`, `SIG_RECOVER` (`recovery_id` führt auf `actor`) |
 | `FIELDS` | `K_ACTOR`: `actor` erfüllt die Schlüsselregel (§5), nach `SIGNATURE` und vor der Berechtigung |
-| `FIELDS` mit `failed_in: "genesis"` | `G_FIRST_BOOK` (nur bei CREATE: erste sonst gültige GENESIS-Seite ohne `book_id` = `null`) |
-| `BOOK` | `BOOK_MISSING` (kein Buch in `genesis_at(h − 1)`), `BOOK_GENESIS` (CREATE-`book_id` ≠ Buch) |
+| `FIELDS` mit `failed_in: "genesis"` | `G_FIRST_BOOK` (nur bei CREATE: die Gründungsseite, deren `page_hash` die `book_id` der CREATE-Seite ist, trägt nicht `book_id` = `null`) |
+| `BOOK` | `BOOK_MISSING` (keine gültige Gründungsseite mit `page_hash` = `book_id` der CREATE-Seite in `genesis_at(h − 1)`) |
 | `NOT_WRITER` | `NOT_WRITER` |
 | `NOT_AUTHORIZED` | `RECOVERY_ACTOR` (≠ `vorige.recovery_authority`) |
 | `RECOVERY_TOO_EARLY` | `RECOVERY_NO_R`, `RECOVERY_HEIGHT` (nicht `höhe > R`) |
@@ -72,7 +72,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | `FIELDS` | `K_OWNER` (`owner` erfüllt die Schlüsselregel); `K_RA`, `F_R`, `F_R_MIN`, `F_R_MAX` (außer DELETE: `recovery_authority` erfüllt die Schlüsselregel, `1 <= R < 500 000 000`; `K_RA` ersetzt das frühere `F_RA` „Zeichenkette“); CREATE `F_CREATE_TYPE`, `F_CREATE_TYPE_VALUE`, `F_CREATE_OWNER`; UPDATE `F_UPDATE_VERSION`, `F_UPDATE_OWNER`; TRANSFER/RECOVERY `F_NEW_OWNER`, `F_NEW_OWNER_SET`; DELETE `F_DELETE_OWNER`, `F_DELETE_RA`, `F_DELETE_R` |
 | Warnung `R_DECREASE` | `recovery_deadline` kleiner als bei der Vorgängerin |
 
-`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_ENTRY_HEIGHT`, `G_ENTRY_VOUT` (keine ganze Zahl), `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_WRITERS_LIST` (`payload.writers` keine Liste), `G_WRITERS_KEYS` (ein Writer verletzt die Schlüsselregel), `G_OWNER`, `G_DRA` (`owner`, `payload.default_recovery_authority` verletzen die Schlüsselregel), `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer). `G_FIRST_BOOK` übergeht nicht, sondern macht das Buch ungültig (siehe oben). Eine GENESIS-Seite ändert den Buchzustand (`bookId`, `writers`, `bookOwner`) erst, wenn alle Prüfungen bestanden sind (Befund ChatGPT-Nachtrag P1d §4; Vektoren 104, 105).
+`genesis_at(h)` (§10.3) übergeht einen Eintrag bei: `G_ENTRY_HEIGHT`, `G_ENTRY_VOUT` (keine ganze Zahl), `G_HEIGHT` (> h), `G_VALUES`, `G_VERSION`, `G_CLASS`, `G_CHAIN_ID` (≠ `null`), `G_PAGE_HASH`, `G_SIGNATURE`, `G_WRITERS_LIST` (`payload.writers` keine Liste), `G_WRITERS_KEYS` (ein Writer verletzt die Schlüsselregel), `G_OWNER`, `G_DRA` (`owner`, `payload.default_recovery_authority` verletzen die Schlüsselregel), `G_LATER_HEIGHT` (spätere unterhalb der Gründungshöhe), `G_LATER_BOOK` (spätere mit anderer `book_id`), `G_LATER_OWNER` (spätere nicht vom Buch-Eigentümer). `G_FIRST_BOOK` übergeht nicht, sondern macht das Buch ungültig (siehe oben). **Beschluss E** (Michael Z. (Zwilla), 3. Dezember 2026): Das Buch wird durch den Gründungshash bestimmt. Gründungsseite ist der gültige GENESIS-Eintrag, dessen `page_hash` gleich der `book_id` der CREATE-Seite ist; spätere GENESIS-Seiten zählen nach ihr in der Reihenfolge (Höhe, `page_hash`). Die Reihenfolge der Liste spielt keine Rolle; fremde GENESIS-Seiten anderer Bücher werden übergangen (124–128). Eine GENESIS-Seite ändert den Buchzustand erst, wenn alle Prüfungen bestanden sind (Befund ChatGPT-Nachtrag P1d §4; Vektoren 104, 105).
 
 ---
 
@@ -85,7 +85,7 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | Signaturdigest = `page_hash` selbst | §6.2 | 001–003 gültig; 024 abgelehnt |
 | `recovery_id` führt auf `actor` (auch 4 abgelehnt); lowercase Hex | §6.2, RFC-0100 §9 | 023, 079, 080, 089 |
 | hohes `s` wird **akzeptiert** (niedriges `s` nur empfohlen) | §6.2 | 088 (gültig) |
-| `book_id` der ersten GENESIS-Seite `null` | §6.1, §10.3 | 001; 043, 090 |
+| `book_id` der Gründungsseite `null` | §6.1, §10.3 | 001; 043, 090 |
 | `chain_id` jeder GENESIS-Seite `null` | §6.1 | 044 |
 | nur ganze Zahlen unter 2^53 | §6.1 | 036, 037, 060; Wahrheitswerte 082 |
 | `page_number` geprüft | §10.1 | 038, 052 |
@@ -95,7 +95,8 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 
 | Regel | RFC | Vektor |
 |---|---|---|
-| Erste GENESIS-Seite: `book_id` vorhanden und `null`, sonst ist das Buch ungültig: `FIELDS` mit `failed_in: "genesis"`, `failed_at` = Position in der Genesis-Liste | §10.1, §10.3 | 043 |
+| Gründungsseite: `book_id` vorhanden und `null`, sonst ist das Buch ungültig: `FIELDS` mit `failed_in: "genesis"`, `failed_at` = Position in der Genesis-Liste | §10.1, §10.3 | 043 |
+| **E:** Das Buch wird durch den Gründungshash bestimmt (Gründungsseite: `page_hash` = `book_id` der CREATE-Seite); spätere GENESIS-Seiten in der Reihenfolge (Höhe, `page_hash`), nicht in der Reihenfolge der Liste | §10.3 | 124–128 |
 | **N1:** `CREATE_OBJECT` nur als Seite 0, sonst `FIELDS` | §7 | 083 |
 | **N2:** Eine spätere GENESIS-Seite zählt nur, wenn der **Eigentümer** der zuletzt gültigen GENESIS-Seite sie signiert, nicht ein Writer; Rechte werden nie implizit weiterdelegiert | §7, §10.3 | 027, 028 (von `G`); abgelehnt 055 (Writer), 056 (Fremder), 057–062 |
 | **N4:** Außer bei `DELETE_OBJECT` sind `recovery_authority` und `recovery_deadline` Pflicht, `1 <= R < 500 000 000` (wie `script-lib.mjs:86`); `DELETE_OBJECT` trägt für beide `null` | §7 | 073–077, 085 |
@@ -147,14 +148,15 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 102–108 | GENESIS ohne `writers`; `writers` als Zeichenkette; ungültige, dann gültige erste GENESIS; spätere GENESIS mit ungültigem Writer; `owner` 5; `default_recovery_authority` "abc"; Writer ohne Kurvenpunkt | `BOOK`, `BOOK`, gültig, gültig, `BOOK`, `BOOK`, `BOOK` |
 | 109–112 | `height` "102"; `page_vout` "0"; GENESIS-Eintrag mit `height` "100"; mit `page_vout` 0,5 | `FIELDS`, `FIELDS`, `BOOK`, `BOOK` |
 | 113–118 | TRANSFER an `owner` 5; RA mit 64 Zeichen; RA groß geschrieben; RA ohne Kurvenpunkt; RA mit Präfix `04`; `actor` groß, `owner` klein geschrieben | `FIELDS`, `FIELDS`, gültig, `FIELDS`, `FIELDS`, `NOT_AUTHORIZED` |
+| 124–128 | fremde GENESIS (`book_id` `null`) vorne in der Liste; fremde GENESIS (`book_id` ≠ `null`) vorne; Liste umgekehrt; spätere GENESIS unterhalb der Gründungshöhe; zwei spätere im selben Block, die mit größerem `page_hash` entfernt X | gültig, gültig, gültig, `NOT_WRITER`, `NOT_WRITER` |
 | 119–123 | `actor` unkomprimiert (130 Zeichen, Signatur gültig); Schlüssel groß geschrieben (RA, `owner`, `new_owner`); Folgeseite ebenso groß; Folgeseite klein; Folgeseite gemischt | `FIELDS`, gültig, gültig, `NOT_AUTHORIZED`, `NOT_AUTHORIZED` |
 | S01–S12 | `verifyPage` allein: niedriges und hohes `s` gültig; `r` = 0, `s` = 0, `s` = 1 + n, `r` = n + 2, `recovery_id` 4 (forged), `recovery_id` umgedreht, Großbuchstaben, 128 Zeichen; gültig `r` = `s` = 1 und `recovery_id` 3 mit `x = r + n` (forged) | S01, S02, S11, S12 gültig, sonst abgelehnt |
 
 Die Vektoren 036, 037, 060 und 097 sind mit einer JCS ohne Zahlenprüfung gehasht und signiert (`jcsLoose` in `gen.mjs`); `page_hash` und `actor_sig` stimmen, nur die Zahlenregel lehnt ab (P1c §2.6).
 
-Zusammen 3 Seitenvektoren, 108 Replay-Vektoren und 12 Signaturvektoren.
+Zusammen 3 Seitenvektoren, 113 Replay-Vektoren und 12 Signaturvektoren.
 
-**Erwartung von Hand** (Befund ChatGPT-Nachtrag P1d §9): Für 010–014, 025, 031, 043, 090, 094, 098, 101, 104 und 113 steht das vollständige Ergebnis (`valid`, `reason`, `failed_at`, `failed_in`, `state`, `warnings`) ausgeschrieben in `gen.mjs` (`FIXED`), unabhängig von `replay()`; nur die Hashes werden aus den Eingabeseiten genommen. Weicht der Replay ab, schlägt `gen.mjs` fehl, die Vektordatei wird dann nicht als bestanden gemeldet. Für die übrigen Fälle ist nur der Code (bzw. `gültig`) von Hand festgelegt, der Rest stammt aus `replay()` und wird von der Python-Fassung gegengeprüft.
+**Erwartung von Hand** (Befund ChatGPT-Nachtrag P1d §9): Für 010–014, 025, 031, 043, 090, 094, 098, 101, 104, 113, 124, 125 und 128 steht das vollständige Ergebnis (`valid`, `reason`, `failed_at`, `failed_in`, `state`, `warnings`) ausgeschrieben in `gen.mjs` (`FIXED`), unabhängig von `replay()`; nur die Hashes werden aus den Eingabeseiten genommen. Weicht der Replay ab, schlägt `gen.mjs` fehl, die Vektordatei wird dann nicht als bestanden gemeldet. Für die übrigen Fälle ist nur der Code (bzw. `gültig`) von Hand festgelegt, der Rest stammt aus `replay()` und wird von der Python-Fassung gegengeprüft.
 
 ---
 
@@ -167,8 +169,8 @@ Zusammen 3 Seitenvektoren, 108 Replay-Vektoren und 12 Signaturvektoren.
 | `G_ENTRY_HEIGHT` | 111 | `PAGE_HASH` | 021 |
 | `G_ENTRY_VOUT` | 112 | `SIGNATURE` | 022, 023, 024, 079, 080, 089 |
 | `G_HEIGHT` | 027 | `K_ACTOR` | 119 |
-| `G_VALUES` | 060 | `BOOK_MISSING` | 084 |
-| `G_VERSION` | 061 | `BOOK_GENESIS` | 053 |
+| `G_VALUES` | 060 | `BOOK_MISSING` | 053, 054, 084, 102, 103, 106–108, 111, 112 |
+| `G_VERSION` | 061 | `G_LATER_HEIGHT` | 127 |
 | `G_CLASS` | 062 | `NOT_WRITER` | 026, 027, 044, 055, 056, 057, 058, 059, 060, 061, 062 |
 | `G_CHAIN_ID` | 044 | `RECOVERY_ACTOR` | 029, 030 |
 | `G_PAGE_HASH` | 059 | `RECOVERY_NO_R` | äquivalent |
@@ -207,11 +209,12 @@ Zusammen 3 Seitenvektoren, 108 Replay-Vektoren und 12 Signaturvektoren.
 
 **Korrektur gegenüber P1b:** `SIG_REC_RANGE` und `SIG_ECDSA` galten als äquivalent. Das stimmte nur für Signaturen mit einem echten Testschlüssel. Mit einem aus `(r, s, recovery_id)` zurückgerechneten Schlüssel nimmt `verifyPage` ohne `SIG_REC_RANGE` die `recovery_id` 4 an (S07), und ohne `SIG_ECDSA` (bei fehlender Bereichsprüfung) `s = 1 + n` (S05). Befund ChatGPT-Nachtrag P1d §7.
 
-**Stufe 2, Operator-Mutanten** (P1c §2.7): `node history-replay/mutate2.mjs` ändert jedes Vorkommen eines Operators im Code von `replay.mjs` und `page.mjs` einzeln (`===`↔`!==`, `>`↔`>=`, `<`↔`<=`, `&&`↔`||`, `!` entfernt, `i > 0`→`i > 1`, `i === 0`→`i === 1`, `+ 1`→`+ 2`, `500000000`→`499999999`/`500000001`). Kommentare, Zeichenketten und Regex-Literale bleiben unberührt. Jeder Mutant läuft in einem eigenen Prozess mit Zeitlimit 30 s. Ergebnis: **152 von 157 erkannt, 5 äquivalent (begründet), 0 überleben.** Überlebende, vollständig:
+**Stufe 2, Operator-Mutanten** (P1c §2.7): `node history-replay/mutate2.mjs` ändert jedes Vorkommen eines Operators im Code von `replay.mjs` und `page.mjs` einzeln (`===`↔`!==`, `>`↔`>=`, `<`↔`<=`, `&&`↔`||`, `!` entfernt, `i > 0`→`i > 1`, `i === 0`→`i === 1`, `+ 1`→`+ 2`, `500000000`→`499999999`/`500000001`). Kommentare, Zeichenketten und Regex-Literale bleiben unberührt. Jeder Mutant läuft in einem eigenen Prozess mit Zeitlimit 30 s. Ergebnis: **148 von 155 erkannt, 7 äquivalent (begründet), 0 überleben.** Überlebende, vollständig:
 
 | Stelle (Stand dieses Commits) | Mutation | Begründung |
 |---|---|---|
-| `replay.mjs:34` (`keyOk`) | `x < FP` → `x <= FP` | unterscheidet sich nur bei `x = p`; dann ist `y² = 7`, und 7 ist kein Quadrat mod `p` (geprüft in JS und Python), also lehnt `keyOk` ohnehin ab |
+| `replay.mjs:30` (`keyOk`) | `x < FP` → `x <= FP` | unterscheidet sich nur bei `x = p`; dann ist `y² = 7`, und 7 ist kein Quadrat mod `p` (geprüft in JS und Python), also lehnt `keyOk` ohnehin ab |
+| `replay.mjs:56` (`byHeightHash`) | `>` → `>=`, `<` → `<=` | Sortierung der GENESIS-Einträge; unterscheidet sich nur bei gleichem `page_hash`, also bytegleichen Seiten in derselben Höhe; die ergeben in jeder Reihenfolge dieselben Writer und denselben Eigentümer |
 | `page.mjs:37` (`SIG_RANGE_R`) | `r >= N` → `r > N` | lässt nur `r = n` zusätzlich zu; `ECDSA.verify` lehnt ab |
 | `page.mjs:37` | `\|\|` → `&&` | die Bereichsprüfung greift nie; wie `SIG_RANGE_R` abgeschaltet in Stufe 1 (redundant zu `SIG_ECDSA`, Paar erkannt) |
 | `page.mjs:38` (`SIG_RANGE_S`) | `s >= N` → `s > N` | lässt nur `s = n` zusätzlich zu; `ECDSA.verify` lehnt ab |

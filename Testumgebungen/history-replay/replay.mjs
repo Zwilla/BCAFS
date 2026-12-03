@@ -9,8 +9,8 @@
 //         state = { owner, ended, last_page_hash, page_count } after the last valid page (null before page 0).
 // Check order is fixed (Testvektoren-RFC-0300.md §4). Every sub-condition stands on its own line with a
 // "CHECK:<name>" marker; mutate.mjs disables them one by one (mutation probe, criterion A2).
-// Rules decided by Michael (3 December 2026): the first GENESIS page carries book_id null (else FIELDS, reported
-// with failed_in "genesis"); later GENESIS only by the book owner; RA and R mandatory on every page except
+// Rules decided by Michael (3 December 2026): the founding GENESIS page carries book_id null (else FIELDS,
+// reported with failed_in "genesis"); later GENESIS only by the book owner; RA and R mandatory on every page except
 // DELETE_OBJECT; CREATE_OBJECT owner == actor; permissions are never delegated implicitly.
 import { pageHash, verifyPage } from './page.mjs'
 
@@ -21,10 +21,6 @@ const has = (o, k) => o !== null && typeof o === 'object' && k in o
 export const valuesOk = v => typeof v === 'boolean' ? false : typeof v === 'number' ? Number.isSafeInteger(v)
   : (v !== null && typeof v === 'object') ? Object.values(v).every(valuesOk) : true
 
-// §10.3: genesis state after all GENESIS entries confirmed up to block h, in the given order.
-// The first valid GENESIS page founds the book; its book_id must be present and null, otherwise the book is
-// invalid (error FIELDS at that genesis entry). A later one counts only with the same book_id and signed by the
-// owner of the last valid GENESIS page. Other invalid entries are ignored.
 // Key rule (Grok P1c §3.4, ChatGPT P1d §5; decided by Michael, 3 Dec 2026): 66 hex characters, prefix 02 or 03, x on
 // secp256k1. Upper, lower and mixed case are allowed and stay as written (no normalisation; compared as strings).
 const FP = 2n ** 256n - 2n ** 32n - 977n
@@ -35,32 +31,43 @@ export const keyOk = k => {
 }
 const intOk = v => Number.isSafeInteger(v)
 
-export function genesisAt (genesis, h) {
-  let writers = null; let bookId = null; let bookOwner = null
-  for (let gi = 0; gi < genesis.length; gi++) {
-    const e = genesis[gi]
-    const p = e.page
-    if (!intOk(e.height)) continue                                                   // CHECK:G_ENTRY_HEIGHT
-    if (!intOk(e.page_vout)) continue                                                // CHECK:G_ENTRY_VOUT
-    if (e.height > h) continue                                                       // CHECK:G_HEIGHT
-    if (!valuesOk(p)) continue                                                       // CHECK:G_VALUES
-    if (p.version !== 1) continue                                                    // CHECK:G_VERSION
-    if (p.page_class !== 'GENESIS') continue                                         // CHECK:G_CLASS
-    if (p.chain_id !== null) continue                                                // CHECK:G_CHAIN_ID
-    if (pageHash(p) !== p.page_hash) continue                                        // CHECK:G_PAGE_HASH
-    if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) continue                     // CHECK:G_SIGNATURE
-    // nothing of the book state changes before every check of this page has passed (P1d §4)
-    if (!Array.isArray(p.payload?.writers)) continue                                 // CHECK:G_WRITERS_LIST
-    if (!p.payload.writers.every(keyOk)) continue                                    // CHECK:G_WRITERS_KEYS
-    if (!keyOk(p.owner)) continue                                                    // CHECK:G_OWNER
-    if (!keyOk(p.payload.default_recovery_authority)) continue                       // CHECK:G_DRA
-    if (bookId === null && p.book_id !== null) return { error: { at: gi, reason: 'FIELDS' } } // CHECK:G_FIRST_BOOK
-    if (bookId !== null && p.book_id !== bookId) continue                            // CHECK:G_LATER_BOOK
-    if (bookId !== null && p.actor !== bookOwner) continue                           // CHECK:G_LATER_OWNER
-    if (bookId === null) bookId = p.page_hash
-    writers = p.payload.writers; bookOwner = p.owner
+// §10.3: genesis state of book bookId after all GENESIS entries confirmed up to block h. Decision E (Michael,
+// 3 December 2026): the book is determined by its founding hash. The founding page is the GENESIS entry whose
+// page_hash is bookId; its book_id must be present and null, otherwise the book is invalid (FIELDS at that entry).
+// Later GENESIS pages of the book count after it in the order (height, page_hash), each only if signed by the owner
+// of the last counted one. Entries failing a check and GENESIS pages of other books are ignored; list order is not used.
+const gOk = (e, h) => {
+  const p = e.page
+  if (!intOk(e.height)) return false                                               // CHECK:G_ENTRY_HEIGHT
+  if (!intOk(e.page_vout)) return false                                            // CHECK:G_ENTRY_VOUT
+  if (e.height > h) return false                                                   // CHECK:G_HEIGHT
+  if (!valuesOk(p)) return false                                                   // CHECK:G_VALUES
+  if (p.version !== 1) return false                                                // CHECK:G_VERSION
+  if (p.page_class !== 'GENESIS') return false                                     // CHECK:G_CLASS
+  if (p.chain_id !== null) return false                                            // CHECK:G_CHAIN_ID
+  if (pageHash(p) !== p.page_hash) return false                                    // CHECK:G_PAGE_HASH
+  if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) return false                 // CHECK:G_SIGNATURE
+  if (!Array.isArray(p.payload?.writers)) return false                             // CHECK:G_WRITERS_LIST
+  if (!p.payload.writers.every(keyOk)) return false                                // CHECK:G_WRITERS_KEYS
+  if (!keyOk(p.owner)) return false                                                // CHECK:G_OWNER
+  if (!keyOk(p.payload.default_recovery_authority)) return false                   // CHECK:G_DRA
+  return true
+}
+const byHeightHash = (a, b) => a.e.height - b.e.height || (a.e.page.page_hash > b.e.page.page_hash) - (a.e.page.page_hash < b.e.page.page_hash)
+export function genesisAt (genesis, h, bookId) {
+  const ok = genesis.map((e, gi) => ({ e, gi })).filter(x => gOk(x.e, h)).sort(byHeightHash)
+  const f = ok.find(x => x.e.page.page_hash === bookId)
+  if (!f) return { writers: null }
+  if (f.e.page.book_id !== null) return { error: { at: f.gi, reason: 'FIELDS' } }   // CHECK:G_FIRST_BOOK
+  let last = f.e.page
+  for (const { e } of ok) {
+    if (e === f.e) continue
+    if (e.height < f.e.height) continue                                             // CHECK:G_LATER_HEIGHT
+    if (e.page.book_id !== bookId) continue                                         // CHECK:G_LATER_BOOK
+    if (e.page.actor !== last.owner) continue                                       // CHECK:G_LATER_OWNER
+    last = e.page
   }
-  return { writers, bookId }
+  return { writers: last.payload.writers }
 }
 
 export function replay ({ genesis, chain }) {
@@ -90,10 +97,9 @@ export function replay ({ genesis, chain }) {
     if (!verifyPage(p.actor, p.page_hash, p.actor_sig)) return fail('SIGNATURE')                     // CHECK:SIGNATURE
     if (!keyOk(p.actor)) return fail('FIELDS')                     // after SIGNATURE, before authorization // CHECK:K_ACTOR
     if (cls === 'CREATE_OBJECT') {
-      const g = genesisAt(genesis, h - 1)
+      const g = genesisAt(genesis, h - 1, p.book_id)
       if (g.error) return { valid: false, failed_in: 'genesis', failed_at: g.error.at, reason: g.error.reason, state, warnings }
-      if (g.bookId === null) return fail('BOOK')                                                    // CHECK:BOOK_MISSING
-      if (p.book_id !== g.bookId) return fail('BOOK')                                               // CHECK:BOOK_GENESIS
+      if (g.writers === null) return fail('BOOK')                                                   // CHECK:BOOK_MISSING
       if (!g.writers.includes(p.actor)) return fail('NOT_WRITER')                                   // CHECK:NOT_WRITER
     } else if (cls === 'RECOVERY') {
       if (p.actor !== prev.recovery_authority) return fail('NOT_AUTHORIZED')                        // CHECK:RECOVERY_ACTOR

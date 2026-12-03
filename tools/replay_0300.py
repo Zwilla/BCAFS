@@ -95,24 +95,31 @@ def key_ok(k):
     x = int(k[2:], 16)
     return x < P and pow((x**3 + 7) % P, (P - 1) // 2, P) == 1
 
-def genesis_at(genesis, h):
-    """§10.3; the first valid GENESIS page needs book_id present and null (else FIELDS at that entry);
-    a later one counts only with the same book_id and signed by the owner of the last valid GENESIS page."""
-    writers, book, book_owner = None, None, None
-    for gi, e in enumerate(genesis):
-        p = e["page"]
-        if not int_ok(e["height"]) or not int_ok(e["page_vout"]): continue
-        if e["height"] > h or not values_ok(p) or p["version"] != 1 or p["page_class"] != "GENESIS" or p["chain_id"] is not None:
-            continue
-        if page_hash(p) != p["page_hash"] or not verify(p["actor"], p["page_hash"], p["actor_sig"]): continue
-        pl = p["payload"] if isinstance(p["payload"], dict) else {}
-        if not isinstance(pl.get("writers"), list) or not all(key_ok(w) for w in pl["writers"]): continue
-        if not key_ok(p["owner"]) or not key_ok(pl.get("default_recovery_authority")): continue
-        if book is None and p.get("book_id", 0) is not None: return None, None, gi
-        if book is not None and (p["book_id"] != book or p["actor"] != book_owner): continue
-        if book is None: book = p["page_hash"]
-        writers, book_owner = p["payload"]["writers"], p["owner"]
-    return writers, book, None
+def g_ok(e, h):
+    p = e["page"]
+    if not int_ok(e["height"]) or not int_ok(e["page_vout"]): return False
+    if e["height"] > h or not values_ok(p) or p["version"] != 1 or p["page_class"] != "GENESIS" or p["chain_id"] is not None:
+        return False
+    if page_hash(p) != p["page_hash"] or not verify(p["actor"], p["page_hash"], p["actor_sig"]): return False
+    pl = p["payload"] if isinstance(p["payload"], dict) else {}
+    if not isinstance(pl.get("writers"), list) or not all(key_ok(w) for w in pl["writers"]): return False
+    return key_ok(p["owner"]) and key_ok(pl.get("default_recovery_authority"))
+
+def genesis_at(genesis, h, book_id):
+    """§10.3, decision E (3 Dec 2026): the founding page is the GENESIS entry whose page_hash is book_id; it needs
+    book_id present and null (else FIELDS at that entry). Later GENESIS pages of the book count after it in the order
+    (height, page_hash), each only if signed by the owner of the last counted one. Returns (writers, error_index)."""
+    ok = sorted(((e, gi) for gi, e in enumerate(genesis) if g_ok(e, h)), key=lambda x: (x[0]["height"], x[0]["page"]["page_hash"]))
+    f = next((x for x in ok if x[0]["page"]["page_hash"] == book_id), None)
+    if f is None: return None, None
+    fe, fi = f
+    if fe["page"].get("book_id", 0) is not None: return None, fi
+    last = fe["page"]
+    for e, gi in ok:
+        if gi == fi or e["height"] < fe["height"]: continue
+        if e["page"].get("book_id") != book_id or e["page"]["actor"] != last["owner"]: continue
+        last = e["page"]
+    return last["payload"]["writers"], None
 
 def has(o, k): return isinstance(o, dict) and k in o
 
@@ -142,10 +149,10 @@ def replay(inp):
         if not verify(p["actor"], p["page_hash"], p["actor_sig"]): return fail("SIGNATURE")
         if not key_ok(p["actor"]): return fail("FIELDS")   # after SIGNATURE, before authorization
         if cls == "CREATE_OBJECT":
-            writers, book, gerr = genesis_at(genesis, h - 1)
+            writers, gerr = genesis_at(genesis, h - 1, p["book_id"])
             if gerr is not None:
                 return {"valid": False, "failed_in": "genesis", "failed_at": gerr, "reason": "FIELDS", "state": state, "warnings": warnings}
-            if book is None or p["book_id"] != book: return fail("BOOK")
+            if writers is None: return fail("BOOK")
             if p["actor"] not in writers: return fail("NOT_WRITER")
         elif cls == "RECOVERY":
             if p["actor"] != prev["recovery_authority"]: return fail("NOT_AUTHORIZED")
