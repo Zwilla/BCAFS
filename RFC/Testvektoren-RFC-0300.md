@@ -40,7 +40,7 @@ eintrag = { height, carried_by, page_vout, spends_output_of, page }
 
 `priv = SHA-256("BCAFS TV-0300 key <Name>")` für `G` (Buch-Eigentümer), `W` (Writer), `B`, `C` (spätere Eigentümer), `RA`, `X` (Fremder). **Wegwerf-Schlüssel, nur für Tests, nie für echte Coins.**
 
-Die Signaturvektoren `TV-0300-S01` bis `-S10` (JSON-Feld `sig_vectors`: `pub`, `hash`, `sig`, `valid`) prüfen `verifyPage` allein, ohne Seitenobjekt (Befund ChatGPT-Nachtrag P1d §7). Schlüssel mit dem Vermerk „forged“ sind aus einem gewählten `(r, s, recovery_id)` zurückgerechnet; ihren privaten Schlüssel kennt niemand. So lassen sich Grenzfälle wie `s ≥ n` oder `recovery_id` 4 bauen, die mit einem echten Schlüssel praktisch nicht vorkommen.
+Die Signaturvektoren `TV-0300-S01` bis `-S12` (JSON-Feld `sig_vectors`: `pub`, `hash`, `sig`, `valid`) prüfen `verifyPage` allein, ohne Seitenobjekt (Befund ChatGPT-Nachtrag P1d §7). Schlüssel mit dem Vermerk „forged“ sind aus einem gewählten `(r, s, recovery_id)` zurückgerechnet; ihren privaten Schlüssel kennt niemand. So lassen sich Grenzfälle wie `s ≥ n` oder `recovery_id` 4 bauen, die mit einem echten Schlüssel praktisch nicht vorkommen.
 
 ---
 
@@ -147,11 +147,13 @@ Der erste Fehler zählt. Jede Zeile ist eine eigene Marke in `replay.mjs` oder `
 | 102–108 | GENESIS ohne `writers`; `writers` als Zeichenkette; ungültige, dann gültige erste GENESIS; spätere GENESIS mit ungültigem Writer; `owner` 5; `default_recovery_authority` "abc"; Writer ohne Kurvenpunkt | `BOOK`, `BOOK`, gültig, gültig, `BOOK`, `BOOK`, `BOOK` |
 | 109–112 | `height` "102"; `page_vout` "0"; GENESIS-Eintrag mit `height` "100"; mit `page_vout` 0,5 | `FIELDS`, `FIELDS`, `BOOK`, `BOOK` |
 | 113–118 | TRANSFER an `owner` 5; RA mit 64 Zeichen; RA groß geschrieben; RA ohne Kurvenpunkt; RA mit Präfix `04`; `actor` groß geschrieben (Signatur gültig) | `FIELDS` |
-| S01–S10 | `verifyPage` allein: niedriges und hohes `s` gültig; `r` = 0, `s` = 0, `s` = 1 + n, `r` = n + 2, `recovery_id` 4 (forged), `recovery_id` umgedreht, Großbuchstaben, 128 Zeichen | 2 gültig, 8 abgelehnt |
+| S01–S12 | `verifyPage` allein: niedriges und hohes `s` gültig; `r` = 0, `s` = 0, `s` = 1 + n, `r` = n + 2, `recovery_id` 4 (forged), `recovery_id` umgedreht, Großbuchstaben, 128 Zeichen; gültig `r` = `s` = 1 und `recovery_id` 3 mit `x = r + n` (forged) | S01, S02, S11, S12 gültig, sonst abgelehnt |
 
 Die Vektoren 036, 037, 060 und 097 sind mit einer JCS ohne Zahlenprüfung gehasht und signiert (`jcsLoose` in `gen.mjs`); `page_hash` und `actor_sig` stimmen, nur die Zahlenregel lehnt ab (P1c §2.6).
 
-Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 10 Signaturvektoren.
+Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 12 Signaturvektoren.
+
+**Erwartung von Hand** (Befund ChatGPT-Nachtrag P1d §9): Für 010–014, 025, 031, 043, 090, 094, 098, 101, 104 und 113 steht das vollständige Ergebnis (`valid`, `reason`, `failed_at`, `failed_in`, `state`, `warnings`) ausgeschrieben in `gen.mjs` (`FIXED`), unabhängig von `replay()`; nur die Hashes werden aus den Eingabeseiten genommen. Weicht der Replay ab, schlägt `gen.mjs` fehl, die Vektordatei wird dann nicht als bestanden gemeldet. Für die übrigen Fälle ist nur der Code (bzw. `gültig`) von Hand festgelegt, der Rest stammt aus `replay()` und wird von der Python-Fassung gegengeprüft.
 
 ---
 
@@ -203,6 +205,20 @@ Zusammen 3 Seitenvektoren, 103 Replay-Vektoren und 10 Signaturvektoren.
 4. Nicht markiert: der Ganzzahl-Wächter in `jcs()` (`page.mjs`), weil `VALUES` und `G_VALUES` vorher prüfen.
 
 **Korrektur gegenüber P1b:** `SIG_REC_RANGE` und `SIG_ECDSA` galten als äquivalent. Das stimmte nur für Signaturen mit einem echten Testschlüssel. Mit einem aus `(r, s, recovery_id)` zurückgerechneten Schlüssel nimmt `verifyPage` ohne `SIG_REC_RANGE` die `recovery_id` 4 an (S07), und ohne `SIG_ECDSA` (bei fehlender Bereichsprüfung) `s = 1 + n` (S05). Befund ChatGPT-Nachtrag P1d §7.
+
+**Stufe 2, Operator-Mutanten** (P1c §2.7): `node history-replay/mutate2.mjs` ändert jedes Vorkommen eines Operators im Code von `replay.mjs` und `page.mjs` einzeln (`===`↔`!==`, `>`↔`>=`, `<`↔`<=`, `&&`↔`||`, `!` entfernt, `i > 0`→`i > 1`, `i === 0`→`i === 1`, `+ 1`→`+ 2`, `500000000`→`499999999`/`500000001`). Kommentare, Zeichenketten und Regex-Literale bleiben unberührt. Jeder Mutant läuft in einem eigenen Prozess mit Zeitlimit 30 s. Ergebnis: **152 von 157 erkannt, 5 äquivalent (begründet), 0 überleben.** Überlebende, vollständig:
+
+| Stelle (Stand dieses Commits) | Mutation | Begründung |
+|---|---|---|
+| `replay.mjs:34` (`keyOk`) | `x < FP` → `x <= FP` | unterscheidet sich nur bei `x = p`; dann ist `y² = 7`, und 7 ist kein Quadrat mod `p` (geprüft in JS und Python), also lehnt `keyOk` ohnehin ab |
+| `page.mjs:37` (`SIG_RANGE_R`) | `r >= N` → `r > N` | lässt nur `r = n` zusätzlich zu; `ECDSA.verify` lehnt ab |
+| `page.mjs:37` | `\|\|` → `&&` | die Bereichsprüfung greift nie; wie `SIG_RANGE_R` abgeschaltet in Stufe 1 (redundant zu `SIG_ECDSA`, Paar erkannt) |
+| `page.mjs:38` (`SIG_RANGE_S`) | `s >= N` → `s > N` | lässt nur `s = n` zusätzlich zu; `ECDSA.verify` lehnt ab |
+| `page.mjs:38` | `\|\|` → `&&` | wie `SIG_RANGE_S` abgeschaltet in Stufe 1 |
+
+Für `r <= 1`, `s <= 1` und `rec >= 3` kamen die gültigen Signaturvektoren S11 (`r = s = 1`) und S12 (`recovery_id` 3) hinzu; sie überlebten im ersten Lauf (149 von 157).
+
+**Abgleich mit Groks Stufe** (P1c §2: 138 Mutanten, 12 Überlebende, davon 8 äquivalent): Die dort genannten Stellen zum Stand `4223b73` sind `replay.mjs:38` (`G_LATER_BOOK`), `:76` (`RECOVERY_NO_R`), `:102` (`R_DECREASE`), `page.mjs:13` (Ganzzahl-Wächter in `jcs`), `:30` (`SIG_FORMAT`), `:35` (`SIG_REC_RANGE`), `:36` (`SIG_ECDSA`). In Stufe 1 und 2 hier überleben davon nur `RECOVERY_NO_R` und `SIG_ECDSA` (begründet); `SIG_REC_RANGE` wird jetzt erkannt (S07). Groks Protokoll und Operatormenge liegen mir nicht vor; welche seiner 12 Mutanten welchen Stellen entsprechen, kann ich nicht zuordnen **[unsicher]** (Befund ChatGPT-Nachtrag P1d §8).
 
 Die erste Runde (P1b) ließ `BOOK_MISSING`, `F_R`, `F_CREATE_TYPE` und `F_NEW_OWNER` überleben; dafür kamen 084–087 hinzu (`payload: null`, `R` als Zeichenkette, CREATE ohne Buch mit `book_id` `null`).
 

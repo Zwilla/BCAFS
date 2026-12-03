@@ -3,6 +3,7 @@
 // Run: cd Testumgebungen && node history-replay/gen.mjs [--write]
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { PrivateKey, ECDSA, BigNumber, Signature } from '@bsv/sdk'
 import { jcs, pageHash, signPage, verifyPage, DOMAIN } from './page.mjs'
 import { replay } from './replay.mjs'
@@ -212,7 +213,9 @@ const sigs = [
   ['S07', 'recovery_id 4 (forged key aus r = 2, s = 7, recovery_id 4)', forged(2n, 7n, 4), h64(2n) + h64(7n) + '04', false],
   ['S08', 'recovery_id umgedreht', P.G, sigG.slice(0, 128) + (recG ^ 1).toString(16).padStart(2, '0'), false],
   ['S09', 'Großbuchstaben in actor_sig', P.G, sigG.toUpperCase(), false],
-  ['S10', '128 statt 130 Zeichen', P.G, sigG.slice(0, 128), false]
+  ['S10', '128 statt 130 Zeichen', P.G, sigG.slice(0, 128), false],
+  ['S11', 'gültig: r = 1, s = 1 (forged key)', forged(1n, 1n, 0), h64(1n) + h64(1n) + '00', true],
+  ['S12', 'gültig: recovery_id 3, x = r + n (forged key aus r = 2, s = 1)', forged(2n, 1n, 3), h64(2n) + h64(1n) + '03', true]
 ].map(([id, title, pub, sig, valid]) => ({ id: 'TV-0300-' + id, title, pub, hash: SH, sig, valid }))
 
 let pass = 0
@@ -227,10 +230,31 @@ const want = { '010': 'valid', '011': 'valid', '014': 'valid', '028': 'valid', '
   '091': 'OUTPUT_BINDING', '092': 'PREV_HASH', '093': 'UNSUPPORTED', '094': 'valid', '095': 'valid', '096': 'FIELDS', '097': 'FIELDS', '098': 'ENDED', '099': 'ENDED', '100': 'ENDED', '101': 'ENDED',
   '102': 'BOOK', '103': 'BOOK', '104': 'valid', '105': 'valid', '106': 'BOOK', '107': 'BOOK', '108': 'BOOK', '109': 'FIELDS', '110': 'FIELDS', '111': 'BOOK', '112': 'BOOK',
   '113': 'FIELDS', '114': 'FIELDS', '115': 'FIELDS', '116': 'FIELDS', '117': 'FIELDS', '118': 'FIELDS' }
+// Full expected results written by hand for security-relevant cases (ChatGPT-Nachtrag P1d §9): valid, reason,
+// failed_at, failed_in, state and warnings do not come from replay(); hashes are taken from the input pages only.
+const hashAt = (inp, k) => inp.chain[k].page.page_hash
+const st = (owner, ended, inp, k) => ({ owner, ended, last_page_hash: hashAt(inp, k), page_count: k + 1 })
+const FIXED = {
+  '010': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
+  '011': inp => ({ valid: true, state: st(P.C, false, inp, 3), warnings: [] }),
+  '012': inp => ({ valid: false, failed_at: 2, reason: 'RECOVERY_TOO_EARLY', state: st(P.W, false, inp, 1), warnings: [] }),
+  '013': inp => ({ valid: false, failed_at: 2, reason: 'RECOVERY_TOO_EARLY', state: st(P.W, false, inp, 1), warnings: [] }),
+  '014': inp => ({ valid: true, state: st(inp.chain.at(-1).page.owner, false, inp, inp.chain.length - 1), warnings: [{ at: inp.chain.findIndex(e => e.page.recovery_deadline === 250), warning: 'R_DECREASE' }] }),
+  '025': inp => ({ valid: false, failed_at: inp.chain.length - 1, reason: 'NOT_AUTHORIZED', state: st(inp.chain.at(-2).page.owner, false, inp, inp.chain.length - 2), warnings: [] }),
+  '031': inp => ({ valid: false, failed_at: 5, reason: 'ENDED', state: st(P.B, true, inp, 4), warnings: [] }),
+  '043': () => ({ valid: false, failed_in: 'genesis', failed_at: 0, reason: 'FIELDS', state: null, warnings: [] }),
+  '090': () => ({ valid: false, failed_in: 'genesis', failed_at: 0, reason: 'FIELDS', state: null, warnings: [] }),
+  '094': inp => ({ valid: true, state: st(P.W, false, inp, 1), warnings: [{ at: 1, warning: 'R_DECREASE' }] }),
+  '098': inp => ({ valid: false, failed_at: 5, reason: 'ENDED', state: st(P.B, true, inp, 4), warnings: [] }),
+  '101': inp => ({ valid: false, failed_at: 5, reason: 'ENDED', state: st(P.B, true, inp, 4), warnings: [] }),
+  '104': inp => ({ valid: true, state: st(P.B, true, inp, 4), warnings: [] }),
+  '113': inp => ({ valid: false, failed_at: 2, reason: 'FIELDS', state: st(P.W, false, inp, 1), warnings: [] })
+}
 for (const c of cases) {
   c.expected = replay(clone(c.input))
   const got = c.expected.valid ? 'valid' : c.expected.reason
-  const ok = got === want[c.id.slice(-3)] && (c.id !== 'TV-0300-014' || c.expected.warnings.length === 1)
+  const fx = FIXED[c.id.slice(-3)]
+  const ok = got === want[c.id.slice(-3)] && (c.id !== 'TV-0300-014' || c.expected.warnings.length === 1) && (!fx || isDeepStrictEqual(c.expected, fx(c.input)))
   if (ok) pass++
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${c.id} ${c.title.slice(0, 72).padEnd(72)} -> ${got}${c.expected.valid ? '' : ' @' + c.expected.failed_at}${c.expected.warnings.length ? ' +' + c.expected.warnings.map(w => w.warning) : ''}`)
 }
