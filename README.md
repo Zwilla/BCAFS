@@ -8,7 +8,7 @@ Blockchain Canonical Addressed File System
 
 **Historie. Interesse. Besitz. Zugriff.**
 
-> Einfach erklärt: [BCAFS in Leichter Sprache](docs/BCAFS-in-Leichter-Sprache.md)
+> Einfach erklärt: [BCAFS in Leichter Sprache](docs/BCAFS-in-Leichter-Sprache.md) · Leitbild: [Vision von BCAFS](docs/Vision.md)
 
 BCAFS ist ein offenes Protokoll für digitale Objekte, Besitznachweise, Historienführung, Discovery und autorisierten Zugriff.
 
@@ -254,7 +254,7 @@ Off-Chain:
 | [RFC-0102](RFC/RFC-0102.md) | Content Addressing | FINAL v1.0 |
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
 | [RFC-0105](RFC/RFC-0105.md) | Lieferweg UHRP (Locator, Hosts, Verlängerung) | DRAFT v0.1 |
-| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery, Verfügbarkeit, Script oder Replay, Archivpaket, Testvektoren) | DRAFT v0.6 |
+| [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery, Verfügbarkeit, Script oder Replay, Archivpaket, Testvektoren) | DRAFT v0.7 |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |
 | [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
 | [RFC-0404](RFC/RFC-0404.md) | Freigabe, Auslieferung und Wiederherstellung (auf BRC-369) | DRAFT v0.1 |
