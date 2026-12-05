@@ -246,7 +246,7 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 ### IDEA-033 – Software-Lieferkette über BCAFS und BCA
 
-**Herkunft:** Michael Z. (Zwilla) – eigener Beitrag auf X als @NixNutz24, 16. Juni 2026 (Jahr abgeleitet: X zeigt es nur bei Beiträgen aus früheren Jahren [unsicher]; Link liegt nicht vor), sieben Schritte; dazu ein Begleittext von Michael Z. (Zwilla), am 5. Dezember 2026 im Projekt eingebracht. Verfeinert IDEA-020. Frei und öffentlich, ohne Patentanspruch.
+**Herkunft:** Michael Z. (Zwilla) – zwei eigene Beiträge auf X als @NixNutz24 am 16. Juni 2026: Ausgangsbeitrag um 10:41 (Begleittext) und Antwort um 10:45 (sieben Schritte), Uhrzeit Europe/Berlin, aus den Beitrags-IDs abgeleitet; im Projekt eingebracht am 5. Dezember 2026. Verfeinert IDEA-020. Frei und öffentlich, ohne Patentanspruch.
 
 **Kern (sieben Schritte laut Beitrag):** (1) Der Entwickler kontrolliert einen Bitcoin-Schlüssel. (2) Er leitet eine IPv6-Verteiladresse ab oder zertifiziert sie (BCA). (3) Er signiert die Paket-Metadaten. (4) Die Metadaten enthalten die Hashes der Paketdateien und die zugelassenen Mirrors. (5) Ein minimaler Anker kommt auf die Kette. (6) Paketmanager prüfen Bitcoin-Signatur, Adresszertifizierung, Paket-Hash, Update-Linie und Widerrufsstatus. (7) Der Downloadort wird bedeutungslos, solange Hash und Signatur stimmen. Begleittext: Pakete, Metadaten und Binärdateien liegen beliebig (Server, IPFS, Arweave), nur der Anker ist auf der Kette.
 
@@ -266,9 +266,9 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Bedenken (Claude, 5. Dezember 2026):** (1) Viele Lieferkettenangriffe kommen mit gültiger Signatur: bösartiger oder übernommener Maintainer, gestohlene Zugangsdaten, kompromittiertes Build-System. Signatur und Adresse beweisen, wer veröffentlicht hat, nicht was der Code tut. Geschlossen werden manipulierte Mirrors, kompromittierte Registries und Man-in-the-Middle; „nahezu unmöglich“ ist zu stark. (2) Schlüssel aus der Alltags-Wallet: Wer ihn stiehlt, signiert gültige Schad-Updates; nötig sind Rollenschlüssel (IDEA-007), Offline-Signer (IDEA-009), Rotation und Widerruf (IDEA-011), möglichst Mehrfachsignatur. (3) BCA trägt zur Integrität wenig bei (Schritt 7 macht den Ort bedeutungslos); es authentisiert den Endpunkt und macht Mirrors zurechenbar. (4) Rollback und Freeze: Eine alte, gültig signierte Version oder zurückgehaltene Updates erkennt nur, wer frische Daten von der Kette hat (IDEA-005, DEC-001). (5) Anker ist nicht Archiv: Nachweise (Transaktion und Merkle-Pfad) und Pakete müssen aufbewahrt werden (RFC-0300 §13a); der Hash sichert Unverfälschtheit, nicht Verfügbarkeit. (6) BCA-Nutzungsrechte offen (Issue #5). (7) IPv6: Der Anbieter muss die Interface-ID wählen können; Umnummerierung ändert die Adresse.
 
-**Offen:** Vergleich mit TUF, in-toto, Sigstore/Rekor (wie IDEA-020); reproduzierbare Builds und Provenance; Format der Metadaten (Rollen, Ablaufzeit, Mirrors); Abhängigkeiten zwischen Paketen; Mehrfachsignatur für Releases; Anbindung an bestehende Paketmanager (npm, crates); Link des X-Beitrags.
+**Offen:** Vergleich mit TUF, in-toto, Sigstore/Rekor (wie IDEA-020); reproduzierbare Builds und Provenance; Format der Metadaten (Rollen, Ablaufzeit, Mirrors); Abhängigkeiten zwischen Paketen; Mehrfachsignatur für Releases; Anbindung an bestehende Paketmanager (npm, crates).
 
-**Quellen:** Beitrag von @NixNutz24 (Michael Z. (Zwilla)) auf X, 16. Juni 2026, als Screenshot eingebracht am 5. Dezember 2026; IDEA-020; Diskussion zu BCA, CGA (RFC 3972, RFC 4982) und BRC-223 im Projekt am 4. und 5. Dezember 2026.
+**Quellen:** @NixNutz24 (Michael Z. (Zwilla)) auf X, 16. Juni 2026: [Ausgangsbeitrag](https://x.com/NixNutz24/status/2066803241967313350), [sieben Schritte](https://x.com/NixNutz24/status/2066804355571810810); IDEA-020; Diskussion zu BCA, CGA (RFC 3972, RFC 4982) und BRC-223 im Projekt am 4. und 5. Dezember 2026.
 
 ### IDEA-021 – Browser als schlüsselarmer Client
 
