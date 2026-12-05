@@ -89,6 +89,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-030 | Delegierte Gebührenfinanzierung | P2 | Entwurf v0.1, Netzwerkverhalten ungeprüft |
 | IDEA-031 | Lokaler Speicher und Offline-Souveränität | P1 | Konzept, keine Spezifikation; lokale Ablage offen; dokumentiertes Format und unabhängiges Export-/Recovery-Werkzeug Pflicht |
 | IDEA-032 | Ein Schlüssel, mehrere Geräte, gewählter Speicher | P2 | Externe Anregung (X, 29.11.2026), kein Entwurf |
+| IDEA-033 | Software-Lieferkette über BCAFS und BCA | P1 | Beitrag Michael Z. (Zwilla), verfeinert IDEA-020; Konzept |
 
 ---
 

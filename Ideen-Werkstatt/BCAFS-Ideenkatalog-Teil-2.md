@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 32 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 33 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -244,6 +244,32 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Grundlagen:** [RFC-0100](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0100.md), [RFC-0102](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0102.md), [RFC-0300](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md). Die konkrete Softwaredistributionsarchitektur ist eine projektübergreifende Ableitung.
 
+### IDEA-033 – Software-Lieferkette über BCAFS und BCA
+
+**Herkunft:** Michael Z. (Zwilla) – eigener Beitrag auf X als @NixNutz24, 16. Juni (Jahr im Screenshot nicht sichtbar, ohne Link), sieben Schritte; dazu ein Begleittext von Michael Z. (Zwilla), am 5. Dezember 2026 im Projekt eingebracht. Verfeinert IDEA-020. Frei und öffentlich, ohne Patentanspruch.
+
+**Kern (sieben Schritte laut Beitrag):** (1) Der Entwickler kontrolliert einen Bitcoin-Schlüssel. (2) Er leitet eine IPv6-Verteiladresse ab oder zertifiziert sie (BCA). (3) Er signiert die Paket-Metadaten. (4) Die Metadaten enthalten die Hashes der Paketdateien und die zugelassenen Mirrors. (5) Ein minimaler Anker kommt auf die Kette. (6) Paketmanager prüfen Bitcoin-Signatur, Adresszertifizierung, Paket-Hash, Update-Linie und Widerrufsstatus. (7) Der Downloadort wird bedeutungslos, solange Hash und Signatur stimmen. Begleittext: Pakete, Metadaten und Binärdateien liegen beliebig (Server, IPFS, Arweave), nur der Anker ist auf der Kette.
+
+**Abbildung auf BCAFS:**
+
+| Schritt im Beitrag | BCAFS |
+|---|---|
+| Paket und Release | Objekt; je Version eine `UPDATE_OBJECT`-Seite; `manifest_ref` auf das Manifest mit den Datei-Hashes (RFC-0100, RFC-0300) |
+| Update-Linie | Kette im History Book, geprüft per Replay (RFC-0300 §10) |
+| Wechsel des Maintainers | `TRANSFER_OBJECT`, öffentlich sichtbar |
+| Schlüssel verloren | `RECOVERY` nach `R` |
+| Widerruf | `DELETE_OBJECT`; Schlüsselwiderruf (IDEA-011, PQ-Widerruf) |
+| Mirrors | Hosts nach RFC-0105, Prüfung über `cipher_hash` |
+| zertifizierte Adresse | BCA (IDEA-024), optional und standardmäßig aus ([RECHTE-DRITTER.md](../RECHTE-DRITTER.md)) |
+
+**Nutzen:** Integrität der Auslieferung unabhängig vom Ort; kein zentrales Transparenzlog nötig, die Kette übernimmt diese Rolle; Maintainer-Wechsel und Update-Linie für jeden nachprüfbar.
+
+**Bedenken (Claude, 5. Dezember 2026):** (1) Viele Lieferkettenangriffe kommen mit gültiger Signatur: bösartiger oder übernommener Maintainer, gestohlene Zugangsdaten, kompromittiertes Build-System. Signatur und Adresse beweisen, wer veröffentlicht hat, nicht was der Code tut. Geschlossen werden manipulierte Mirrors, kompromittierte Registries und Man-in-the-Middle; „nahezu unmöglich“ ist zu stark. (2) Schlüssel aus der Alltags-Wallet: Wer ihn stiehlt, signiert gültige Schad-Updates; nötig sind Rollenschlüssel (IDEA-007), Offline-Signer (IDEA-009), Rotation und Widerruf (IDEA-011), möglichst Mehrfachsignatur. (3) BCA trägt zur Integrität wenig bei (Schritt 7 macht den Ort bedeutungslos); es authentisiert den Endpunkt und macht Mirrors zurechenbar. (4) Rollback und Freeze: Eine alte, gültig signierte Version oder zurückgehaltene Updates erkennt nur, wer frische Daten von der Kette hat (IDEA-005, DEC-001). (5) Anker ist nicht Archiv: Nachweise (Transaktion und Merkle-Pfad) und Pakete müssen aufbewahrt werden (RFC-0300 §13a); der Hash sichert Unverfälschtheit, nicht Verfügbarkeit. (6) BCA-Nutzungsrechte offen (Issue #5). (7) IPv6: Der Anbieter muss die Interface-ID wählen können; Umnummerierung ändert die Adresse.
+
+**Offen:** Vergleich mit TUF, in-toto, Sigstore/Rekor (wie IDEA-020); reproduzierbare Builds und Provenance; Format der Metadaten (Rollen, Ablaufzeit, Mirrors); Abhängigkeiten zwischen Paketen; Mehrfachsignatur für Releases; Anbindung an bestehende Paketmanager (npm, crates); Jahr und Link des X-Beitrags.
+
+**Quellen:** Beitrag von @NixNutz24 (Michael Z. (Zwilla)) auf X, 16. Juni, als Screenshot eingebracht am 5. Dezember 2026; IDEA-020; Diskussion zu BCA, CGA (RFC 3972, RFC 4982) und BRC-223 im Projekt am 4. und 5. Dezember 2026.
+
 ### IDEA-021 – Browser als schlüsselarmer Client
 
 **Herkunft:** Repo – Browser-Konzept, HUSKY/SESAM. Dialog – Übertragung auf andere schlüsselarme Clients.
@@ -409,7 +435,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 32 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 33 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 
