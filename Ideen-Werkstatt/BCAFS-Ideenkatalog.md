@@ -175,7 +175,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 
 **Herkunft:** Dialog – frühere BCA-/IPv6-Überlegungen von Miguel und ChatGPT. Repo – BCA-Sitzungsadressen und Issue #5; BCA selbst ist keine Erfindung dieses Katalogs.
 
-**Beschluss:** Beschluss Michael Z. (Zwilla), 5. Dezember 2026: „BCA ist für BCAFS nicht tragend, sondern ein optionales Zusatzmodul. Integrität und Besitz beruhen allein auf Signatur, Hash und Replay.“ Priorität deshalb P2 statt P0. BCA bleibt nützlich für die Zurechenbarkeit eines Endpunkts (welcher Server oder Mirror geliefert hat) und für unverknüpfbare Sitzungs-IDs; nichts Wesentliches hängt an ihm. Gegen Angriffe wie die Netfilter-Lücke CVE-2026-139281 hilft BCA nicht, sondern nur die Signaturprüfung jeder Nachricht beim Empfänger.
+**Beschluss** Michael Z. (Zwilla), 5. Dezember 2026 ([ADR-0011](../docs/decisions/0011-bca-optional.md)): „BCA ist für BCAFS nicht tragend, sondern ein optionales Zusatzmodul. Integrität und Besitz beruhen allein auf Signatur, Hash und Replay.“ Priorität deshalb P2 statt P0. BCA bleibt nützlich für die Zurechenbarkeit eines Endpunkts (welcher Server oder Mirror geliefert hat) und für unverknüpfbare Sitzungs-IDs; nichts Wesentliches hängt an ihm. Gegen Angriffe wie die Netfilter-Lücke CVE-2026-139281 hilft BCA nicht, sondern nur die Signaturprüfung jeder Nachricht beim Empfänger.
 
 **Kern:** Kryptografische Bindung einer IPv6- beziehungsweise Sitzungsadresse an einen öffentlichen Schlüssel und dessen nachweisbare Registrierung. Eine zusätzliche Owner-Device-Delegation kann Geräte einer dauerhaften Identität zuordnen.
 

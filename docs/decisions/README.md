@@ -1,0 +1,21 @@
+# Beschlüsse (Architecture Decision Records)
+
+Jeder Beschluss des Maintainers steht hier als eigene Datei im Format nach Michael Nygard (Titel, Status, Kontext, Entscheidung, Konsequenzen, Quelle). **Gesammelt, nicht erfunden:** Jeder Eintrag zitiert den Wortlaut und nennt Commit und Fundstelle. Beschlüsse, deren Wortlaut unklar ist, stehen in [_offene-beschluesse.md](_offene-beschluesse.md) und werden erst nach Bestätigung durch Michael Z. (Zwilla) übernommen.
+
+Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird nicht überschrieben, sondern durch einen neuen ersetzt (Status „ersetzt durch ADR-…“).
+
+| ADR | Titel | Datum |
+|---|---|---|
+| [0001](0001-gebuehr-beispielwert.md) | Gebühr 1 sat/kB ist Beispielwert und Betreiberparameter | 3. Dezember 2026 |
+| [0002](0002-regeln-nachtrag-p1c.md) | Regeln des History Book aus Nachtrag P1c | 3. Dezember 2026, 14:16–14:23 Uhr (Berlin) |
+| [0003](0003-commits-ohne-betreff.md) | Drei Commits ohne Betreffzeile bleiben, wie sie sind (Punkt A) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0004](0004-recovery-pflicht-genesis.md) | Recovery-Pflicht auch für GENESIS-Seiten (Punkt B) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0005](0005-schluesselregel-schreibweise.md) | Schlüssel bleiben, wie sie geschrieben sind (Punkt C) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0006](0006-replay-echter-code.md) | Pseudocode wird echter Code, ENDED zuerst (Punkt D) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0007](0007-buch-durch-gruendungshash.md) | Das Buch wird durch den Gründungshash bestimmt; Felder unverschlüsselt (Punkt E) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0008](0008-format-und-werkzeug-pflicht.md) | Dokumentiertes Format und unabhängiges Werkzeug sind Pflicht (Punkt F) | 3. Dezember 2026, 23:32 Uhr (Berlin) |
+| [0009](0009-mit-bleibt.md) | MIT bleibt; Rechte Dritter werden gesondert benannt | 5. Dezember 2026 |
+| [0010](0010-keine-telefonnummern.md) | Keine Telefonnummern Dritter | 5. Dezember 2026 |
+| [0011](0011-bca-optional.md) | BCA ist für BCAFS nicht tragend, sondern optional | 5. Dezember 2026 |
+| [0012](0012-p2b-ausloeser.md) | P2-B (Mehrfachsignatur im Script) ist freigegeben, sobald ein Auslöser gilt | 5. Dezember 2026 |
+| [0013](0013-erst-rfcs-dann-implementierung.md) | Erst die RFCs fertigstellen, dann implementieren | 4. Dezember 2026 |

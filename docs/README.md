@@ -30,3 +30,4 @@ in eigenständige Schichten.
 - Datenflüsse
 - Zustandsmodelle
 - [Entwicklungsrechner unter Linux](Entwicklungsrechner-Linux.md) – Einrichtung für die Arbeit an BCAFS
+- [Beschlüsse (ADRs)](decisions/README.md) – alle Beschlüsse des Maintainers mit Wortlaut und Fundstelle

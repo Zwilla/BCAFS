@@ -8,7 +8,7 @@ Blockchain Canonical Addressed File System
 
 **Historie. Interesse. Besitz. Zugriff.**
 
-> Einfach erklärt: [BCAFS in Leichter Sprache](docs/BCAFS-in-Leichter-Sprache.md) · Leitbild: [Vision von BCAFS](docs/Vision.md)
+> Einfach erklärt: [BCAFS in Leichter Sprache](docs/BCAFS-in-Leichter-Sprache.md) · Leitbild: [Vision von BCAFS](docs/Vision.md) · [Beschlüsse](docs/decisions/README.md)
 
 BCAFS ist ein offenes Protokoll für digitale Objekte, Besitznachweise, Historienführung, Discovery und autorisierten Zugriff.
 
