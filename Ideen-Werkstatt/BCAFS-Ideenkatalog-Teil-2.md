@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 34 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 35 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -451,7 +451,7 @@ BCA ist ein möglicher, **optionaler** Netzwerkidentitätsbaustein, kein zwingen
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 34 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 35 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 

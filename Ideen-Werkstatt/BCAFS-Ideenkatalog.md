@@ -91,6 +91,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-032 | Ein Schlüssel, mehrere Geräte, gewählter Speicher | P2 | Externe Anregung (X, 29.11.2026), kein Entwurf |
 | IDEA-033 | Software-Lieferkette über BCAFS | P1 | Beitrag Michael Z. (Zwilla), verfeinert IDEA-020; Konzept |
 | IDEA-034 | Gerätesteuerung über das History Book | P2 | Beitrag Michael Z. (Zwilla); Wiederholschutz per Replay, Absicherung nach Auftragsklasse; Konzept |
+| IDEA-035 | Köder-Schlüssel als Einbruchsmelder | P2 | Erste Gedanken, wird vertieft (Michael Z., 5.12.2026) |
 
 ---
 
@@ -183,6 +184,18 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 **Offen:** Exaktes BCA-Verifikationsverfahren, Routing-/Prefix-Kompatibilität, Adresswechsel, Mobility, NAT-/Netzwerkgrenzen, Zertifikatsprüfung, gegenseitige Authentisierung, Replay-Schutz und vertraulicher Transport. Eine kryptografische Adressbindung ersetzt weder TLS-artige Kanalsicherheit noch den Nachweis rechtlicher Identität. Nutzungs- und Patentrechte vor Implementierung des optionalen Moduls klären.
 
 **Quellen:** [Browser-Erweiterung](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Browser-Erweiterung/Readme.md), [Issue #5 – BCA-Nutzungsrechte](https://github.com/Zwilla/BCAFS/issues/5).
+
+### IDEA-035 – Köder-Schlüssel als Einbruchsmelder
+
+**Herkunft:** Hinweis von Michael Z. (Zwilla), 5. Dezember 2026, auf die bekannte Praxis eines Köder-Admin-Kontos („Honey Account“, Honeytoken): Jeder Anmeldeversuch löst einen Alarm aus. Übertragung auf BSV-Schlüssel als Vorschlag von Claude, von Michael Z. aufgenommen mit dem Ziel: „Wir müssen ja auch irgendwie mitbekommen, ob sich jemand an unserem System versucht.“ **Erste Gedanken, wird vertieft.**
+
+**Kern:** Ein Schlüssel, den kein legitimer Ablauf je benutzt, mit einem kleinen Betrag, liegt sichtbar dort, wo ein Angreifer sucht (Wallet-Datei, Backup, Speicherort eines Hosts, Konfiguration). Wird sein Output ausgegeben, ist dieser Ort sicher kompromittiert. Den Alarm liefert die Blockchain selbst: Ein Angreifer kann ihn nicht abschalten, und jeder kann ihn prüfen. Übertragbar auf IDEA-034: eine Köder-Auftragsklasse, deren Auftrag nie legitim ist und das Gerät sperrt.
+
+**Regeln aus der Honeytoken-Praxis:** (1) Der Köder öffnet nichts: keine Rechte, kein Zugriff auf echte Schlüssel oder Daten. (2) Am stärksten innen, wo sonst niemand anklopft; ein offener Dienst mit `admin/admin` alarmiert ständig durch Bots. (3) Die Auswertung läuft außerhalb des überwachten Systems.
+
+**Offen:** Je Speicherort ein eigener Köder, damit der Alarm den Ort verrät; Überwachung des Outputs (eigener Knoten, Header und Merkle-Beweis, Overlay); Höhe des Betrags (lohnend für Angreifer, verkraftbar beim Verlust); Ableitung, damit der Köder nicht als Köder erkennbar ist; Reaktion nach dem Alarm (Schlüsselwechsel, Widerruf IDEA-011, Sperre); Abgrenzung zu Einbruchserkennung im Netz.
+
+**Quellen:** Michael Z. (Zwilla) im Projekt, 5. Dezember 2026; IDEA-011, IDEA-034.
 
 ---
 
