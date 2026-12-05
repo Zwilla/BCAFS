@@ -80,7 +80,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-021 | Browser als schlüsselarmer Client | P1 | Konzept, kein Browser-Code |
 | IDEA-022 | Native Betriebssystemintegration | P2 | Kernel-Konzept |
 | IDEA-023 | Datenschutz und Metadatenschutz | P0 | Bedrohungsmodell / Konzept |
-| IDEA-024 | BCA-gebundene Netzwerkidentität | P0 | Konzept, Nutzungsrechte offen |
+| IDEA-024 | BCA-gebundene Netzwerkidentität | P2 | Optionales Zusatzmodul (Beschluss 5.12.2026); Nutzungsrechte offen, nicht blockierend |
 | IDEA-025 | Komposition digitaler Objekte | P2 | Manifest-/Directory-Entwürfe |
 | IDEA-026 | Selbstbeschreibende Protokolle und Testvektoren | P1 | Teilweise umgesetzt |
 | IDEA-027 | Beweisarchiv und Wiederherstellbarkeit historischer Daten | P0 | RFC-0300 v0.4 §13a, Draft |
@@ -89,7 +89,8 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-030 | Delegierte Gebührenfinanzierung | P2 | Entwurf v0.1, Netzwerkverhalten ungeprüft |
 | IDEA-031 | Lokaler Speicher und Offline-Souveränität | P1 | Konzept, keine Spezifikation; lokale Ablage offen; dokumentiertes Format und unabhängiges Export-/Recovery-Werkzeug Pflicht |
 | IDEA-032 | Ein Schlüssel, mehrere Geräte, gewählter Speicher | P2 | Externe Anregung (X, 29.11.2026), kein Entwurf |
-| IDEA-033 | Software-Lieferkette über BCAFS und BCA | P1 | Beitrag Michael Z. (Zwilla), verfeinert IDEA-020; Konzept |
+| IDEA-033 | Software-Lieferkette über BCAFS | P1 | Beitrag Michael Z. (Zwilla), verfeinert IDEA-020; Konzept |
+| IDEA-034 | Gerätesteuerung über das History Book | P2 | Beitrag Michael Z. (Zwilla); Wiederholschutz per Replay, Absicherung nach Auftragsklasse; Konzept |
 
 ---
 
@@ -173,11 +174,13 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 
 **Herkunft:** Dialog – frühere BCA-/IPv6-Überlegungen von Miguel und ChatGPT. Repo – BCA-Sitzungsadressen und Issue #5; BCA selbst ist keine Erfindung dieses Katalogs.
 
+**Beschluss:** Beschluss Michael Z. (Zwilla), 5. Dezember 2026: „BCA ist für BCAFS nicht tragend, sondern ein optionales Zusatzmodul. Integrität und Besitz beruhen allein auf Signatur, Hash und Replay.“ Priorität deshalb P2 statt P0. BCA bleibt nützlich für die Zurechenbarkeit eines Endpunkts (welcher Server oder Mirror geliefert hat) und für unverknüpfbare Sitzungs-IDs; nichts Wesentliches hängt an ihm. Gegen Angriffe wie die Netfilter-Lücke CVE-2026-139281 hilft BCA nicht, sondern nur die Signaturprüfung jeder Nachricht beim Empfänger.
+
 **Kern:** Kryptografische Bindung einer IPv6- beziehungsweise Sitzungsadresse an einen öffentlichen Schlüssel und dessen nachweisbare Registrierung. Eine zusätzliche Owner-Device-Delegation kann Geräte einer dauerhaften Identität zuordnen.
 
 **Nutzen:** Peer-Authentifizierung, Geräteverwaltung, Publisher-Identität, maschinelle Dienstkommunikation und kontrollierte Schlüsselrotation.
 
-**Offen:** Exaktes BCA-Verifikationsverfahren, Routing-/Prefix-Kompatibilität, Adresswechsel, Mobility, NAT-/Netzwerkgrenzen, Zertifikatsprüfung, gegenseitige Authentisierung, Replay-Schutz und vertraulicher Transport. Eine kryptografische Adressbindung ersetzt weder TLS-artige Kanalsicherheit noch den Nachweis rechtlicher Identität. Nutzungs- und Patentrechte vor Implementierung klären.
+**Offen:** Exaktes BCA-Verifikationsverfahren, Routing-/Prefix-Kompatibilität, Adresswechsel, Mobility, NAT-/Netzwerkgrenzen, Zertifikatsprüfung, gegenseitige Authentisierung, Replay-Schutz und vertraulicher Transport. Eine kryptografische Adressbindung ersetzt weder TLS-artige Kanalsicherheit noch den Nachweis rechtlicher Identität. Nutzungs- und Patentrechte vor Implementierung des optionalen Moduls klären.
 
 **Quellen:** [Browser-Erweiterung](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Browser-Erweiterung/Readme.md), [Issue #5 – BCA-Nutzungsrechte](https://github.com/Zwilla/BCAFS/issues/5).
 

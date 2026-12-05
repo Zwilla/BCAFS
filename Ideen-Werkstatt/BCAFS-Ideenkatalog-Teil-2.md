@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 33 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 34 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -244,7 +244,7 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Grundlagen:** [RFC-0100](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0100.md), [RFC-0102](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0102.md), [RFC-0300](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md). Die konkrete Softwaredistributionsarchitektur ist eine projektübergreifende Ableitung.
 
-### IDEA-033 – Software-Lieferkette über BCAFS und BCA
+### IDEA-033 – Software-Lieferkette über BCAFS
 
 **Herkunft:** Michael Z. (Zwilla) – zwei eigene Beiträge auf X als @NixNutz24 am 16. Juni 2026: Ausgangsbeitrag um 10:41 (Begleittext) und Antwort um 10:45 (sieben Schritte), Uhrzeit Europe/Berlin, aus den Beitrags-IDs abgeleitet; im Projekt eingebracht am 5. Dezember 2026. Verfeinert IDEA-020. Frei und öffentlich, ohne Patentanspruch.
 
@@ -260,15 +260,31 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 | Schlüssel verloren | `RECOVERY` nach `R` |
 | Widerruf | `DELETE_OBJECT`; Schlüsselwiderruf (IDEA-011, PQ-Widerruf) |
 | Mirrors | Hosts nach RFC-0105, Prüfung über `cipher_hash` |
-| zertifizierte Adresse | BCA (IDEA-024), optional und standardmäßig aus ([RECHTE-DRITTER.md](../RECHTE-DRITTER.md)) |
+| zertifizierte Adresse | BCA (IDEA-024), optional und standardmäßig aus ([RECHTE-DRITTER.md](../RECHTE-DRITTER.md)); **die Lieferkette funktioniert ohne BCA**, BCA dient nur der Zurechenbarkeit der Mirrors (Beschluss 5.12.2026, IDEA-024) |
 
 **Nutzen:** Integrität der Auslieferung unabhängig vom Ort; kein zentrales Transparenzlog nötig, die Kette übernimmt diese Rolle; Maintainer-Wechsel und Update-Linie für jeden nachprüfbar.
 
-**Bedenken (Claude, 5. Dezember 2026):** (1) Viele Lieferkettenangriffe kommen mit gültiger Signatur: bösartiger oder übernommener Maintainer, gestohlene Zugangsdaten, kompromittiertes Build-System. Signatur und Adresse beweisen, wer veröffentlicht hat, nicht was der Code tut. Geschlossen werden manipulierte Mirrors, kompromittierte Registries und Man-in-the-Middle; „nahezu unmöglich“ ist zu stark. (2) Schlüssel aus der Alltags-Wallet: Wer ihn stiehlt, signiert gültige Schad-Updates; nötig sind Rollenschlüssel (IDEA-007), Offline-Signer (IDEA-009), Rotation und Widerruf (IDEA-011), möglichst Mehrfachsignatur. (3) BCA trägt zur Integrität wenig bei (Schritt 7 macht den Ort bedeutungslos); es authentisiert den Endpunkt und macht Mirrors zurechenbar. (4) Rollback und Freeze: Eine alte, gültig signierte Version oder zurückgehaltene Updates erkennt nur, wer frische Daten von der Kette hat (IDEA-005, DEC-001). (5) Anker ist nicht Archiv: Nachweise (Transaktion und Merkle-Pfad) und Pakete müssen aufbewahrt werden (RFC-0300 §13a); der Hash sichert Unverfälschtheit, nicht Verfügbarkeit. (6) BCA-Nutzungsrechte offen (Issue #5). (7) IPv6: Der Anbieter muss die Interface-ID wählen können; Umnummerierung ändert die Adresse.
+**Bedenken (Claude, 5. Dezember 2026):** (1) Viele Lieferkettenangriffe kommen mit gültiger Signatur: bösartiger oder übernommener Maintainer, gestohlene Zugangsdaten, kompromittiertes Build-System. Signatur und Adresse beweisen, wer veröffentlicht hat, nicht was der Code tut. Geschlossen werden manipulierte Mirrors, kompromittierte Registries und Man-in-the-Middle; „nahezu unmöglich“ ist zu stark. (2) Schlüssel aus der Alltags-Wallet: Wer ihn stiehlt, signiert gültige Schad-Updates; nötig sind Rollenschlüssel (IDEA-007), Offline-Signer (IDEA-009), Rotation und Widerruf (IDEA-011), möglichst Mehrfachsignatur. (3) BCA trägt zur Integrität wenig bei (Schritt 7 macht den Ort bedeutungslos); es authentisiert den Endpunkt und macht Mirrors zurechenbar. (4) Rollback und Freeze: Eine alte, gültig signierte Version oder zurückgehaltene Updates erkennt nur, wer frische Daten von der Kette hat (IDEA-005, DEC-001). (5) Anker ist nicht Archiv: Nachweise (Transaktion und Merkle-Pfad) und Pakete müssen aufbewahrt werden (RFC-0300 §13a); der Hash sichert Unverfälschtheit, nicht Verfügbarkeit. (6) BCA-Nutzungsrechte offen (Issue #5); seit dem Beschluss vom 5.12.2026 nicht mehr blockierend, weil BCA optional ist. (7) IPv6: Der Anbieter muss die Interface-ID wählen können; Umnummerierung ändert die Adresse.
 
 **Offen:** Vergleich mit TUF, in-toto, Sigstore/Rekor (wie IDEA-020); reproduzierbare Builds und Provenance; Format der Metadaten (Rollen, Ablaufzeit, Mirrors); Abhängigkeiten zwischen Paketen; Mehrfachsignatur für Releases; Anbindung an bestehende Paketmanager (npm, crates).
 
 **Quellen:** @NixNutz24 (Michael Z. (Zwilla)) auf X, 16. Juni 2026: [Ausgangsbeitrag](https://x.com/NixNutz24/status/2066803241967313350), [sieben Schritte](https://x.com/NixNutz24/status/2066804355571810810); IDEA-020; Diskussion zu BCA, CGA (RFC 3972, RFC 4982) und BRC-223 im Projekt am 4. und 5. Dezember 2026.
+
+### IDEA-034 – Gerätesteuerung über das History Book
+
+**Herkunft:** Michael Z. (Zwilla), im Projekt am 5. Dezember 2026, als Weiterführung seines Vorschlags zur Nebula-Cloud (Zyxel), veröffentlicht auf X als @NixNutz24 am 30. September 2026 um 22:09 UTC (1. Oktober 2026, 00:09 Uhr Berlin; aus den Beitrags-IDs abgeleitet). Frei und öffentlich, ohne Patentanspruch.
+
+**Kern:** Jeder Auftrag an ein Gerät ist eine Seite im History Book des Geräts (RFC-0300). **Wiederholschutz über die Version:** Das Gerät spult sein Buch per Replay zurück und prüft allein aus dem Dateisystem, ob der Auftrag schon da war. Ausgeführt wird nur eine gültig signierte Seite, deren `prev_page_hash` auf die aktuelle Spitze zeigt. Weil jede Seite den Output der Vorseite ausgibt und ein Output nur einmal ausgegeben werden kann, gelten nie zwei Aufträge auf dieselbe Vorseite. Das Buch ist zugleich das vom Gerät geprüfte Audit-Log. Die Cloud transportiert, das Gerät entscheidet.
+
+**Abgestufte Absicherung nach Auftragsklasse** (Vorgabe Michael Z.: wie bei einem Verwahrer, nicht für jeden Auftrag, sondern wo sinnvoll oder gesetzlich gefordert): Die GENESIS-Seite des Geräts legt je Klasse fest, was verlangt wird, z. B. „sicherer machen“ (1 Signatur, sofort), „kritisch“ (2 von 3 Signaturen, zweiter Faktor, Bestätigung im Block), „Richtlinie ändern“ (höchstes Quorum und Wartezeit für ein Veto). Unbekannte Klasse: die strengste (fail-closed). Zweiter Faktor optional als 6-stelliger Code nach HOTP/TOTP (RFC 4226, RFC 6238), abgeleitet aus einem Geheimnis und dem Hash der Buchspitze, damit kein Code zweimal gilt; mit Grenze für Fehlversuche. Wo eine Vorschrift Mehrfachfreigabe verlangt, wird sie als Auftragsklasse abgebildet.
+
+**Grenze zwischen Replay und Script (RFC-0300 §16a):** Der Replay entscheidet, was eine Ausgabe bedeutet; nur das Script entscheidet, ob ausgegeben werden kann. Mehrfachsignaturen in der Seite (Replay) verhindern, dass ein Auftrag ohne Quorum **ausgeführt** wird. Sie verhindern nicht, dass ein Dieb mit einem Einzelschlüssel den Output **verbraucht** und das Buch damit dauerhaft blockiert; auch Recovery hilft dann nicht, weil der Output der letzten gültigen Seite schon verbraucht ist. Dafür ist Mehrfachsignatur im Script nötig (P2-B); Auslöser siehe RFC-0300 §16a.
+
+**Bedenken (Claude, 5. Dezember 2026):** (1) Wird der Speicher des Geräts auf einen alten Stand zurückgesetzt, nimmt es einen alten Auftrag erneut an; Gegenmittel: Spitze gegen die Kette prüfen (Header, Merkle-Beweis) oder ihren Hash in einem nur vorwärts beschreibbaren Bereich halten [unsicher, ob Nebula-Hardware das bietet]. (2) Offline prüft das Gerät nur gegen den lokalen Stand. (3) Vor dem Block gilt „zuerst gesehen“; kritische Aufträge erst nach Bestätigung ausführen. (4) Aufträge brauchen eine Ablaufzeit. (5) Ein 6-stelliger Code ist ein zweiter Faktor, kein Ersatz für die Signatur; das Geheimnis ist symmetrisch. (6) Welche Vorschrift im Einzelfall Mehrfachfreigabe verlangt, ist nicht geprüft.
+
+**Offen:** Format der Auftragsklassen in der GENESIS-Seite; Wartezeiten; Struktur von `recovery_authority` und Mehrfachsignatur im Script (P2-B); Anbindung an Geräteschlüssel in Hardware.
+
+**Quellen:** Michael Z. (Zwilla) im Projekt, 5. Dezember 2026; Nebula-Beitrag von @NixNutz24 auf X, 30. September 2026 UTC ([1](https://x.com/NixNutz24/status/2105419853632852096), [2](https://x.com/NixNutz24/status/2105424704555160046)); RFC-0300 §10, §16a; IDEA-033.
 
 ### IDEA-021 – Browser als schlüsselarmer Client
 
@@ -346,7 +362,7 @@ flowchart TD
   K --> V
 ```
 
-BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport für sämtliche Anwendungen. BCAFS muss auch über alternative authentisierte Transporte verwendbar bleiben, wenn die jeweiligen Protokollregeln dies zulassen.
+BCA ist ein möglicher, **optionaler** Netzwerkidentitätsbaustein, kein zwingender Transport für sämtliche Anwendungen (Beschluss Michael Z. (Zwilla), 5. Dezember 2026: „BCA ist für BCAFS nicht tragend, sondern ein optionales Zusatzmodul. Integrität und Besitz beruhen allein auf Signatur, Hash und Replay.“) BCAFS muss auch über alternative authentisierte Transporte verwendbar bleiben, wenn die jeweiligen Protokollregeln dies zulassen.
 
 ### Modulgrenzen
 
@@ -374,10 +390,10 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 |---|---|---|---|
 | DEC-001 | Wie beweisen Clients den aktuellen Status und nicht nur historischen Einschluss? | P0 | 001, 005, 011 |
 | DEC-002 | Wie erkennen Clients fehlende Historieneinträge und widersprüchliche Indizes? | P0 | 001, 003 |
-| DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? Teilantwort: Tabelle in RFC-0300 v0.5 §16a (15 Regeln mit Datei:Zeile). | P0 | 001, 003, 012, 017 |
+| DEC-003 | Welche Zustandsübergänge werden im Script erzwungen und welche nur im Replay? Teilantwort: Tabelle in RFC-0300 v0.5 §16a (15 Regeln mit Datei:Zeile). Seit 5.12.2026 17 Regeln, dazu die Grenze zwischen Replay und Script und die Auslöser für P2-B. | P0 | 001, 003, 012, 017 |
 | DEC-004 | Wie überlebt eine Identität einen Bruch von secp256k1 einschließlich Widerruf? Teilantwort seit `0e36bca`: Widerrufssperre im Script (PQ-Skizze §8.2, im Interpreter 13/13 inkl. hybrider Form und nachgestelltem Wettlauf, `470b84f`) und Widerrufsregel für Verifizierer (§8.1). Einstufung laut Risikoanalyse (Verfasser: Michael Z. (Zwilla)): Hoch, Wahrscheinlichkeit gering für neue Registrierungen. **Offen:** Altregistrierungen ohne `revoke_hash`; Wettlauf nach Offenlegung von `r` (§8.2 Punkt 3). | P0 | 010, 011 |
 | DEC-005 | Wie werden Root-, Owner-, Device-, Session- und Recovery-Schlüssel getrennt? | P0 | 007, 008, 012 |
-| DEC-006 | Welche Rechte und Formate gelten für BCA; welche Patentrechte sind zu klären? | P0 | 024 |
+| DEC-006 | Welche Rechte und Formate gelten für BCA; welche Patentrechte sind zu klären? Nur für das optionale Modul; blockiert nichts (Beschluss 5.12.2026). | P2 | 024 |
 | DEC-007 | Wie werden Reorganisationen und verschiedene Bestätigungstiefen verarbeitet? | P0 | 001, 005, 006 |
 | DEC-008 | Welche Inhalte und Metadaten dürfen öffentlich verankert werden? | P0 | 013, 014, 023 |
 | DEC-009 | Wie bleiben Off-Chain-Daten, historische Beweise und DEKs verfügbar? | P0 | 015, 016, 018, 027 |
@@ -400,7 +416,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 - [ ] Verifikationsmodell für Header, Merkle-Beweis, aktuellen Status und vollständige Historie definieren.
 - [ ] PQ-Migrationsmodell einschließlich Schutz des Widerrufspfades entwerfen.
 - [ ] Bedrohungsmodell für aktive Angreifer, kompromittierte Clients und Metadaten ergänzen.
-- [ ] BCA-Nutzungsrechte und technische Spezifikation klären.
+- [ ] BCA-Nutzungsrechte und technische Spezifikation klären (nur für das optionale Modul, IDEA-024).
 - [ ] Archivpaket, eigene Kopie, Status- und Vollständigkeitsprüfung als Grundlage des Replay definieren.
 
 ### Phase B – Interoperable Protokollbausteine
@@ -435,7 +451,7 @@ BCA ist ein möglicher Netzwerkidentitätsbaustein, kein zwingender Transport f�
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 33 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 34 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 
