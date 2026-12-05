@@ -282,6 +282,8 @@ Copyright (c) 2026 BCAFS-Mitwirkende
 
 Lizenz: MIT
 
+Patente und Rechte Dritter an optionalen Funktionen: siehe [RECHTE-DRITTER.md](RECHTE-DRITTER.md)
+
 Mitwirkende: siehe [CONTRIBUTORS.md](CONTRIBUTORS.md)
 
 

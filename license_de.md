@@ -5,6 +5,8 @@ Copyright (c) 2026 BCAFS-Mitwirkende
 
 Lizenz: MIT
 
+Hinweis (kein Teil der Lizenz): Patente und Rechte Dritter an optionalen Funktionen siehe [RECHTE-DRITTER.md](RECHTE-DRITTER.md).
+
 
 Hiermit wird jeder Person, die eine Kopie dieser Software und der zugehörigen
 Dokumentationsdateien (die „Software“) erhält, unentgeltlich die Erlaubnis

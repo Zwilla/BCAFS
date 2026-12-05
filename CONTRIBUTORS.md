@@ -31,4 +31,4 @@ Die KI-Assistenten haben Vorschläge, Entwürfe und Prüfungen beigetragen. Jede
 
 ---
 
-Alle Beiträge stehen unter der [MIT-Lizenz](LICENSE) des Projekts.
+Alle Beiträge stehen unter der [MIT-Lizenz](LICENSE) des Projekts. Patente und Rechte Dritter: [RECHTE-DRITTER.md](RECHTE-DRITTER.md).
