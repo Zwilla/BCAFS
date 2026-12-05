@@ -162,7 +162,7 @@ Bewusst nicht: dauerhaft `<all_urls>`, `externally_connectable` mit `"*"` (Fehle
 | Baustein | Quelle |
 |---|---|
 | SHA-256, HKDF, HMAC, AES-256-GCM (Chunks und Wraps) | WebCrypto, keine Zusatzbibliothek nötig |
-| secp256k1-ECDH für Empfänger-Wraps, BCA-Prüfung | ts-sdk (nur öffentliche Operationen im Browser) |
+| secp256k1-ECDH für Empfänger-Wraps, BCA-Prüfung (nur wenn eingeschaltet) | ts-sdk (nur öffentliche Operationen im Browser) |
 | Passkey-PRF | WebAuthn (`prf`-Erweiterung) |
 | QR erzeugen und lesen | mitgelieferte Bibliothek |
 
@@ -176,7 +176,7 @@ Browser-Erweiterung/
  │   ├─ qr/          Sitzungs-QR, Öffnen-QR, Kamera
  │   ├─ viewer/      PDF, Bild, Sandbox für Webseiten
  │   ├─ wrap/        Empfänger-Wrap an S, Passkey-Wrap (Muster HUSKY Web-Tool)
- │   └─ bcafs/       Manifest, Chunks, Hash, AES-256-GCM, BCA-Prüfung
+ │   └─ bcafs/       Manifest, Chunks, Hash, AES-256-GCM, BCA-Prüfung (optional)
  ├─ chrome/          manifest.json, Chrome Web Store
  └─ safari/          Xcode-Projekt (safari-web-extension-converter)
 ```
@@ -201,7 +201,7 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 |---|---|
 | 1 | Gerüst Chrome: Manifest V3, Service Worker, UHRP-Download mit Hash-Prüfung |
 | 2 | Manifest und Chunks prüfen, Entschlüsseln, PDF-Viewer |
-| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, BCA-Sitzungs-IDs, Empfänger-Wraps an S, Wiederherstellen und Schlüsselwechsel |
+| 3 | Sitzung per QR, zufälliger Pfad, Sitzungs-Zertifikat, Sitzungs-IDs (4.1; BCA optional), Empfänger-Wraps an S, Wiederherstellen und Schlüsselwechsel |
 | 4 | Zeitlich begrenzte, exklusive Freigaben nach RFC-0405 (`valid_until`, Lease) |
 | 5 | Bibliothek, `REDELIVERY`, Öffnen per Handy-QR, Passkey-Wrap für den eigenen Computer |
 | 6 | Safari macOS, danach iOS mit HUSKY als Träger-App |
@@ -221,9 +221,9 @@ Der Code ist quelloffen und soll reproduzierbar gebaut werden, damit jeder prüf
 8. **Andere BSV-Wallet-Erweiterungen** mit 1Sat-Ordinals-Unterstützung prüfen, damit Freigaben dort ebenfalls sichtbar sind.
 9. **Manifest-Parser** im Browser: Grenzen wie im Kernel-Modul (Größe, Tiefe, nur JCS-kanonisch).
 10. **Große Dateien:** Laden in Teilen statt vollständig im Speicher.
-11. **BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
-12. **BCA-Paper geprüft (vollständig gelesen):** Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1, Schritt 3).
-13. **Nutzungsrechte BCA:** Laut Maintainer kann die Technik frei benutzt werden (Stand 30.11.2026). Für das RFC den Beleg dafür (z. B. Erklärung von nChain oder des Autors) im Repo ablegen. Hinweis: Die Lizenz des Papers (CC BY-NC-ND 4.0) betrifft nur den Text, nicht die Nutzung der Technik. Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5).
+11. **Nur bei eingeschaltetem BCA (4.1a): BCA-Registrierung muss gemined werden.** Die Sicherheit stammt aus dem Arbeitsnachweis des Blocks; eine nie geminte Transaktion ohne Gebühr ergibt keine gültige BCA. Kleine Gebühr oder kostenloses Teranode-Kontingent, Wartezeit bis zum Block.
+12. **BCA-Paper geprüft (vollständig gelesen):** Hashfunktion SHA-256, Schlüssel secp256k1, Implementierung auf Bitcoin SV (Registrierung 341 Byte). Lemma 2 ist in sich stimmig. Bleibt: Das Sicherheitsargument setzt voraus, dass die Rechenleistung des Netzes hoch bleibt; BCAFS verlangt deshalb zusätzlich sec ≥ 2 und die Hauptketten-Prüfung (4.1a, Schritt 3).
+13. **Nutzungsrechte BCA:** Laut Maintainer kann die Technik frei benutzt werden (Stand 30.11.2026). Für das RFC den Beleg dafür (z. B. Erklärung von nChain oder des Autors) im Repo ablegen. Hinweis: Die Lizenz des Papers (CC BY-NC-ND 4.0) betrifft nur den Text, nicht die Nutzung der Technik. Anfrage an Autor und nChain: [Issue #5](https://github.com/Zwilla/BCAFS/issues/5). Seit dem Beschluss vom 5.12.2026 ist BCA optional; der Grundweg in 4.1 braucht diese Rechte nicht ([RECHTE-DRITTER.md](../RECHTE-DRITTER.md)).
 14. **Dauer für fremde Computer** festlegen (Vorschlag: 1 Stunde, Öffnen nur per Handy-QR).
 15. **WebAuthn mit PRF in Erweiterungen:** prüfen, wie Chrome und Safari Passkeys in Erweiterungsseiten erlauben (Relying-Party-ID, PRF-Unterstützung).
 16. **QR-Format für das Öffnen** (Wrap hin, DEK zurück) festlegen, z. B. als `husky.unwrapreq@1` / `husky.unwrapres@1` neben `husky.txreq`/`txres`.

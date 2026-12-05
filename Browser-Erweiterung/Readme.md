@@ -128,7 +128,7 @@ Kamera liest QR  ◄──────────── vorhalten ────�
                                                         + Public Key von S_i
                                                         + Modifier-Nummer i, Registrierungs-txid
                                                         + Zertifikat
-→ prüft die BCA (4.1): Adresse gehört zum Public Key
+→ prüft die Sitzungs-ID (4.1): gehört zum Public Key
 → Sitzung aktiv
 ```
 
@@ -148,9 +148,29 @@ Warum mehr als die Adresse: Eine Sitzungs-Adresse ist ein Hash. Zum Verschlüsse
 - Das Handy zeigt Zweck und Rechte groß an.
 - Das Handy signiert im Sitzungsablauf **niemals** etwas, das Satoshis bewegt.
 
-### 4.1 Sitzungs-IDs nach BCA (Bitcoin-Certified Addresses)
+### 4.1 Sitzungs-IDs
 
-Sitzungs-IDs folgen dem Prinzip der **Bitcoin-Certified Addresses** (BCA, Ducroux 2023, [Quellen](Readme-Teil-2.md#15-quellen)). BCA ist eine Weiterentwicklung von CGA (RFC 3972): Die Bindung zwischen Adresse und Public Key wird nicht durch eigene Rechenarbeit des Hosts gesichert, sondern durch den Arbeitsnachweis der Miner im Block, der die Registrierung enthält.
+**Beschluss Michael Z. (Zwilla), 5. Dezember 2026:** BCA ist für BCAFS nicht tragend, sondern ein optionales Zusatzmodul. Deshalb gibt es einen **Grundweg ohne BCA**; BCA ist ein Zusatz, standardmäßig aus ([RECHTE-DRITTER.md](../RECHTE-DRITTER.md)).
+
+**Grundweg (ohne BCA, keine Transaktion):** *(Vorschlag, nicht festgelegt)*
+
+```text
+modifier_i    = erste 16 Byte von HMAC-SHA256( SESAM_Master, "BCAFS-SID" ‖ Shop-Kontext ‖ uint32_be(i) )
+Sitzungs-ID_i = SHA-256( modifier_i ‖ Shop-Kontext )
+```
+
+Prüfung durch den Verkäufer:
+
+1. Der Shop-Schlüssel (pro Shop abgeleiteter Schlüssel des Handys, Abschnitt 4) ist dem Verkäufer bekannt, z. B. aus der ersten Sitzung.
+2. Signatur des Shop-Schlüssels über „Sitzungs-ID → S“ samt Shop-Kontext und Ablaufzeit ist gültig.
+
+Für Außenstehende sehen die IDs zufällig aus und lassen sich nicht verknüpfen; das Handy kann sie aus dem SESAM-Master nachberechnen.
+
+**Was der Grundweg nicht leistet:** Die Bindung zwischen ID und Schlüssel ist nur über die Signatur nachweisbar, nicht über einen Arbeitsnachweis auf der Kette, und es gibt keinen verankerten Zeitpunkt der Registrierung. Wer das braucht, schaltet BCA ein (4.1a).
+
+### 4.1a Zusatz: Sitzungs-IDs nach BCA (Bitcoin-Certified Addresses), optional
+
+Wenn eingeschaltet, folgen Sitzungs-IDs dem Prinzip der **Bitcoin-Certified Addresses** (BCA, Ducroux 2023, [Quellen](Readme-Teil-2.md#15-quellen)). BCA ist eine Weiterentwicklung von CGA (RFC 3972): Die Bindung zwischen Adresse und Public Key wird nicht durch eigene Rechenarbeit des Hosts gesichert, sondern durch den Arbeitsnachweis der Miner im Block, der die Registrierung enthält.
 
 **Registrierung (einmal pro Shop, eine Transaktion):**
 
@@ -232,7 +252,7 @@ Grenzen: Eine Transaktion ohne Gebühr fällt beim SV Node nach 14 Tagen aus dem
 Regel für Verkäufer:
 
 > Ein Verkäufer akzeptiert einen neuen Sitzungs-Schlüssel, wenn
-> - die neue Sitzungs-ID eine gültige BCA-Geschwister-ID desselben Shop-Schlüssels ist (4.1) **und**
+> - die neue Sitzungs-ID eine gültige Geschwister-ID desselben Shop-Schlüssels ist (4.1 Grundweg; bei eingeschaltetem BCA nach 4.1a) **und**
 > - der Shop-Schlüssel „Sitzungs-ID → S_neu“ signiert hat **und**
 > - der Sitzungs-Satoshi an der unausgegebenen Stelle auf diese Sitzung zeigt.
 >

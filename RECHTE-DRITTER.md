@@ -35,7 +35,7 @@ Ob Ausnahmen für private oder Versuchszwecke gelten, richtet sich nach dem Rech
 
 | Feld | Angabe |
 |---|---|
-| Funktion in BCAFS | Sitzungs-IDs und Netzwerkidentität ([Browser-Erweiterung §4.1](Browser-Erweiterung/Readme.md), IDEA-024 im [Ideenkatalog](Ideen-Werkstatt/BCAFS-Ideenkatalog.md)); nur Konzept, noch nicht umgesetzt; standardmäßig aus |
+| Funktion in BCAFS | Sitzungs-IDs und Netzwerkidentität ([Browser-Erweiterung §4.1a](Browser-Erweiterung/Readme.md), IDEA-024 im [Ideenkatalog](Ideen-Werkstatt/BCAFS-Ideenkatalog.md)); nur Konzept, noch nicht umgesetzt; standardmäßig aus. **Für BCAFS nicht tragend** (Beschluss Michael Z. (Zwilla), 5. Dezember 2026): Integrität und Besitz beruhen allein auf Signatur, Hash und Replay |
 | Herkunft | M. Ducroux, „IPv6 Bitcoin-Certified Addresses“, [arXiv:2311.15842](https://arxiv.org/abs/2311.15842), IEEE FNWF 2023 |
 | Mögliche Rechteinhaber | nach unserem Kenntnisstand die nChain-Gruppe; **nicht bestätigt**, ob überhaupt Schutzrechte bestehen |
 | Ansprechpartner für Lizenzen | **nChain Licensing AG**, c/o eMBe Finanz GmbH, Baarerstrasse 8, 6300 Zug, Schweiz (UID CHE-361.314.417; Zweck laut Handelsregister: Erwerb, Halten, Verwaltung, Veräusserung und wirtschaftliche Nutzung von Immaterialgüterrechten) |
