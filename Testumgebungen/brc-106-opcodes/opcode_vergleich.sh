@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # opcode_vergleich.sh – compares the opcode names for 0xb1–0xbc and 0xf9–0xff across the BSV node
-# and the three SDKs. Basis of the BRC-106 correction (bsv-blockchain/BRCs#392).
+# and the three SDKs. Basis of the BRC-106 correction (bsv-blockchain/BRCs#392; open naming question for 0xb1/0xb2: #396).
 # Needs: curl. Reads only public files.
 set -euo pipefail
 get() { curl -fsSL "https://raw.githubusercontent.com/$1"; }
