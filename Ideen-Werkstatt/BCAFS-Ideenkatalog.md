@@ -92,6 +92,7 @@ Prioritäten beziehen sich auf die vorgeschlagene projektübergreifende Verwendu
 | IDEA-033 | Software-Lieferkette über BCAFS | P1 | Beitrag Michael Z. (Zwilla), verfeinert IDEA-020; Konzept |
 | IDEA-034 | Gerätesteuerung über das History Book | P2 | Beitrag Michael Z. (Zwilla); Wiederholschutz per Replay, Absicherung nach Auftragsklasse; Konzept |
 | IDEA-035 | Köder-Schlüssel als Einbruchsmelder | P2 | Erste Gedanken, wird vertieft (Michael Z., 5.12.2026) |
+| IDEA-036 | Abo und Strom-Bezahlung mit frei wählbarer Einheit | P2 | Beitrag Michael Z. (Zwilla); Zahlungskanal je Einheit (Block, Tick, Anfrage); Konzept |
 
 ---
 

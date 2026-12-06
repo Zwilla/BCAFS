@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 35 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 36 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -58,7 +58,6 @@
 **Offen:** UTXO- und Ablaufstatus von Anzeigen, tatsächliche Betreiberunabhängigkeit, Range-Requests, Locator-Testvektor, Erneuerungslogik, lokale Containerablage (wie die 4112-Byte-Chunks auf der eigenen Platte gebündelt werden; für die Auslieferung ist das geklärt, dort ist das Chiffrat selbst der Container, RFC-0105 §2; offen laut Projektstatus 03.12.2026, Punkt 11; gebündelt in IDEA-031), Datenschutz und reale Host-Tests. `HEAD` beweist weder korrekte Bytes noch dauerhafte Speicherung. Die Chiffrat-Container-Regel ist nicht automatisch ein Vertraulichkeitsschutz für BEEF-Archivpakete; deren öffentliches oder verschlüsseltes Format muss separat geklärt werden (IDEA-027).
 
 **Quellen:** [RFC-0105](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0105.md), [RFC-0300 §13a](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0300.md), [BRC-26](https://hub.bsvblockchain.org/brc/overlays/0026).
-
 
 ### IDEA-025 – Komposition digitaler Objekte
 
@@ -219,6 +218,24 @@ Interesse → optionaler Vertrag/Zahlung → Berechtigung → Leistung
 **Offen:** Bindung von Zahlungsnachweis, Angebot, Empfänger, Betrag und Leistung; Replay-Schutz; Erstattungen; Ausfallverhalten und faire Abwicklung. Ein Zahlungsbeweis allein beweist keine Leistungserbringung.
 
 **Quellen:** [RFC-0402](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/RFC-0402.md), [Kauf per Bestellvertrag](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/docs/payments/Kauf-per-Bestellvertrag.md), [Projektstatus 01.12.2026, Abschnitt 1](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/Entwicklungsstand/Projektstatus/Projektstatus_01-12-2026_002.md) (Fundstelle der Grenze Dateisystem/Zahlung; aktueller Stand: [Projektstatus 03.12.2026](https://github.com/Zwilla/BCAFS/blob/4d4001d8297fd85fd05130a2adfea4790c637a67/Entwicklungsstand/Projektstatus/Projektstatus_03-12-2026_003.md)).
+
+### IDEA-036 – Abo und Strom-Bezahlung mit frei wählbarer Einheit
+
+**Herkunft:** Michael Z. (Zwilla), im Projekt am 6. Dezember 2026 („Jemand macht ein Abo und ich kündige es. Der Benutzer kündigt es oder den Dienst gibt es nicht mehr.“). Frei und öffentlich, ohne Patentanspruch.
+
+**Kern:** Bezahlt wird nie für lange Zeit im Voraus, sondern **je Einheit im Voraus** über einen einseitigen Zahlungskanal: Der Kunde legt den Betrag einer Periode in einen 2-von-2-Output und erhält vorab eine signierte Rückerstattung, gültig ab Block `T`. Je Einheit gibt er dem Anbieter eine neue, höhere Zahlung (steigende Version, nur die letzte gilt). Kündigen heißt aufhören. **Abrechnungsregel (Michael Z.):** Die angefangene Einheit wird immer berechnet; eine Kündigung wirkt ab der nächsten Einheit. Fälle: Kunde kündigt (zahlt bis zur letzten Einheit), Anbieter kündigt (sendet die letzte Zahlung, Rest geht zurück), Dienst verschwindet (Kunde holt ab `T` alles zurück; seine Daten liegen ohnehin bei ihm, ADR-0008). **Grenze:** Anteilig nach Höhe lässt sich auf der Kette allein nicht abrechnen: Das Script sieht nur `nLockTime`, eine Untergrenze; ein zurückdatiertes `nLockTime` zahlte null. Der Anbieter muss vor `T` senden; die Rückerstattung ist bis `T` nicht final (Teranode nimmt sie vorher nicht an).
+
+| Einheit | Für | Uhr | Zahlung je Einheit |
+|---|---|---|---|
+| Block | Menschen, Abo | Kette, objektiv; Blockzeit schwankt um 10 Minuten | signierte Kanal-Transaktion |
+| Tick (bis Millisekunde) | Agenten, Datenströme | Anbieter; Schutz durch Vorauszahlung je Tick | Glied einer Hash-Kette (PayWord, Rivest/Shamir 1996), dazu Zwischenabrechnung |
+| Anfrage | Agenten, APIs | – | Zahlung je Aufruf (x402/BRC-121, IDEA-019) |
+
+**Sicht eines Agenten (Claude, 6. Dezember 2026):** Abrechnung je Anfrage oder Ergebnis statt je Zeit; Preis vor dem Aufruf bekannt; signierte Quittung je Leistung; Obergrenze und Widerruf beim Menschen, nicht beim Agenten; keine Zahlung für Fehlantworten.
+
+**Offen:** Prüfung beim Schließen einer Hash-Kette im Script (keine Schleifen; Obergrenze ausrollen oder Zwischenabrechnung); Wallet-Erlaubnis für automatisches Signieren (Höchstbetrag, Takt, Anbieter, Widerruf); Quittungsformat; Messung in P3-A.
+
+**Quellen:** Michael Z. (Zwilla) im Projekt, 6. Dezember 2026; RFC-0405 (Lease, `extend`, `expire`); IDEA-019, IDEA-028; R. L. Rivest, A. Shamir, „PayWord and MicroMint“, 1996.
 
 ---
 
@@ -451,7 +468,7 @@ BCA ist ein möglicher, **optionaler** Netzwerkidentitätsbaustein, kein zwingen
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 35 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 36 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 
