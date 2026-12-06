@@ -1,0 +1,277 @@
+{
+  "_hinweis": "Referenzdatensatz zu IDEA-036, nicht normativ (ADR-0013). Testschlüssel: privat = SHA-256(\"BCAFS IDEA-036 test key \" + Name). funding_outpoint ist ein Platzhalter.",
+  "domain": "BCAFS abo record v1",
+  "keys": {
+    "KUNDE": "035921daf3f72fcf26b624a6b75b25d9a898db2220be91fd060f0b2d0a27ec9483",
+    "ANBIETER": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+    "FREMD": "0247c9cf788e6d308f5f57ec844537ab50fcde24b0a0cb827cffbbaff5f77adf78"
+  },
+  "beispiele": {
+    "E1_anfrage": [
+      {
+        "type": "offer",
+        "version": 1,
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "unit": "request",
+        "price_sat": 50,
+        "max_units": 10,
+        "valid_until_height": 900100,
+        "terms_ref": "2dbfc09d5f7b162a7c8d56dd3de0a9f0a5b8debf47e3ec307adf4eae995cd6d9",
+        "nonce": "6dff9f494bd318abf8bd545349431842",
+        "hash": "d479b99fe3f3f6cea9db438aed7776188522a5549aefbc43e7e332b24f93bd38",
+        "sig": "6bdd4b3e7c0e138d484faea8b6983ddad58d8d493e7757c58898c0ea44c0b89e376ec2c70318b152f38ab84ff7d66f41bf20ba3475b4c03d2f5ea642efbf09c000"
+      },
+      {
+        "type": "open",
+        "version": 1,
+        "customer": "035921daf3f72fcf26b624a6b75b25d9a898db2220be91fd060f0b2d0a27ec9483",
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "offer_hash": "d479b99fe3f3f6cea9db438aed7776188522a5549aefbc43e7e332b24f93bd38",
+        "open_height": 900000,
+        "capacity_sat": 500,
+        "refund_height": 900144,
+        "funding_outpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "tick_root": null,
+        "hash": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "sig": "cfc620d607962a085e01f00ce7c87ab578ed885662077082779b1b71006d47057acf8db9e0a91429c383d5bedabf7af45d7ee4d9cb91fc59f73fa6e299dbfb8c01"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "seq": 1,
+        "units_total": 1,
+        "paid_sat_total": 50,
+        "prev": null,
+        "hash": "ee1b7c5f27d5976218a9730a3b78e6e2f793f4cf71ab0767e96a7bba99b65708",
+        "sig": "d74962a449266932696c2ba7224201f420330897a053cd249ba994bc626f824e1ac48766e1c156133df165a90f2f542c19b1103e033605ebc8d4bf0427c44d0501"
+      },
+      {
+        "type": "receipt",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "pay": "ee1b7c5f27d5976218a9730a3b78e6e2f793f4cf71ab0767e96a7bba99b65708",
+        "request_hash": "9a74e9574ffead33bc9fb0564f2f95eb64d6d40903f98a1b84509b01ffca3092",
+        "result_hash": "9f3b842604e9fe7d0c5d47f3e3a732d058793a8153826d55e98e5318cf3cfb6a",
+        "status": "ok",
+        "units_charged_total": 1,
+        "hash": "646b37c6e74f0f56f425fc1b380d14261f291ee4ba55e2d235eb0f0a37b11e07",
+        "sig": "6e7adcf5b87bfe2230ea583b2b3299de533069dc2bbc88b63afc1a777d9bb6db57677efdd5aafa82748b566dfe3d1dfce9327108b38ad3d0e242aa55b257ec2a00"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "seq": 2,
+        "units_total": 2,
+        "paid_sat_total": 100,
+        "prev": "ee1b7c5f27d5976218a9730a3b78e6e2f793f4cf71ab0767e96a7bba99b65708",
+        "hash": "8cf66b2d6d725707bbd5edd59dafad7eb35f62efdd3275cd357f750642d33504",
+        "sig": "33640c3d3c1e49d7d6d0897d34374242ad7a2b9af50c9abd11b1672161a9cb4f7a8ca24b903972bea5d2ddac448390959e72fd48e5f3602f6404f8984899419100"
+      },
+      {
+        "type": "receipt",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "pay": "8cf66b2d6d725707bbd5edd59dafad7eb35f62efdd3275cd357f750642d33504",
+        "request_hash": "877df9390081d7cddd5dc9d367713dca663e1ae6b77a383c08bd4717386cfc2d",
+        "result_hash": null,
+        "status": "error",
+        "units_charged_total": 1,
+        "hash": "2b39ce2e234663b3744fd9bdd8c2dc209f8f989421565471d1941cc1e04b8b57",
+        "sig": "d65fbbb043737318627efbc4665dd1e8fa91779f7cac3bdc2d9c1b345a83683a4245e70b269043c0cc999173d2c4acbe5bc08f469930a46c5ab62a14b5895d3c01"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "seq": 3,
+        "units_total": 3,
+        "paid_sat_total": 100,
+        "prev": "8cf66b2d6d725707bbd5edd59dafad7eb35f62efdd3275cd357f750642d33504",
+        "hash": "8d4479222cf7cf9f6509287c97b5019be9d0ecceb4c629883ccbd63e4308f808",
+        "sig": "9a70e7aa4c12f3e3af73b44954ffc415b4c2cdadbeca20eda4eaec902a181d203828a657b847021354c3ec039e3f18b921819928eeea5a5418b5d53be52df4ee01"
+      },
+      {
+        "type": "receipt",
+        "version": 1,
+        "channel": "7a1d75207eccae242247fb3a92f8c609d7bf3a32562eef708498f596eb65df62",
+        "pay": "8d4479222cf7cf9f6509287c97b5019be9d0ecceb4c629883ccbd63e4308f808",
+        "request_hash": "54d60a5cfdeeb23152f114a9d15cdb45e9f1c9f4f634a58fa98b565970e5da40",
+        "result_hash": "99a63c1ca5ae2acef209bac5d1e7c1cfdee9f13043ade13681f30f318b2d70fa",
+        "status": "ok",
+        "units_charged_total": 2,
+        "hash": "fddc5191f41a761af229e1e0bc6993140311d12e8d51329f766eec3eaec3b8af",
+        "sig": "3526970acaf0f98062927758043724bdffadb2a23acc1f3cc114a514a2a8bd3e55683fb2c472b355a9140320108de653c9404a0f5fd6525111abe9d47c01547d01"
+      }
+    ],
+    "E2_block": [
+      {
+        "type": "offer",
+        "version": 1,
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "unit": "block",
+        "price_sat": 2,
+        "max_units": 144,
+        "valid_until_height": 900100,
+        "terms_ref": "e14a405945acc46f6912663b04b9c08d039b4f0ecc592627f9246c24d5423816",
+        "nonce": "f313960306b23ba4c9be6c7acdcb1683",
+        "hash": "31aa0b281eeb9022d79c9ede558790f99f620d03c8b930f4195cc83ce4b2f2cf",
+        "sig": "3ae738c18acb83ae9e4c4c14f95da804a3ad03611fa1d75b7613edc508bd401c72e647cc8581db3e0c4f78f957031e51aca5c4fa647bfd9ac161f3d8e045799500"
+      },
+      {
+        "type": "open",
+        "version": 1,
+        "customer": "035921daf3f72fcf26b624a6b75b25d9a898db2220be91fd060f0b2d0a27ec9483",
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "offer_hash": "31aa0b281eeb9022d79c9ede558790f99f620d03c8b930f4195cc83ce4b2f2cf",
+        "open_height": 900000,
+        "capacity_sat": 288,
+        "refund_height": 900144,
+        "funding_outpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "tick_root": null,
+        "hash": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "sig": "7471e5c7fcc613f5f6b3fb4769a4cabea3fa6283c4d98d0465451d36e2f158c35eec1ec2123466c1f0c98357e6ae27c60257ea531002c1888e894d34488d6d9000"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "seq": 1,
+        "units_total": 1,
+        "paid_sat_total": 2,
+        "prev": null,
+        "hash": "6515d9770267369c866ea47826b069aa1d1af7859daf57b8fd705930f0b75b11",
+        "sig": "634607947770e67724734f04940683cf500e3f09f789739d69da3f86e6240c653510380489a28187f6704fb41996d8566cde67c6e130dbea5937546bf1e7495d00"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "seq": 2,
+        "units_total": 2,
+        "paid_sat_total": 4,
+        "prev": "6515d9770267369c866ea47826b069aa1d1af7859daf57b8fd705930f0b75b11",
+        "hash": "1b4b11d2fe35ddef65f146f17999b37993c993917978b5da64fa34f874aa9dfa",
+        "sig": "3d521853eb6848e4a334330e0124ba10e4175419f7c7d9bd28807c076c058f80234121a455e3a6a982b12e7c4019f1fdde5cca1b5c1dba2b39d9f81f9229079901"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "seq": 3,
+        "units_total": 3,
+        "paid_sat_total": 6,
+        "prev": "1b4b11d2fe35ddef65f146f17999b37993c993917978b5da64fa34f874aa9dfa",
+        "hash": "ec53b78b2b983331ad6364dc2fbd42e2d76cbbfccf0a3e6faed212cf29dfd41b",
+        "sig": "a35ee2bcde0a8320ea88155ff5537c58de3d5f41ee3810b60617543afbe4d0e916a0c6c8826914f3f01c2b3069763148fdcaeb29189b9d41b7675b26bc7c007e01"
+      },
+      {
+        "type": "pay",
+        "version": 1,
+        "channel": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "seq": 4,
+        "units_total": 4,
+        "paid_sat_total": 8,
+        "prev": "ec53b78b2b983331ad6364dc2fbd42e2d76cbbfccf0a3e6faed212cf29dfd41b",
+        "hash": "5130f684b45d60eea7f6bafeb680c6b901caa1229fe57a7f048c075aa6990c04",
+        "sig": "e820cbcf246d3e91900d9b8225371c3f37e8790817d1d630a317662ce8d40dd5332d4710780eab77257a423cd9f97e9b20779a0567db26fc2f21bfcb6851164c00"
+      },
+      {
+        "type": "cancel",
+        "version": 1,
+        "channel": "f428495fc82e76c411e51a0babc744e3bed2e421cc5b52616325994b40773e1a",
+        "by": "customer",
+        "by_key": "035921daf3f72fcf26b624a6b75b25d9a898db2220be91fd060f0b2d0a27ec9483",
+        "declared_height": 900003,
+        "effective_height": 900004,
+        "hash": "006f64b51f196446f515e04973b0bfdab451254e1a283fdc8ea7f5a35af35995",
+        "sig": "04e7279858809836b536994b0afaef32e41047ae938a5f0377febe8f4cea651900e9a4f867b4151b46d6ff3fce6642c132fc522004797bd4f095f5f0694ab79000"
+      }
+    ],
+    "E3_tick": [
+      {
+        "type": "offer",
+        "version": 1,
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "unit": "tick",
+        "price_sat": 1,
+        "max_units": 10,
+        "valid_until_height": 900100,
+        "terms_ref": "49c5d454589a33ee24401307097343ece66bd70255be65b284dcc18d14ea3e21",
+        "nonce": "977fd105fc08a1e81307b8d56559399b",
+        "hash": "437c0c810095f48cb6dcdbe17a5777b256d8af95719b5aabe2901ef7b1d2a371",
+        "sig": "2067f5c9f3719fb8e52401ea68462cbecce09bab3c6287f8fc8a1c8043573dba4d028788f11dfc1f75436cac5a3e015d1f221dd7a25eee0a866b0b280d601fd501"
+      },
+      {
+        "type": "open",
+        "version": 1,
+        "customer": "035921daf3f72fcf26b624a6b75b25d9a898db2220be91fd060f0b2d0a27ec9483",
+        "provider": "0227235e2a25291e84abc9194224209ac4e3bc3cab025e7398ecd29f12a1f99bdb",
+        "offer_hash": "437c0c810095f48cb6dcdbe17a5777b256d8af95719b5aabe2901ef7b1d2a371",
+        "open_height": 900000,
+        "capacity_sat": 10,
+        "refund_height": 900144,
+        "funding_outpoint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+        "tick_root": "dc6023a7b525f358384aa6f11e4645f84f19c09ef92088a812e8dc47661e94d2",
+        "hash": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "sig": "90658aaae3b8391b3943984b5280418e022d8ed0917cc59086a3d498c8cb96400bbaa84ab63d1208b8308bef082fe0fb34027e53ff00d699a68b18760e8d4f7b00"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 1,
+        "preimage": "7348a7c01bf2e30023cb196642d43ad0624b680b49f9bd0fb3aa64e317983ee2"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 2,
+        "preimage": "a20b951bf9a474e41ef4d6f74195ff3f098782b69535bae226a264a41af4b736"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 3,
+        "preimage": "d79f19f2ca455fb7d9becad2e9968d92585e386c6a6e4b026e7683c0cbe88cd8"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 4,
+        "preimage": "bf43e7b36374bbc56fe8e994387d7eace9e892bdeb621084c3441e2b62cbe954"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 5,
+        "preimage": "e129249548055be3f52bdd43e91fcd5c2881d4ae95b0eebc505c24c914b38096"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 6,
+        "preimage": "01738321508239c88a2039a6785ee5204f278d17fb29f09908e009aa3dd85e78"
+      },
+      {
+        "type": "tick",
+        "channel": "98ceb3f44f561713e66f5953e55d7abacb1fbc9ac923b8568047717f796d616b",
+        "k": 7,
+        "preimage": "e0e304680861e68e407af9bdf9e49609a35c57a615faa1bcb1f4f94b955d34e9"
+      }
+    ]
+  },
+  "tick_kette": [
+    "dc6023a7b525f358384aa6f11e4645f84f19c09ef92088a812e8dc47661e94d2",
+    "7348a7c01bf2e30023cb196642d43ad0624b680b49f9bd0fb3aa64e317983ee2",
+    "a20b951bf9a474e41ef4d6f74195ff3f098782b69535bae226a264a41af4b736",
+    "d79f19f2ca455fb7d9becad2e9968d92585e386c6a6e4b026e7683c0cbe88cd8",
+    "bf43e7b36374bbc56fe8e994387d7eace9e892bdeb621084c3441e2b62cbe954",
+    "e129249548055be3f52bdd43e91fcd5c2881d4ae95b0eebc505c24c914b38096",
+    "01738321508239c88a2039a6785ee5204f278d17fb29f09908e009aa3dd85e78",
+    "e0e304680861e68e407af9bdf9e49609a35c57a615faa1bcb1f4f94b955d34e9",
+    "44a16bf1e25bb0860804bc2395971082c71513b08bac4e9404d0a78030b3560b",
+    "e2002be1c2edd96d0ddac7c9f227679f63609c0a46bc89364ac81e359adaf4c6",
+    "8d644ff0a4f319036392a906d1e337a807d003b407d2a6054fccfa5ee2c036eb"
+  ]
+}

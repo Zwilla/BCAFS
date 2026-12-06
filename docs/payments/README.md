@@ -22,3 +22,4 @@ Zahlungen sind **nicht Teil des BCAFS-Kerns**. BCAFS ist ein Dateisystem. Der Ke
 
 - [RFC-0402 – Ökonomische Autorisierung](../../RFC/RFC-0402.md) (optionale Erweiterung)
 - [Kauf per Bestell-Vertrag](Kauf-per-Bestellvertrag.md) (Konzept, optionale Erweiterung)
+- [Referenzdatensatz Abo und Strom-Bezahlung](Abo-Referenzdatensatz.md) (IDEA-036, Vorschlag, nicht normativ)
