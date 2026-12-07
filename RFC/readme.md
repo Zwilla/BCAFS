@@ -207,6 +207,7 @@ RFC/
 ├─ RFC-0103.md, RFC-0103-Teil-2.md   Directory Manifest Format
 ├─ RFC-0105.md                   Lieferweg UHRP (Entwurf)
 ├─ RFC-0300.md                   History Book (Entwurf)
+├─ RFC-0301-Authority-Recovery-Register.md   Autoritäts- und Recovery-Register (Entwurf, nicht normativ)
 ├─ Entwurf-Storage-Mempool.md    Markt für bezahlte Aufbewahrung (Entwurf, Nummer offen)
 ├─ RFC-0402.md                   Ökonomische Autorisierung (optional)
 ├─ RFC-0403.md                   Interest Layer

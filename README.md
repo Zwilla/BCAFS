@@ -255,6 +255,7 @@ Off-Chain:
 | [RFC-0103](RFC/RFC-0103.md) | Directory Manifest Format | DRAFT v0.1 |
 | [RFC-0105](RFC/RFC-0105.md) | Lieferweg UHRP (Locator, Hosts, Verlängerung) | DRAFT v0.1 |
 | [RFC-0300](RFC/RFC-0300.md) | History Book (eine Kette pro Objekt, Replay, Recovery, Verfügbarkeit, Script oder Replay, Archivpaket, Testvektoren) | DRAFT v0.7 |
+| [RFC-0301](RFC/RFC-0301-Authority-Recovery-Register.md) | Authority & Recovery Register (Signier-Autorität, Wächter, Dead-Man's-Switch, eID-Gate) | DRAFT v0.1, nicht normativ |
 | [RFC-0402](RFC/RFC-0402.md) | Ökonomische Autorisierung (optionale Erweiterung, nicht Kern) | ALPHA |
 | [RFC-0403](RFC/RFC-0403.md) | Interest Layer | ALPHA |
 | [RFC-0404](RFC/RFC-0404.md) | Freigabe, Auslieferung und Wiederherstellung (auf BRC-369) | DRAFT v0.1 |
