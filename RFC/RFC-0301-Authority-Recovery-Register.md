@@ -1,9 +1,10 @@
 # RFC-0301: Authority & Recovery Register
 
-- **Status:** DRAFT (v0.1), **nicht normativ**, bis die Messungen aus §13 bestanden sind ([ADR-0013](../docs/decisions/0013-erst-rfcs-dann-implementierung.md), [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md))
+- **Status:** DRAFT (v0.2: Beschlüsse O-1, O-7, O-8 und Messung T-01/T-02, 7. Dezember 2026), **nicht normativ**, bis die Messungen aus §13 bestanden sind ([ADR-0013](../docs/decisions/0013-erst-rfcs-dann-implementierung.md), [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md))
 - **Kategorie:** Standards Track (Erweiterung)
 - **Datum:** 7. Dezember 2026
 - **Voraussetzungen:** RFC-0100 (Manifest), RFC-0101 (Chunk), RFC-0102 (Content Addressing), RFC-0300 (History Book)
+- **Beschlüsse:** [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md), [ADR-0016](../docs/decisions/0016-rfc-0301-o1-o7-o8.md)
 - **Bezug:** [ADR-0014](../docs/decisions/0014-personalausweis-besiegelt-identitaet.md) (Personalausweis), [Sicherheitsanalyse SESAM/HUSKY/BCAFS](../docs/vergleich/SESAM-HUSKY-BCAFS-Sicherheitsanalyse.md), HUSKY `lab/husky-p256` (`RecoveryPolicy.java`)
 - **Herkunft:** Architekturvorgaben von Michael Z. (Zwilla), 7. Dezember 2026. Die Vorgaben sind in einem Prompt formuliert, den er weitergegeben hat. Alles hier ist ihm zuzuschreiben. Umsetzung: Claude Code.
 
@@ -80,7 +81,8 @@ Big-endian. Feste Längen, damit das Script ohne Parser auskommt.
 | `eid_commitment` | 32 | §10.2 |
 | `r_guard` | 4 | absolute Höhe, ab der die Wächter-Recovery abschließen darf |
 | `r_emergency` | 4 | absolute Höhe, ab der die Notfall-Recovery abschließen darf |
-| `veto_used` | 1 | `0x00` oder `0x01`; Veto gegen die Notfall-Frist schon genutzt in dieser Epoche |
+| `veto_used` | 1 | `0x00` oder `0x01`; Veto eines Wächters gegen die Notfall-Frist schon genutzt in dieser Epoche |
+| `signer_veto_used` | 1 | `0x00` oder `0x01`; `CANCEL_RECOVERY` schon genutzt in dieser Epoche (§6, O-7) |
 | `pending_signer` | 65 | vorgeschlagener neuer `active_signer` oder 65 × `0x00` |
 | `release_version` | 8 | zuletzt freigegebene Release-Nummer |
 | `release_manifest` | 32 | `manifest_hash` des letzten Releases (RFC-0100 §8) |
@@ -106,15 +108,15 @@ JCS nach RFC 8785, `manifest_hash` nach RFC-0100 §8, ObjectID `bcafs:manifest:<
   ],
   "webauthn": { "rp_id": "<rpId>", "rp_id_hash": "<hex 64>", "origin": "<origin>", "origin_hash": "<hex 64>", "flags_required": 5 },
   "eid_anchor": { "variant": "A | B", "emergency_ref": "<pubkey>", "eid_commitment": "<hex 64>", "service": "<Name des eID-Dienstes | null>" },
-  "deadlines": { "r_guard": 1050000, "r_emergency": 1053000, "w_guard": 1008, "w_emergency": 4320 },
-  "release": { "version": 17, "manifest": "<hex 64>" },
+  "windows": { "w_guard": 1008, "w_emergency": 4320 },
   "private_ref": "bcafs:file:<content_hash> | null"
 }
 ```
 
 - Zahlen sind ganze Zahlen unter 2^53, Hashes und Schlüssel lowercase Hex (RFC-0100 §16).
 - `register_id` fehlt in Epoche 0: Die Genesis-Transaktion kennt ihre eigene txid nicht.
-- **Prüfung:** Ein Verifizierer baut aus den Feldern den binären Zustand nach §5.1. Er muss byte-gleich dem on-chain Zustand sein, außer `root_manifest`, und `root_manifest` muss `manifest_hash` dieses Manifests sein. Das Manifest enthält **nicht** seinen eigenen Hash, deshalb gibt es keinen Kreisbezug. Vorbild ist RFC-0300 §17 Punkt 6a: Script und Seitenfelder werden byte-genau verglichen.
+- **Statischer und laufender Teil:** Das Manifest beschreibt nur den **statischen Teil** einer Epoche: `epoch`, Schlüssel, Credential-Hashes, `rp_id_hash`, `origin_hash`, `emergency_ref`, `eid_commitment`, `w_guard`, `w_emergency`. Fristen, Vetos, `pending_signer`, Zähler und Release ändern sich innerhalb einer Epoche. Sie stehen nur im Zustand. (v0.1 verlangte Gleichheit des ganzen Zustands; das war falsch.)
+- **Prüfung:** Ein Verifizierer baut aus den Feldern den statischen Teil nach §5.1. Er muss byte-gleich den entsprechenden Feldern des on-chain Zustands sein, und `root_manifest` muss `manifest_hash` dieses Manifests sein. Das Manifest enthält **nicht** seinen eigenen Hash, deshalb gibt es keinen Kreisbezug. Vorbild ist RFC-0300 §17 Punkt 6a: Script und Seitenfelder werden byte-genau verglichen.
 - **`private_ref`:** optional ein mit AES-256-GCM verschlüsselter Chunk (RFC-0101), z. B. mit Attestierungszertifikaten und dem Salt des `eid_commitment`. Er liegt nicht in der Kette.
 - **Typ:** `authority_root` ist in RFC-0100 §17 nicht reserviert. Ob der Typ dort ergänzt wird, ist offen (O-2).
 
@@ -124,20 +126,22 @@ JCS nach RFC 8785, `manifest_hash` nach RFC-0100 §8, ObjectID `bcafs:manifest:<
 
 | Übergang | Freigabe | Bedingungen | Wirkung |
 |---|---|---|---|
-| `PUBLISH_RELEASE` | `active_signer` | `release_version` steigt streng; `R`-Regel (§9.1) | neues Release; `r_guard`, `r_emergency` nach vorn; `pending_signer` gelöscht |
-| `HEARTBEAT` | `active_signer` | `R`-Regel | nur die Fristen nach vorn; `pending_signer` gelöscht |
+| `PUBLISH_RELEASE` | `active_signer` | `release_version` steigt streng; `R`-Regel (§9.1) | neues Release; Fristen nach vorn, **außer** während einer laufenden Recovery **[Vorschlag, zu bestätigen]** |
+| `HEARTBEAT` | `active_signer` | `R`-Regel; **nicht**, solange `pending_signer` gesetzt ist (Beschluss O-7) | **nur** `r_guard` und `r_emergency` nach vorn; kein Release, keine Rotation |
 | `UPDATE_EID_ANCHOR` | `active_signer` + 1 Wächter | ohne Wartezeit (ADR-0015, Punkt 2) | neuer `eid_commitment`, ggf. `emergency_ref`; `epoch + 1` |
-| `ROTATE_GUARDIAN` **[Vorschlag]** | `active_signer` + 1 **unveränderter** Wächter + Proof des neuen Wächters | genau ein Wächter wechselt | `epoch + 1` |
-| `ROTATE_SIGNER` **[Vorschlag]** (geplanter Gerätewechsel) | `active_signer` + 1 Wächter + Proof des neuen Signierers | – | `epoch + 1` |
+| `ROTATE_GUARDIAN` (Beschluss O-8) | `active_signer` + 1 **unveränderter** Wächter + Proof des neuen Wächters | genau ein Wächter wechselt | `epoch + 1` |
+| `ROTATE_SIGNER` (geplanter Gerätewechsel, Beschluss O-8) | `active_signer` + 1 Wächter + Proof des neuen Signierers | – | `epoch + 1` |
 | `INITIATE_RECOVERY` | 2 verschiedene Wächter | `pending_signer` war leer | setzt `pending_signer` |
-| `CANCEL_RECOVERY` | `active_signer` | `R`-Regel | löscht `pending_signer`; Fristen nach vorn |
+| `CANCEL_RECOVERY` (Veto des Signierers) | `active_signer` | `signer_veto_used = 0`; `R`-Regel | löscht `pending_signer`; Fristen nach vorn; `signer_veto_used = 1` |
 | `FINALIZE_RECOVERY` | Proof des `pending_signer` | `L ≥ r_guard` | `active_signer = pending_signer`; `epoch + 1`; neue Fristen ab `L` |
 | `OVERRIDE_RECOVERY` | alle 3 Wächter + Proof des neuen Signierers | jederzeit | `active_signer` neu; `epoch + 1` |
 | `VETO_EMERGENCY` | 1 Wächter | `veto_used = 0` | `r_emergency = max(r_emergency, L + w_emergency)`; `veto_used = 1` |
 | `EMERGENCY_RECOVERY` | Notfall-Instanz (§10) + Proof des neuen Signierers | `L ≥ r_emergency` | neuer vollständiger Satz: Signierer, Wächter, Anker; `epoch + 1` |
 
-- **`veto_used`** wird bei jedem `epoch + 1` auf 0 gesetzt.
-- **Ein `active_signer` mit Puls blockiert die Wächter.** Solange er `HEARTBEAT` sendet, erreichen die Wächter `r_guard` nie. Das ist sein Veto ohne Zählgrenze. Gegen einen gestohlenen, aber funktionsfähigen Signierer hilft nur `OVERRIDE_RECOVERY` mit 3 von 3 (§11, E-3).
+- **`veto_used` und `signer_veto_used`** werden bei jedem `epoch + 1` auf 0 gesetzt.
+- **Laufende Recovery blockiert den Puls (Beschluss O-7):** Ist `pending_signer` gesetzt, kann der Signierer die Fristen nicht mehr mit `HEARTBEAT` verschieben. Er kann nur einmal je Epoche widersprechen (`CANCEL_RECOVERY`). Starten zwei Wächter danach erneut, läuft `r_guard` ab, und sie schließen ab.
+  - Die Begrenzung auf **ein** Veto je Epoche ist Claudes Lesart von „solange kein Veto eingelegt wurde“ **[zu bestätigen]**.
+  - Ohne diese Grenze könnte ein gestohlener Signierer jede Recovery sofort abbrechen.
 - **Frist ab dem letzten Puls:** Die Wächter-Frist läuft ab dem letzten Puls, nicht ab `INITIATE_RECOVERY`. Eine Frist ab Initiierung ließe sich zurückdatieren, weil `L` nur Untergrenze ist (Befund aus IDEA-036). Folge: Ein legitimer Signierer muss spätestens alle `w_guard` Blöcke pulsen, sonst ist die Übernahme sofort möglich (§11, E-1).
 
 ## 7. Nachricht und Bindung an die Transaktion
@@ -231,7 +235,10 @@ Der **Salt wird nicht veröffentlicht.** Er liegt beim Nutzer, z. B. im verschl�
 
 - **E-1 Signierer pulst nicht:** Ein legitimer, aber untätiger Signierer verliert nach `w_guard` den Schutz. Zwei Wächter können ihn dann ohne weitere Wartezeit ersetzen.
 - **E-2 Ein Wächter gestohlen:** Er kann eine Notfall-Recovery einmal je Epoche um `w_emergency` verzögern (`VETO_EMERGENCY`). Allein kann er nichts übernehmen.
-- **E-3 Signierer gestohlen und funktionsfähig:** Biometrie oder PIN wurden überwunden. Er kann ewig pulsen; nur 3 von 3 Wächtern helfen. Fehlt zusätzlich ein Wächter, sind die Wächter blockiert. Die Notfall-Frist ist es ebenfalls, weil auch sie bei jedem Puls nach vorn rückt. Offen (O-7).
+- **E-3 Signierer gestohlen und funktionsfähig:** Biometrie oder PIN wurden überwunden.
+  - Zwei Wächter starten `INITIATE_RECOVERY`. Der Dieb kann nicht mehr pulsen und nur einmal widersprechen. Der zweite Versuch läuft durch.
+  - Mit 3 von 3 geht es sofort (`OVERRIDE_RECOVERY`).
+  - **Bewusst akzeptierte Grenze (Beschluss O-7):** Sind zugleich der Signierer gestohlen und ein Wächter verloren, also 2 von 4 Instanzen kompromittiert oder weg, gilt das Modell nicht mehr. Mit der Veto-Lesart oben bleiben die zwei übrigen Wächter dennoch handlungsfähig.
 - **E-4 Zwei Wächter gestohlen:** Sie können `INITIATE_RECOVERY` starten. Abschließen können sie erst nach `r_guard`, und jeder Puls des Signierers bricht das ab.
 - **E-5 Totalverlust:** Nach `r_emergency` die Notfall-Instanz (§10).
 - **E-6 Fristen und Höhe:** `L` kann nicht über die Spitze hinaus gesetzt werden, sonst wird die Transaktion nicht gemined. Ein Übergang mit `nLockTime` in der Zukunft bleibt liegen.
@@ -263,16 +270,44 @@ Der **Salt wird nicht veröffentlicht.** Er liegt beim Nutzer, z. B. im verschl�
 
 Erst wenn T-01 bis T-03 bestanden sind, wird der produktive Contract gebaut (ADR-0015, Punkt 1).
 
+## 13a. Ergebnis T-01 und T-02 (7. Dezember 2026)
+
+Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/README.md): `scrypt-ts` 1.4.5, `SECP256R1.verifySig` aus `scrypt-ts-lib` 0.1.28, sCrypt-Compiler 1.20.0. Gegenprüfung im Interpreter von `@bsv/sdk` 4.2.1. 11/11 Prüfungen wie erwartet.
+
+| | Locking-Script | Unlocking-Script |
+|---|---|---|
+| T-01: eine P-256-Prüfung | 2 248 910 Byte | 109–110 Byte |
+| T-02: WebAuthn-Vorlage + P-256 | 2 250 658 Byte | 138–139 Byte |
+| zwei P-256-Prüfungen | 4 480 264 Byte | – |
+
+**Bewertung:**
+
+1. **T-01 und T-02 sind im Interpreter bestanden:** Die Prüfung ist machbar und korrekt. Aber jede P-256-Prüfung kostet rund **2,24 MB Script**; WebAuthn selbst nur rund 1,7 KB. Die Laufzeit liegt bei 7–9 s je Prüfung im JavaScript-Interpreter, Knoten nicht gemessen.
+2. **Folge für das Singleton:**
+   - Bei OP_PUSH_TX trägt jeder Übergang den alten Code im Preimage (`scriptCode`) und den neuen Code im Ausgang 0, also etwa die doppelte Script-Größe.
+   - Werden die Prüfungen je Übergang einzeln ausgerollt, wie in §6 mit mehr als 20 Prüfstellen, wären das rund 45 MB Code und rund 90 MB je Transaktion. Das ist nahe an Teranodes `maxtxsizepolicy = 100000000` ([RFC-0300.md:353](RFC-0300.md)) und **nicht** tragbar.
+3. **Nötige Umgestaltung vor T-03 [Vorschlag]:**
+   - eine einzige öffentliche Methode mit höchstens 3 P-256-Prüfstellen, rund 6,7 MB;
+   - `OP_CODESEPARATOR`, damit das Preimage nicht den ganzen Code trägt;
+   - eine kleinere Arithmetik (projektive Koordinaten), noch nicht gemessen.
+4. **SV Node:** Die Standardgrenze `maxscriptsizepolicy` des SV Node ist hier nicht geprüft (die lokale Quelle ist von 2018, vor Genesis) **[unsicher]**. Vor Verankerung messen (P3-A).
+5. **Gebühr:** Beim Beispielwert 1 sat/kB (ADR-0001) kosten 13,5 MB rund 13 500 sat je Übergang. Beim Code-Standard von Teranode, 500 sat/kB, wären es rund 0,07 BSV (`settings/settings.go:126` laut RFC-0300 §13).
+
 ## 14. Offene Punkte
 
-- **O-1:** Wie verweist `recovery_authority` in RFC-0300 auf ein Register? Heute muss sie ein secp256k1-Schlüssel sein ([RFC-0300.md:133](RFC-0300.md)). Das zu ändern ist eine Änderung an RFC-0300 und braucht einen eigenen Beschluss.
+- **O-1 (Beschluss, zweistufig):** Heute muss `recovery_authority` ein secp256k1-Schlüssel sein ([RFC-0300.md:133](RFC-0300.md)).
+  - **Stufe 1:** HUSKY v1.0.0 wird nach geltendem RFC-0100, RFC-0102 und RFC-0300 mit dem secp256k1-Cold-Key als Eigentümer veröffentlicht (`version_number: 1`, `previous_version: null`).
+  - **Stufe 2:** Nach T-01 und der Finalisierung von RFC-0301 folgt ein eigener ADR, der RFC-0300 um den Verweis auf das Register erweitert. Danach zieht HUSKY per `UPDATE_OBJECT` um (`version_number: 2`).
 - **O-2:** Typ `authority_root` in RFC-0100 §17 aufnehmen?
 - **O-3:** WebAuthn mit `clientDataJSON` (wie vorgegeben) oder direkter CTAP2-Weg (kleiner)?
 - **O-4:** Werte `w_guard` und `w_emergency`; dürfen sie nur mit `epoch + 1` geändert werden?
 - **O-5:** Variante A, B oder beide für die Notfall-Instanz?
 - **O-6:** Wie lange bleibt ein alter eID-Anker nutzbar?
-- **O-7:** Fall E-3: Soll die Notfall-Frist **nicht** bei jedem Puls nachrücken, damit ein gestohlener Signierer sie nicht ewig hinausschieben kann? Dann bräuchte es eine andere Sicherung gegen die Notfall-Instanz.
-- **O-8:** Quoren für `ROTATE_GUARDIAN` und `ROTATE_SIGNER` sind Vorschläge und noch nicht bestätigt.
+- **O-7 (Beschluss):** 2-von-3 und Override 3-von-3 bleiben. Signierer gestohlen und zugleich ein Wächter verloren ist die akzeptierte Grenze. `HEARTBEAT` verschiebt nur Fristen; eine laufende `INITIATE_RECOVERY` blockiert `HEARTBEAT`, solange kein Veto eingelegt wurde.
+  - Zu bestätigen: ein Veto je Epoche (§6).
+  - Zu bestätigen: ob `PUBLISH_RELEASE` während einer Recovery die Fristen schiebt.
+- **O-8 (Beschluss):** `ROTATE_GUARDIAN` und `ROTATE_SIGNER` brauchen `active_signer` + mindestens 1 Wächter + Besitznachweis des neuen Schlüssels.
+- **O-9:** Umgestaltung nach §13a (eine Methode, höchstens 3 Prüfstellen, `OP_CODESEPARATOR`, kleinere Arithmetik) vor T-03.
 
 ## 15. Quellen
 
