@@ -293,6 +293,9 @@ Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/READM
    - `OP_CODESEPARATOR`, damit das Preimage nicht den ganzen Code trägt;
    - eine kleinere Arithmetik (projektive Koordinaten), noch nicht gemessen.
    - Zerlegung (`node parts.js`): Eine Prüfung besteht aus rund 768 ausgerollten Punktoperationen zu je rund 2 KB. Davon entfallen 1 825 Byte auf die modulare Inverse. `u1·G` kostet 1 171 788 Byte, `u2·Q` 1 072 523 Byte. Ansätze ohne Inverse je Schritt zielen also auf rund 85 % des Codes.
+   - **Ansatz 1 gemessen** (`node o9.js`): Jacobi-Koordinaten, gemeinsame Schleife für `u1·G + u2·Q` (Shamir-Trick), Schlussvergleich `r · Z² ≡ X (mod p)` ohne Inverse. Ergebnis: **158 167 Byte** statt 2 248 910 Byte (Faktor rund 14), 0,6 s statt 7–9 s im @bsv/sdk-Interpreter, 11/11 Prüfungen auf Script-Ebene.
+   - Folge: 3 Prüfstellen ≈ 0,47 MB Code, mit OP_PUSH_TX rund 1 MB je Übergang. Gebühr bei 1 sat/kB rund 1 000 sat, bei 500 sat/kB rund 0,005 BSV.
+   - Offen vor T-03: Ausnahmefälle der gemischten Addition und `Q = ±G` sind in der Messvariante nicht behandelt **[unsicher]**.
 4. **SV Node:** Die Standardgrenze `maxscriptsizepolicy` des SV Node ist hier nicht geprüft (die lokale Quelle ist von 2018, vor Genesis) **[unsicher]**. Vor Verankerung messen (P3-A).
 5. **Gebühr:** Beim Beispielwert 1 sat/kB (ADR-0001) kosten 13,5 MB rund 13 500 sat je Übergang. Beim Code-Standard von Teranode, 500 sat/kB, wären es rund 0,07 BSV (`settings/settings.go:126` laut RFC-0300 §13).
 
