@@ -289,7 +289,7 @@ Hinweis von ChatGPT, von Michael Z. weitergegeben. Die Angaben sind von Claude a
 - **F-01:** Welche Hardware soll `hardware_sig` liefern, und erzeugt sie bitgleiche Signaturen über Sitzungen hinweg? Falls nein: Ist Twist als Ableitung überhaupt gemeint, oder nur als Entsperrung?
 - **F-02:** Wie soll ein Recovery-Key dieselbe Wallet öffnen, wenn PRF credentialgebunden ist?
 - **F-03:** Ist der Web-PRF-Pfad oder Twist die gemeinte SESAM-Ableitung?
-- **F-04:** Welche Rolle soll der Personalausweis haben: Identität bei einer Transaktion, einmalige Bindung an einen Schlüssel, pseudonyme Master-Identität über die RestrictedID (§8a), oder keine?
+- **F-04:** Welche Rolle soll der Personalausweis haben: Identität bei einer Transaktion, einmalige Bindung an einen Schlüssel, pseudonyme Master-Identität über die RestrictedID (§8a), oder keine? **Im Grundsatz beantwortet:** „Der Personalausweis soll die Identität besiegeln“ ([ADR-0014](../decisions/0014-personalausweis-besiegelt-identitaet.md)); Umzug bei neuem Ausweis auch mit anderem Schlüssel muss möglich sein; die technische Form ist offen.
 - **F-05:** Soll die SESAM-Anbindung an RFC-0300 Eigentümer oder `RA` stellen? Mit welcher Kurve?
 - **F-06:** Ist S-02 (CORS) tatsächlich ausnutzbar? Das ist mit einem lokalen Test zu klären, nicht mit dieser Studie.
 - **F-07:** Wie wird eine RestrictedID-Bindung beim neuen Ausweis fortgeführt? Wer stellt das Berechtigungszertifikat, und welcher eID-Server oder eID-Dienst wird gebraucht?

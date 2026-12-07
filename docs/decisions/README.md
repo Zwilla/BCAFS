@@ -19,3 +19,4 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0011](0011-bca-optional.md) | BCA ist für BCAFS nicht tragend, sondern optional | 5. Dezember 2026 |
 | [0012](0012-p2b-ausloeser.md) | P2-B (Mehrfachsignatur im Script) ist freigegeben, sobald ein Auslöser gilt | 5. Dezember 2026 |
 | [0013](0013-erst-rfcs-dann-implementierung.md) | Erst die RFCs fertigstellen, dann implementieren | 4. Dezember 2026 |
+| [0014](0014-personalausweis-besiegelt-identitaet.md) | Der Personalausweis besiegelt die Identität; Umzug bei neuem Ausweis auch mit anderem Schlüssel | 7. Dezember 2026 |
