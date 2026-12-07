@@ -6,7 +6,7 @@
 
 | Messung | Locking-Script | Unlocking-Script | Transaktion zum Ausgeben (1 Eingang, 1 P2PKH-Ausgang, ohne OP_PUSH_TX) |
 |---|---|---|---|
-| T-01: eine P-256-ECDSA-Prüfung über `SHA-256(M)` | **2 248 910 Byte** | 109–110 Byte (schwankt mit dem zufälligen ECDSA-Nonce) | ~195 Byte |
+| T-01: eine P-256-ECDSA-Prüfung über `SHA-256(M)` | **2 248 910 Byte** | 109–111 Byte (schwankt mit dem zufälligen ECDSA-Nonce) | ~194–196 Byte |
 | T-02: WebAuthn-Vorlage (RFC-0301 §8) + P-256 | **2 250 658 Byte** | 138–139 Byte | ~224 Byte |
 | zwei P-256-Prüfungen in einer Methode | **4 480 264 Byte** | – | – |
 
@@ -15,7 +15,22 @@
 - **11/11 Prüfungen wie erwartet:**
   - gültig in beiden Interpretern (sCrypt und `@bsv/sdk`),
   - abgelehnt: fremde Nachricht, fremder Schlüssel, nur UP ohne UV, andere Challenge, falscher `rpIdHash`, anderer `origin` (Script-Ebene).
-- **Grund der Größe:** `SECP256R1.verifySig` aus `scrypt-ts-lib` 0.1.28 rollt alle Schleifen aus (Skalarmultiplikation mit 256 Schritten, modulare Inverse). Kleinere Varianten, etwa projektive Koordinaten ohne Inverse je Schritt, sind nicht gemessen.
+- **Grund der Größe:** Bitcoin Script hat keine Schleifen. `SECP256R1.verifySig` aus `scrypt-ts-lib` 0.1.28 rollt deshalb jede Punktoperation einzeln aus. Zerlegung siehe unten.
+
+## Zerlegung (O-9, `node parts.js`)
+
+| Baustein | Locking-Script |
+|---|---|
+| eine modulare Inverse mod p | 1 825 Byte |
+| eine Punktaddition (affin, darin 1 Inverse) | 2 155 Byte |
+| eine Punktverdopplung (affin, darin 1 Inverse) | 2 002 Byte |
+| `u1·G`: 256 bedingte Additionen mit fester Tabelle | 1 171 788 Byte |
+| `u2·Q`: 256 Verdopplungen + 256 bedingte Additionen | 1 072 523 Byte |
+
+- `u2·Q` passt genau zur Rechnung 256 × (2 155 + 2 002) = 1 064 192 Byte.
+- `u1·G` + `u2·Q` = 2 244 311 Byte. Der Rest bis 2 248 910 Byte (4 599 Byte) ist eine Inverse mod n, die letzte Addition und die Bereichsprüfungen.
+- Rund 85 % jeder Punktoperation ist die Inverse (1 825 von 2 002 bzw. 2 155 Byte).
+- Warum `u1·G` trotz nur 256 Additionen größer ist als `u2·Q`, ist nicht geklärt [unsicher].
 
 ## Bedeutung für RFC-0301
 
@@ -33,7 +48,10 @@ npx tsc -p tsconfig.json
 node measure.js      # T-01, T-02: Größen und 11 Prüfungen
 node twice.js        # zwei Prüfungen in einer Methode
 node timing.js       # Laufzeit im @bsv/sdk-Interpreter
+node parts.js        # Zerlegung in Bausteine (O-9)
 ```
+
+Wer nur einen Teil kompiliert (`--include "src/parts/*.ts"`), überschreibt `scrypt.index.json`. Danach findet `measure.js` die übrigen Contracts nicht mehr. Dann einmal alles kompilieren.
 
 `HTTP_PROXY=$HTTPS_PROXY` ist nur in Umgebungen mit Proxy nötig: `get-proxy-settings` bricht sonst ab, wenn nur `HTTPS_PROXY` gesetzt ist.
 
