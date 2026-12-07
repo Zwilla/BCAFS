@@ -32,6 +32,25 @@
 - Rund 85 % jeder Punktoperation ist die Inverse (1 825 von 2 002 bzw. 2 155 Byte).
 - Warum `u1·G` trotz nur 256 Additionen größer ist als `u2·Q`, ist nicht geklärt [unsicher].
 
+## O-9, Ansatz 1: Jacobi-Koordinaten und Shamir-Trick (`node o9.js`)
+
+`src/o9/p256Jacobian.ts` prüft dieselbe Signatur ohne Inverse je Schritt:
+
+- Jacobi-Koordinaten für a = −3, Formeln `dbl-2001-b` und `madd-2007-bl` aus der Explicit-Formulas Database (D. J. Bernstein, T. Lange);
+- `u1·G + u2·Q` in einer gemeinsamen Schleife (Shamir-Trick): 256 Verdopplungen und 256 Additionen;
+- Schlussvergleich ohne Inverse: `r · Z² ≡ X (mod p)`, ebenso für `r + n`.
+
+| Variante | Locking-Script | Laufzeit (@bsv/sdk) |
+|---|---|---|
+| `scrypt-ts-lib` affin (T-01) | 2 248 910 Byte | 7–9 s |
+| Jacobi + Shamir, Bits in Arrays (erste Fassung) | 1 717 795 Byte | 2,7 s |
+| **Jacobi + Shamir, Bits per Maske** | **158 167 Byte** | **0,5–0,6 s** |
+
+- Faktor rund 14 kleiner. Unlocking unverändert 109–111 Byte.
+- Die erste Fassung legte die Bits in zwei Arrays mit 256 Einträgen auf den Stack. Dadurch brauchte fast jeder Variablenzugriff ein tiefes `OP_ROLL`: 409 596 davon, rund 1,6 MB.
+- 11/11 Prüfungen auf Script-Ebene (@bsv/sdk), mit selbst gebautem Unlocking-Script: gültige Signaturen (5 Nachrichten), High-S angenommen wie T-01, abgelehnt bei geänderter Nachricht, fremdem Schlüssel, `s + 1` und `r = 0`.
+- **Grenze [unsicher, vor T-03 klären]:** Die Ausnahmefälle der gemischten Addition (Zwischenwert gleich ±addierter Punkt) und `Q = ±G` behandelt die Messvariante nicht. Eine produktive Fassung muss sie abfangen oder ihre Unerreichbarkeit begründen.
+
 ## Bedeutung für RFC-0301
 
 Siehe [RFC-0301 §13a](../../RFC/RFC-0301-Authority-Recovery-Register.md).
@@ -49,6 +68,7 @@ node measure.js      # T-01, T-02: Größen und 11 Prüfungen
 node twice.js        # zwei Prüfungen in einer Methode
 node timing.js       # Laufzeit im @bsv/sdk-Interpreter
 node parts.js        # Zerlegung in Bausteine (O-9)
+node o9.js           # O-9 Ansatz 1: Jacobi + Shamir
 ```
 
 Wer nur einen Teil kompiliert (`--include "src/parts/*.ts"`), überschreibt `scrypt.index.json`. Danach findet `measure.js` die übrigen Contracts nicht mehr. Dann einmal alles kompilieren.
