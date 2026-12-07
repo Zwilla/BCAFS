@@ -1,0 +1,4 @@
+artifacts/
+dist/
+scrypt.index.json
+tsconfig-scryptTS.json

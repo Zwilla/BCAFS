@@ -1,0 +1,17 @@
+{
+  "name": "bcafs-p256-messung",
+  "private": true,
+  "description": "RFC-0301 T-01/T-02: Größe einer P-256-ECDSA-Prüfung (plus WebAuthn-Vorlage) in sCrypt, nur Interpreter",
+  "scripts": {
+    "compile": "scrypt-cli compile"
+  },
+  "dependencies": {
+    "scrypt-ts": "1.4.5",
+    "scrypt-ts-lib": "0.1.28"
+  },
+  "devDependencies": {
+    "scrypt-cli": "0.2.1",
+    "ts-patch": "3.0.1",
+    "typescript": "5.4.5"
+  }
+}
