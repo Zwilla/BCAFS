@@ -44,3 +44,7 @@ Ergänzung, gleiche Sitzung: „Und falls der Personalausweis erneuert werden mu
 
 - Nachricht von Michael Z. (Zwilla) in dieser Sitzung, 7. Dezember 2026
 - [docs/vergleich/SESAM-HUSKY-BCAFS-Sicherheitsanalyse.md](../vergleich/SESAM-HUSKY-BCAFS-Sicherheitsanalyse.md), §8a und §11
+
+## Nachtrag (7. Dezember 2026)
+
+Die technische Form kommt nicht in RFC-0301 v1. Sie folgt später nach Variante B, dem Attest eines eID-Dienstes, siehe [ADR-0017](0017-eid-nicht-in-v1.md).

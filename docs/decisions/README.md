@@ -22,3 +22,4 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0014](0014-personalausweis-besiegelt-identitaet.md) | Der Personalausweis besiegelt die Identität; Umzug bei neuem Ausweis auch mit anderem Schlüssel | 7. Dezember 2026 |
 | [0015](0015-rfc-0301-architektur.md) | Architektur des Authority & Recovery Register (RFC-0301) | 7. Dezember 2026 |
 | [0016](0016-rfc-0301-o1-o7-o8.md) | RFC-0301: Grenze bei Diebstahl, Rotation, HUSKY v1.0.0 zweistufig | 7. Dezember 2026 |
+| [0017](0017-eid-nicht-in-v1.md) | Das eID-Gate ist nicht Teil von RFC-0301 v1; später nach Variante B | 7. Dezember 2026 |
