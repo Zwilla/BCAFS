@@ -276,7 +276,7 @@ Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/READM
 
 | | Locking-Script | Unlocking-Script |
 |---|---|---|
-| T-01: eine P-256-Prüfung | 2 248 910 Byte | 109–110 Byte |
+| T-01: eine P-256-Prüfung | 2 248 910 Byte | 109–111 Byte |
 | T-02: WebAuthn-Vorlage + P-256 | 2 250 658 Byte | 138–139 Byte |
 | zwei P-256-Prüfungen | 4 480 264 Byte | – |
 
@@ -290,6 +290,7 @@ Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/READM
    - eine einzige öffentliche Methode mit höchstens 3 P-256-Prüfstellen, rund 6,7 MB;
    - `OP_CODESEPARATOR`, damit das Preimage nicht den ganzen Code trägt;
    - eine kleinere Arithmetik (projektive Koordinaten), noch nicht gemessen.
+   - Zerlegung (`node parts.js`): Eine Prüfung besteht aus rund 768 ausgerollten Punktoperationen zu je rund 2 KB. Davon entfallen 1 825 Byte auf die modulare Inverse. `u1·G` kostet 1 171 788 Byte, `u2·Q` 1 072 523 Byte. Ansätze ohne Inverse je Schritt zielen also auf rund 85 % des Codes.
 4. **SV Node:** Die Standardgrenze `maxscriptsizepolicy` des SV Node ist hier nicht geprüft (die lokale Quelle ist von 2018, vor Genesis) **[unsicher]**. Vor Verankerung messen (P3-A).
 5. **Gebühr:** Beim Beispielwert 1 sat/kB (ADR-0001) kosten 13,5 MB rund 13 500 sat je Übergang. Beim Code-Standard von Teranode, 500 sat/kB, wären es rund 0,07 BSV (`settings/settings.go:126` laut RFC-0300 §13).
 
