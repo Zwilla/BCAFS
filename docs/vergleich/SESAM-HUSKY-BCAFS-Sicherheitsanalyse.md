@@ -13,7 +13,7 @@
 |---|---|---|
 | Zwilla/BCAFS | `main` | `4c433a5ded1ec1898e804fc5097c7ff10fbdc1ea` |
 | Zwilla/Bip39Recovery (SESAM) | Standard-Branch | `3ceed08f2e7e7a0eb6be44e9bf789c9ed3aa07e7` (letzte Änderung an `src/aa_sesam` und den Web-Dateien: `7fc6a59eb063ca0ca1770ec9c77ff44e34ff8842`) |
-| Zwilla/HUSKY | `lab/husky-p256` | `27f2454556f12883b7430a53d1b32ca08955a2b9` |
+| Zwilla/HUSKY | `lab/husky-p256` | `27f2454556f12883b7430a53d1b32ca08955a2b9`; eID-Dateien zusätzlich in `7ff92f0cf6b434ad0e53c15946801817b4832f57` geprüft (§8a) |
 
 - **Nur gelesen.** Kein Code aus Bip39Recovery oder HUSKY wurde ausgeführt, nichts dort geändert.
 - **Pfadangaben:** Pfade ohne Präfix liegen in Bip39Recovery. `HUSKY:` steht für `lab/husky-p256/` im Branch oben.
@@ -43,6 +43,7 @@
    - HUSKY: P-256, DER, SHA-256 über die Nachricht.
    - Eine HUSKY-Signatur kann heute keine BCAFS-Seite unterschreiben und kein BSV-Script mit `OP_CHECKSIG` erfüllen (§7).
 6. **Mehrere BCAFS-Dokumente setzen SESAM-Funktionen voraus, die es nicht gibt** (§9: W-01 bis W-04).
+7. **Die eID-Arbeit reicht weiter als das C-Modul** (§8a): AusweisApp-Anbindung und Oberfläche in HUSKY, ein Hardwaretest bis zur APDU-Ebene am 24.10.2025, das Konzept RestrictedID als Pseudonym. Eine erfolgreiche Identifizierung ist nicht nachgewiesen. Der HUSKY-Identitätsdienst arbeitet mit Mock-Daten.
 
 ---
 
@@ -188,6 +189,8 @@ Schlüssel = BIP-44 m/44'/coin'/0'/0/0                         aa_multicoin.c:14
 | Wer | wofür | Beleg |
 |---|---|---|
 | Governikus AusweisApp2 | eID (geplant) | `aa_sesam_eidas_npa.c:35–41`, `:132–159` |
+| Governikus AusweisApp (lokal, Port 24727) | eID-Client der HUSKY-Weboberfläche | `W:services/auth/EIDService.ts:78`, `:90` (§8a) |
+| Vergabestelle für Berechtigungszertifikate und eID-Server | Voraussetzung für RestrictedID **[unsicher]** | §8a |
 | D-Trust (QTSP) | QES und Zeitstempel (geplant) | `:115`, `:262` |
 | TAAL ARC | Broadcast (geplant) | `:745–748` |
 | Plattform-Passkey-Anbieter oder FIDO-Token | PRF-Geheimnis | `web/webauthn_prf.js` |
@@ -208,6 +211,41 @@ Schlüssel = BIP-44 m/44'/coin'/0'/0/0                         aa_multicoin.c:14
 | BCAFS-Eigentum an Buch und Objekt | ja, über `RECOVERY` durch `RA` nach `R`, mit **neuem** Eigentümerschlüssel ([RFC-0300.md:160](../../RFC/RFC-0300.md)) |
 | BCAFS-Datenschlüssel (DEK) | über `REDELIVERY` oder eigenes Backup ([RFC-0404.md:119–150](../../RFC/RFC-0404.md)) |
 
+### 8a. Nachtrag: eID-Altbestand außerhalb des SESAM-C-Moduls
+
+Hinweis von ChatGPT, von Michael Z. weitergegeben. Die Angaben sind von Claude am Code nachgeprüft. Die eID-Arbeit ist umfangreicher als das C-Modul.
+
+**HUSKY**, Commit `7ff92f0cf6b434ad0e53c15946801817b4832f57`; dieselben Dateien liegen am Tip `27f2454`. Sie existieren seit `ad9342b` (7. November 2025). Präfix `W:` = `scratchpad/WebServer/myicecoldwallet/web/src/`.
+
+| Datei | Zeilen | Befund |
+|---|---|---|
+| `W:services/auth/EIDService.ts` | 381 | WebSocket an `ws://localhost:24727/eID-Client` (`:78`, `:90`); `getRestrictedID()` (`:256–261`); Pseudonym aus RestrictedID per WASM (`:293–295`); `tcTokenURL` ist ein Platzhalter (`:214`) |
+| `W:services/identity/EIDService.ts` | 422 | **simulierte Personendaten**, Status `verified` (`:268–294`); Identitäts- und KYC-Daten **unverschlüsselt** in `localStorage`, obwohl der Kommentar „encrypted!“ sagt (`:336–338`, `:359`); `signData()` ist nur SHA-256, **keine Signatur** (`:388–395`) |
+| `W:components/auth/EIDSetupDialog.tsx` | 331 | Die PIN wird nur auf Länge 6 geprüft und im Ablauf nicht weitergegeben (`:77–100`) |
+| `W:types/eID.ts` | 226 | Typen, `restrictedId` |
+
+**Bip39Recovery**, `docs/micw_the-zeroknowledge_vault/`:
+
+- **Hardwaretest vom 24.10.2025** (`eid/FAILURE_ANALYSIS.md:3–45`), Mac mit Pixel 10 Pro XL als NFC-Lesegerät.
+  - Erfolgreich: UDP-Erkennung, WebSocket, TLS 1.2.
+  - Danach liefert `IFDTransmit` wiederholt `6982` („Security status not satisfied“).
+  - Keine PIN-Verifikation, keine Daten gelesen. Die Ursache ist dort nur vermutet (`:58–105`).
+- **Konzept RestrictedID als Pseudonym** (`governments/countries/micw_governments_countries_germany_eid-integration.md:88–105`).
+  - On-Chain-Bindung mit `eid_binding_hash = sha256(RestrictedID:Salt)` **und** dem Salt im selben OP_RETURN (`:210–222`).
+  - Das Feld `wallet_pubkey` enthält dort eine Adresse (`bc1q…`).
+- **Integrationsleitfaden AusweisApp2** (`implementation/api-server/MICW_API_AUSWEISAPP2-INTEGRATION.md`): Web-Flow „✅ Implementiert“ (`:7`). Einen TC-Token-Server habe ich im Code nicht gefunden (kein Treffer in `src/` und `web/`).
+- **API ohne Umsetzung:** Sieben eIDAS-Endpunkte sind deklariert (`src/aa_api/aa_api_09_sesam.h:158–286`); `src/` enthält keine Definition.
+
+**Bewertung:**
+- Verbindung zur AusweisApp und Oberfläche sind gebaut. Der Hardwaretest kam bis zur APDU-Ebene.
+- Eine erfolgreiche Identifizierung mit eigener Software ist **nicht nachgewiesen**.
+- QES ist nicht implementiert.
+- Der Identitätsdienst in HUSKY ist ein Mock und darf so nicht übernommen werden (S-11).
+
+**Zur RestrictedID [unsicher, nach BSI TR-03110 zu prüfen]:**
+- Sie wird je Diensteanbieter-Sektor auf der Karte berechnet und setzt ein Berechtigungszertifikat voraus. In den beiden Konzeptdokumenten fand ich kein Berechtigungszertifikat.
+- Mit einem neuen Ausweis ändert sie sich vermutlich. Sie taugt deshalb weder als dauerhafte Identität noch als Geheimnis (F-07).
+
 ---
 
 ## 9. Widersprüche
@@ -223,6 +261,7 @@ Schlüssel = BIP-44 m/44'/coin'/0'/0/0                         aa_multicoin.c:14
 | W-07 | `docs/SESAM_OWNERSHIP_TRANSFER.md:397` | `scripts/transfer.py` „DONE“ | Datei existiert nicht |
 | W-08 | `web/webauthn_prf.js:198`, `aa_api_09_sesam.c:19–31` | AAGUID als „Hardware Key Serial“, Lookup-Schlüssel aus AAGUID und Adresse | Die AAGUID ist für alle Geräte eines Modells gleich |
 | W-09 | `HUSKY:RecoveryPolicy.java` gegen [Lease-Template-RFC-0405.md:188](../../RFC/Lease-Template-RFC-0405.md) | 2-von-3: StrongBox, Titan, Titan | Lease-Template empfiehlt 2-von-3: Eigentümer, Erbe, Notar. Andere Rollen, andere Kurve; als `RA` im Script heute nicht nutzbar |
+| W-10 | `MICW_API_AUSWEISAPP2-INTEGRATION.md:7`; `W:services/identity/EIDService.ts:336` | Web-Flow „✅ Implementiert“; KYC-Daten „encrypted!“ | Kein TC-Token-Server im Code gefunden; Speicherung unverschlüsselt (§8a) |
 
 ---
 
@@ -240,6 +279,8 @@ Schlüssel = BIP-44 m/44'/coin'/0'/0/0                         aa_multicoin.c:14
 | S-08 | HUSKY: neue Fingerabdruck-Registrierung macht den einzigen Schlüssel ungültig | `MainActivity.java:91` | Verlustpfad, so gewollt |
 | S-09 | Ownership-Transfer-Konzept: kein Replay-Schutz, nicht umsetzbare „automatische Migration“, Beispiel mit öffentlicher Mnemonic | §6 | hoch, falls umgesetzt |
 | S-10 | `rand()` für Credential-ID, Schlüssel und Signatur in Mocks | `aa_sesam_wallet.c:385`, `:391`, `:495` | nur Mock, gefährlich bei Auslieferung |
+| S-11 | HUSKY-Identitätsdienst: Mock-Daten mit Status `verified`, KYC-Daten unverschlüsselt in `localStorage`, „Signatur“ ist nur ein Hash | §8a | hoch, falls übernommen |
+| S-12 | On-Chain-Bindung mit `sha256(RestrictedID:Salt)` und öffentlichem Salt: Der Diensteanbieter kennt die RestrictedID und kann Adresse und Person verknüpfen | §8a | hoch, falls umgesetzt |
 
 ---
 
@@ -248,9 +289,11 @@ Schlüssel = BIP-44 m/44'/coin'/0'/0/0                         aa_multicoin.c:14
 - **F-01:** Welche Hardware soll `hardware_sig` liefern, und erzeugt sie bitgleiche Signaturen über Sitzungen hinweg? Falls nein: Ist Twist als Ableitung überhaupt gemeint, oder nur als Entsperrung?
 - **F-02:** Wie soll ein Recovery-Key dieselbe Wallet öffnen, wenn PRF credentialgebunden ist?
 - **F-03:** Ist der Web-PRF-Pfad oder Twist die gemeinte SESAM-Ableitung?
-- **F-04:** Welche Rolle soll der Personalausweis haben: Identität bei einer Transaktion, einmalige Bindung an einen Schlüssel, oder keine?
+- **F-04:** Welche Rolle soll der Personalausweis haben: Identität bei einer Transaktion, einmalige Bindung an einen Schlüssel, pseudonyme Master-Identität über die RestrictedID (§8a), oder keine?
 - **F-05:** Soll die SESAM-Anbindung an RFC-0300 Eigentümer oder `RA` stellen? Mit welcher Kurve?
 - **F-06:** Ist S-02 (CORS) tatsächlich ausnutzbar? Das ist mit einem lokalen Test zu klären, nicht mit dieser Studie.
+- **F-07:** Wie wird eine RestrictedID-Bindung beim neuen Ausweis fortgeführt? Wer stellt das Berechtigungszertifikat, und welcher eID-Server oder eID-Dienst wird gebraucht?
+- **F-08:** Woran lag `6982` im Test vom 24.10.2025? Die Fehleranalyse nennt nur Vermutungen.
 
 ---
 
