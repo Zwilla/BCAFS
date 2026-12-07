@@ -1,10 +1,10 @@
 # RFC-0301: Authority & Recovery Register
 
-- **Status:** DRAFT (v0.2: Beschlüsse O-1, O-7, O-8 und Messung T-01/T-02, 7. Dezember 2026), **nicht normativ**, bis die Messungen aus §13 bestanden sind ([ADR-0013](../docs/decisions/0013-erst-rfcs-dann-implementierung.md), [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md))
+- **Status:** DRAFT (v0.3: eID-Gate nicht in v1, ADR-0017; v0.2: Beschlüsse O-1, O-7, O-8 und Messung T-01/T-02; 7. Dezember 2026), **nicht normativ**, bis die Messungen aus §13 bestanden sind ([ADR-0013](../docs/decisions/0013-erst-rfcs-dann-implementierung.md), [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md))
 - **Kategorie:** Standards Track (Erweiterung)
 - **Datum:** 7. Dezember 2026
 - **Voraussetzungen:** RFC-0100 (Manifest), RFC-0101 (Chunk), RFC-0102 (Content Addressing), RFC-0300 (History Book)
-- **Beschlüsse:** [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md), [ADR-0016](../docs/decisions/0016-rfc-0301-o1-o7-o8.md)
+- **Beschlüsse:** [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md), [ADR-0016](../docs/decisions/0016-rfc-0301-o1-o7-o8.md), [ADR-0017](../docs/decisions/0017-eid-nicht-in-v1.md)
 - **Bezug:** [ADR-0014](../docs/decisions/0014-personalausweis-besiegelt-identitaet.md) (Personalausweis), [Sicherheitsanalyse SESAM/HUSKY/BCAFS](../docs/vergleich/SESAM-HUSKY-BCAFS-Sicherheitsanalyse.md), HUSKY `lab/husky-p256` (`RecoveryPolicy.java`)
 - **Herkunft:** Architekturvorgaben von Michael Z. (Zwilla), 7. Dezember 2026. Die Vorgaben sind in einem Prompt formuliert, den er weitergegeben hat. Alles hier ist ihm zuzuschreiben. Umsetzung: Claude Code.
 
@@ -16,7 +16,7 @@ Wer darf BCAFS-Releases und die Android-Signier-App freigeben? Das hält ein **R
 
 - Ein **aktiver Signierer** (Handy, StrongBox) gibt frei.
 - **Drei Wächter** (zwei Titan-Keys, ein Cold-Key) können ihn ersetzen, wenn er verloren geht.
-- Geht **alles** verloren, übernimmt nach einer Frist eine **Notfall-Instanz**, deren Nutzung der Personalausweis freigibt.
+- Geht **alles** verloren, übernimmt nach einer Frist eine **Notfall-Instanz**. In v1 ist das ein selbst verwahrter Schlüssel. Die Freigabe durch den Personalausweis folgt in einer späteren Stufe (ADR-0017).
 
 Kein privater Schlüssel wird je wiederhergestellt. Ersetzt wird die **Autorität**, nicht der Schlüssel.
 
@@ -48,7 +48,7 @@ RFC-0300 bleibt unverändert: Es regelt Objekte, RFC-0301 die Autorität über R
 | `active_signer` | Pixel 10 Pro, StrongBox (Titan M2) **[unsicher: Chip-Bezeichnung]**, offline: Flugmodus, NFC, Bluetooth und WLAN aus; Biometrie oder PIN je Signatur | P-256, `SHA256withECDSA` über die Nachricht `M` (§7) | P-256-ECDSA im Script über `SHA-256(M)` |
 | `guardian[0]`, `guardian[1]` | Google Titan Security Key (WebAuthn/CTAP2) | P-256 über `authenticatorData ‖ SHA-256(clientDataJSON)` | P-256-ECDSA im Script plus WebAuthn-Prüfung (§8) |
 | `guardian[2]` | secp256k1-Cold-Key auf LUKS-verschlüsseltem USB-C-Stick | secp256k1, Transaktionssignatur | `OP_CHECKSIG` |
-| `emergency` | Notfall-Instanz, freigegeben durch den Personalausweis (§10) | Variante A oder B, §10 | §10 |
+| `emergency` | Notfall-Instanz. v1: selbst verwahrter Schlüssel **[Vorschlag, ADR-0017]**; spätere Stufe: Attest eines eID-Dienstes (§10) | v1: secp256k1 | v1: `OP_CHECKSIG` |
 | Gebührenzahler | Online-PC | secp256k1, eigener Eingang 1 | eigenes Script |
 
 Zwei Credentials auf **einem** Token sind keine zwei Wächter (`HUSKY:FILE-SIGNING-AND-RECOVERY.md`, Abschnitt Recovery).
@@ -77,8 +77,8 @@ Big-endian. Feste Längen, damit das Script ohne Parser auskommt.
 | `guardian_2` | 33 | secp256k1, komprimiert |
 | `rp_id_hash` | 32 | `SHA-256(rpId)` |
 | `origin_hash` | 32 | `SHA-256(origin)` aus `clientDataJSON` |
-| `emergency_ref` | 33 | Variante A: secp256k1-Schlüssel der Notfall-Instanz; Variante B: Schlüssel des eID-Dienstes (§10) |
-| `eid_commitment` | 32 | §10.2 |
+| `emergency_ref` | 33 | v1: secp256k1-Schlüssel der Notfall-Instanz; spätere Stufe: Schlüssel des eID-Dienstes (§10) |
+| `eid_commitment` | 32 | v1: 32 × `0x00`, reserviert **[Vorschlag, ADR-0017]**; spätere Stufe: §10.2 |
 | `r_guard` | 4 | absolute Höhe, ab der die Wächter-Recovery abschließen darf |
 | `r_emergency` | 4 | absolute Höhe, ab der die Notfall-Recovery abschließen darf |
 | `veto_used` | 1 | `0x00` oder `0x01`; Veto eines Wächters gegen die Notfall-Frist schon genutzt in dieser Epoche |
@@ -107,7 +107,7 @@ JCS nach RFC 8785, `manifest_hash` nach RFC-0100 §8, ObjectID `bcafs:manifest:<
     { "index": 2, "curve": "secp256k1", "pubkey": "02…", "kind": "cold" }
   ],
   "webauthn": { "rp_id": "<rpId>", "rp_id_hash": "<hex 64>", "origin": "<origin>", "origin_hash": "<hex 64>", "flags_required": 5 },
-  "eid_anchor": { "variant": "A | B", "emergency_ref": "<pubkey>", "eid_commitment": "<hex 64>", "service": "<Name des eID-Dienstes | null>" },
+  "eid_anchor": { "variant": "none (v1) | B", "emergency_ref": "<pubkey>", "eid_commitment": "<hex 64>", "service": "<Name des eID-Dienstes | null>" },
   "windows": { "w_guard": 1008, "w_emergency": 4320 },
   "private_ref": "bcafs:file:<content_hash> | null"
 }
@@ -128,7 +128,7 @@ JCS nach RFC 8785, `manifest_hash` nach RFC-0100 §8, ObjectID `bcafs:manifest:<
 |---|---|---|---|
 | `PUBLISH_RELEASE` | `active_signer` | `release_version` steigt streng; `R`-Regel (§9.1) | neues Release; Fristen nach vorn, **außer** während einer laufenden Recovery **[Vorschlag, zu bestätigen]** |
 | `HEARTBEAT` | `active_signer` | `R`-Regel; **nicht**, solange `pending_signer` gesetzt ist (Beschluss O-7) | **nur** `r_guard` und `r_emergency` nach vorn; kein Release, keine Rotation |
-| `UPDATE_EID_ANCHOR` | `active_signer` + 1 Wächter | ohne Wartezeit (ADR-0015, Punkt 2) | neuer `eid_commitment`, ggf. `emergency_ref`; `epoch + 1` |
+| `UPDATE_EID_ANCHOR` (**nicht in v1**, ADR-0017) | `active_signer` + 1 Wächter | ohne Wartezeit (ADR-0015, Punkt 2) | neuer `eid_commitment`, ggf. `emergency_ref`; `epoch + 1` |
 | `ROTATE_GUARDIAN` (Beschluss O-8) | `active_signer` + 1 **unveränderter** Wächter + Proof des neuen Wächters | genau ein Wächter wechselt | `epoch + 1` |
 | `ROTATE_SIGNER` (geplanter Gerätewechsel, Beschluss O-8) | `active_signer` + 1 Wächter + Proof des neuen Signierers | – | `epoch + 1` |
 | `INITIATE_RECOVERY` | 2 verschiedene Wächter | `pending_signer` war leer | setzt `pending_signer` |
@@ -204,6 +204,8 @@ Sollte später doch ein Merkle-Beweis nötig werden: Transaktionen mit genau 64 
 
 ## 10. Personalausweis (eID-Gate)
 
+> **Nicht Teil von v1** ([ADR-0017](../docs/decisions/0017-eid-nicht-in-v1.md)). Die spätere Stufe folgt Variante B. Dieser Abschnitt bleibt als Entwurf dafür stehen.
+
 ### 10.1 Rolle
 
 Nach ADR-0014 und ADR-0015 **besiegelt** der Ausweis die Identität. Er erzeugt keinen Schlüssel: `P_eid` entfällt. Der Ausweis wird nicht als Signierer im Script modelliert. Zur Wahl stehen:
@@ -240,7 +242,7 @@ Der **Salt wird nicht veröffentlicht.** Er liegt beim Nutzer, z. B. im verschl�
   - Mit 3 von 3 geht es sofort (`OVERRIDE_RECOVERY`).
   - **Bewusst akzeptierte Grenze (Beschluss O-7):** Sind zugleich der Signierer gestohlen und ein Wächter verloren, also 2 von 4 Instanzen kompromittiert oder weg, gilt das Modell nicht mehr. Mit der Veto-Lesart oben bleiben die zwei übrigen Wächter dennoch handlungsfähig.
 - **E-4 Zwei Wächter gestohlen:** Sie können `INITIATE_RECOVERY` starten. Abschließen können sie erst nach `r_guard`, und jeder Puls des Signierers bricht das ab.
-- **E-5 Totalverlust:** Nach `r_emergency` die Notfall-Instanz (§10).
+- **E-5 Totalverlust:** Nach `r_emergency` die Notfall-Instanz. In v1 ist das der selbst verwahrte Schlüssel `emergency_ref`, später das eID-Attest (§10, ADR-0017).
 - **E-6 Fristen und Höhe:** `L` kann nicht über die Spitze hinaus gesetzt werden, sonst wird die Transaktion nicht gemined. Ein Übergang mit `nLockTime` in der Zukunft bleibt liegen.
 - **E-7 Release-Daten:** `release_manifest` verankert nur den Hash. Das Manifest selbst muss abrufbar bleiben (RFC-0300 §13a gilt sinngemäß).
 
@@ -302,8 +304,8 @@ Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/READM
 - **O-2:** Typ `authority_root` in RFC-0100 §17 aufnehmen?
 - **O-3:** WebAuthn mit `clientDataJSON` (wie vorgegeben) oder direkter CTAP2-Weg (kleiner)?
 - **O-4:** Werte `w_guard` und `w_emergency`; dürfen sie nur mit `epoch + 1` geändert werden?
-- **O-5:** Variante A, B oder beide für die Notfall-Instanz?
-- **O-6:** Wie lange bleibt ein alter eID-Anker nutzbar?
+- **O-5 (Beschluss, ADR-0017):** v1 ohne eID. Die spätere Stufe folgt Variante B.
+- **O-6:** Wie lange bleibt ein alter eID-Anker nutzbar? Verschoben in die spätere Stufe (ADR-0017).
 - **O-7 (Beschluss):** 2-von-3 und Override 3-von-3 bleiben. Signierer gestohlen und zugleich ein Wächter verloren ist die akzeptierte Grenze. `HEARTBEAT` verschiebt nur Fristen; eine laufende `INITIATE_RECOVERY` blockiert `HEARTBEAT`, solange kein Veto eingelegt wurde.
   - Zu bestätigen: ein Veto je Epoche (§6).
   - Zu bestätigen: ob `PUBLISH_RELEASE` während einer Recovery die Fristen schiebt.
