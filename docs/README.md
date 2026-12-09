@@ -30,4 +30,5 @@ in eigenständige Schichten.
 - Datenflüsse
 - Zustandsmodelle
 - [Entwicklungsrechner unter Linux](Entwicklungsrechner-Linux.md) – Einrichtung für die Arbeit an BCAFS
+- [Arbeitsauftrag Europäische Behördenintegration](behoerdenintegration/Arbeitsauftrag-Europaeische-Behoerdenintegration.md) – Recherche zu EU- und Landesbehörden, Pilot Hessen (nicht normativ)
 - [Beschlüsse (ADRs)](decisions/README.md) – alle Beschlüsse des Maintainers mit Wortlaut und Fundstelle
