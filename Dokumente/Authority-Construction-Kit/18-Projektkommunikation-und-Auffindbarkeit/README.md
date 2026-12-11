@@ -18,7 +18,7 @@ BCAFS soll als eigenständiger Fachbegriff für ein offenes Protokoll zur Verwal
 - [Entwurf der öffentlichen Startseite](01-Startseite-und-Strukturierte-Daten.md)
 - [Indexierung und Qualitätsprüfung](02-Indexierungsplan.md)
 
-Google garantiert weder Indexierung noch besondere Suchdarstellung oder eine dauerhafte Trennung ähnlich geschriebener Begriffe. Strukturierte Daten sollen den sichtbaren Seiteninhalt korrekt beschreiben. Dieses Kapitel setzt keine Pages-Konfiguration, Domain, Search Console, externen Posts oder Repository-Metadaten um.
+Google garantiert weder Indexierung noch besondere Suchdarstellung oder eine dauerhafte Trennung ähnlich geschriebener Begriffe. Strukturierte Daten sollen den sichtbaren Seiteninhalt korrekt beschreiben. Die statischen Seiten wurden am 11.12.2026 unter `main:/docs` angelegt. Die Aktivierung in den Repository-Einstellungen, Search Console, Domain und Repository-Topics sind noch offen.
 
 ## Quellen
 
@@ -28,3 +28,7 @@ Google garantiert weder Indexierung noch besondere Suchdarstellung oder eine dau
 - [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages)
 
 [Gesamtdokument](../README.md).
+
+## Umsetzung GitHub Pages – 11.12.2026
+
+Vier statische Seiten (Deutsch: Übersicht, Protokoll, Vision; Englisch: Übersicht) mit einheitlichem Design, JSON-LD, Canonical-URLs, Sprachalternativen und Sitemap wurden auf `main` angelegt. [HTML-Quellen](../../../docs/index.html). Die vorgesehene URL ist https://zwilla.github.io/BCAFS/. Die Veröffentlichung konnte noch nicht bestätigt werden. [Aktivierung und Prüfung](03-GitHub-Pages-Aktivierung.md).
