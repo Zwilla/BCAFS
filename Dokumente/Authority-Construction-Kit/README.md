@@ -1,4 +1,4 @@
-# BCAFS Authority Construction Kit (ACK)
+# BCAFS (Blockchain Canonical Addressed File System) – Authority Construction Kit (ACK)
 ## Gesamtdokument – Kernidee, Feststellungen und Arbeitsstruktur
 
 **Stand:** 11. Dezember 2026 · **Version:** 0.2 · **Status:** nicht normatives Arbeitsdokument  
@@ -116,6 +116,7 @@ Einmal entwickeln, europaweit integrieren. Nach der Referenz Hessen: Profile all
 | [15-Kuenstliche-Intelligenz-und-Kooperation](15-Kuenstliche-Intelligenz-und-Kooperation/README.md) | Verträge, Vergütung, Beiträge und Mandate |
 | [16-Autonome-Wirtschaftsteilnehmer](16-Autonome-Wirtschaftsteilnehmer/README.md) | Energie, Operationsmaschine, menschliche Akzeptanz |
 | [17-Querschnitt-und-Pruefprogramm](17-Querschnitt-und-Pruefprogramm/README.md) | Privatsphäre, Szenarien und Vertiefungsplan |
+| [18-Projektkommunikation-und-Auffindbarkeit](18-Projektkommunikation-und-Auffindbarkeit/README.md) | Fachbegriff, Startseitenentwurf, strukturierte Daten und Indexierungsplan |
 
 ## 9. Offene Kernfragen
 
@@ -130,3 +131,5 @@ Offizielle Einstiegslinks aus der Vorgängerunterhaltung: [HBDI Verschlüsselung
 
 - 0.1 (10.12.2026): Hessen-Baseline, ursprüngliche zehn Hauptordner.
 - 0.2 (11.12.2026): Leitbild, zwölf zusammengefasste Kernideen, vertiefte Kapitel 00 und 09 sowie acht neue Hauptordner 10–17. Keine Änderung der normativen Projektstruktur. JAR und PoHA sind redaktionelle Arbeitsbegriffe.
+
+- Ergänzung 0.2 (11.12.2026): Kapitel 18 zur öffentlichen Projektkommunikation und Auffindbarkeit mit Startseiten-/JSON-LD-Entwurf; keine Website oder Suchmaschinenregistrierung aktiviert.
