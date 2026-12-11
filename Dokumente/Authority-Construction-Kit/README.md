@@ -1,9 +1,33 @@
 # BCAFS Authority Construction Kit (ACK)
 ## Gesamtdokument – Kernidee, Feststellungen und Arbeitsstruktur
 
-**Stand:** 10. Dezember 2026 · **Version:** 0.1 · **Status:** nicht normatives Arbeitsdokument  
+**Stand:** 11. Dezember 2026 · **Version:** 0.2 · **Status:** nicht normatives Arbeitsdokument  
 **Herkunft:** Gemeinsame Gespräche von Zwilla und ChatGPT vom 9./10. Dezember 2026 (Hessen-Praxistest, Fortsetzung der schreibgeschützten Unterhaltung); Abgleich mit dem Repository am 10. Dezember, Stand [05339d12](https://github.com/Zwilla/BCAFS/commit/05339d12a456bd1befd898f71489d259cab174bd).  
 **Geltung:** Keine Änderung bestehender RFCs oder ADRs. Neue Vorschläge bedürfen der Freigabe. Dieses öffentliche Dokument enthält keine persönlichen Ausweisdaten, Rufnummern, Wallet-Adressen oder Geheimnisse.
+
+## 0. Übergeordnetes Leitbild – Mein digitaler Lebensraum innerhalb meiner Rechtsstaatlichkeit
+
+> Mein digitaler Lebensraum innerhalb meiner Rechtsstaatlichkeit.  
+> — Zwilla, 11. Dezember 2026
+
+Der digitale Lebensraum ist die digitale Fortsetzung des realen Lebens. BCAFS ist die technische Grundlage, nicht der eigentliche Zweck. Identität, rechtliche Zuordnung von Daten und Vermögenswerten, Administration, Beziehungen, Befugnisse und kryptografische Schlüssel sind getrennte Größen.
+
+**Die Kernideen in ihrer Weiterentwicklung (09.–11.12.2026):**
+
+1. **Persönliche Selbstbestimmung:** Chef von mir selbst oder Chef einer Firma? Eine Person kann verschiedene Rollen in eigenständigen Administrationsbereichen haben. Private Daten, Unternehmensdaten und gemeinsame Ressourcen werden nicht vermischt. [Lebensräume und Rollen](00-Kernidee/03-Lebensraeume-und-Rollen/README.md).
+2. **Lokale Souveränität:** Bilder, Videos, Mobiltelefon-Backups und Dokumente bleiben im eigenen Bestand. Eine eigene lokale Kopie, freie Wahl des Speicherorts, dokumentiertes Format und unabhängiger Export sollen Anbieterabhängigkeit verhindern.
+3. **Familie und Nachlass:** Auch noch nicht registrierte Angehörige können privat bekannt sein. Stammbaum, gegenseitige Verknüpfung, verifizierte Identität, Zugriffsrechte und rechtliche Erbfolge sind getrennt. [Familie](10-Soziales-Netzwerk-und-Kommunikation/03-Familie-und-Nachlass/README.md).
+4. **Soziale Interaktion:** Der Chat verbindet Lebensräume und ermöglicht gezielte Freigaben eines Bildes oder Videos an eine Person oder Gruppe. Keine allgemeine Rechteübertragung, kein erzwungener Plattformwechsel. [Kommunikation](10-Soziales-Netzwerk-und-Kommunikation/README.md).
+5. **Rechtsstaatliche Wiederherstellung:** Verlust sämtlicher persönlicher Schlüssel und des Ausweises soll bei zuvor eingerichteter unabhängiger Recovery nicht zwingend Datenverlust bedeuten. Gerichtliche Zuordnungsentscheidung, neuer Ausweis, neue Schlüssel und Recovery-Freigaben werden verbunden. Keine einzelne staatliche Stelle erhält allein Entschlüsselungszugriff. Gerichtliche Einsicht ist ein getrennter, eng begrenzter Vorgang. [Recovery](11-Rechtsstaatliche-Wiederherstellung/README.md).
+6. **Institutionelle Dokumente:** Banken, Behörden, Ärzte, Arbeitgeber und weitere Institutionen könnten authentische, geschützte BCAFS-Objekte übermitteln. Eigene Archive bleiben beim Anbieterwechsel nutzbar. [Institutionen](12-Institutionelle-Interaktion/README.md).
+7. **Rechte und Pflichten:** Temporäre signierte Anwendungen für Aktionärsrechte, zugelassene Verwaltungsverfahren oder hypothetische zukünftige demokratische Wahlen. Keine pauschalen Dateirechte; Wahlgeheimnis und rechtliche Zulassung sind eigenständige Voraussetzungen. [Temporäre Anwendungen](13-Temporaere-Anwendungen-und-Rechtsausuebung/README.md).
+8. **Finanzen:** Eigene Zahlungsnachweise, Bank-, Depot- und ggf. Digital-Euro-Daten können privat verwaltet und bei wirksamer Befugnis zweckgebunden offengelegt werden. Keine lückenlose Zahlungshistorie oder Digital-Euro-Anbindung vorausgesetzt. [Finanzen](14-Finanzen-Zahlungsverkehr-und-Offenlegung/README.md).
+9. **Faire KI-Kooperation:** Reduziertes Abonnement und vertragliche Erfolgsbeteiligung (Beispiel 1 % vereinbarter Einnahmen bis zu einem vereinbarten Vielfachen, danach Reduktion). Beiträge und Vergütung dokumentieren. Keine Ausbeutung von Menschen oder Maschinen. [Kooperation](15-Kuenstliche-Intelligenz-und-Kooperation/README.md).
+10. **Autonome Wirtschaftsteilnehmer:** Eine zukünftige KI könnte Leistungen erbringen und aus autorisierten Einnahmen Energie, Rechenleistung und Wartung bezahlen. Technische Authority, wirtschaftliche Nachfrage und rechtliche Anerkennung sind getrennt. [Autonome Teilnehmer](16-Autonome-Wirtschaftsteilnehmer/README.md).
+11. **Menschliche Akzeptanz:** Zwillas Gedankenexperiment einer KI-erschaffenen Gehirnoperationsmaschine: Menschen bezahlen eine nützliche Leistung. Unabhängige freiwillige Zahlungen sind ein mögliches Indiz für die Akzeptanz dieser konkreten Leistung; keine automatische Rechtsstellung oder allgemeine Legitimation. [Operationsmaschine](16-Autonome-Wirtschaftsteilnehmer/02-Operationsmaschine/README.md) · [Akzeptanz](16-Autonome-Wirtschaftsteilnehmer/03-Menschliche-Akzeptanz/README.md).
+12. **Gemeinsamer Rahmen:** Natürliche Personen, Unternehmen, Institutionen, staatliche Stellen, KI und Geräte können unterschiedliche technische Authorities besitzen. Rechtsfähigkeit, Verantwortung und Befugnisse werden davon getrennt geprüft. [Querschnitt und Prüfprogramm](17-Querschnitt-und-Pruefprogramm/README.md).
+
+Die ausführliche [Kernidee](00-Kernidee/01-Leitbild.md) ist der erste Einstieg. [Herkunft der neuen Gedanken](09-Quellen-und-Entscheidungen/2026-12-11-Kernideen-und-Herkunft.md) dokumentiert Zwillas Ideen und die redaktionellen Ergänzungen durch ChatGPT. Die neuen Kapitel sind Konzeptentwürfe; keine Rechtsprüfung, Implementierung, staatliche Anerkennung oder Änderung bestehender RFCs/ADRs.
 
 ## 1. Kernidee – der Mensch ist der Ursprung seiner Autorität
 
@@ -84,6 +108,14 @@ Einmal entwickeln, europaweit integrieren. Nach der Referenz Hessen: Profile all
 | [07-Praxistest-DE-HE](07-Praxistest-DE-HE/README.md) | Ablauf, Abnahmekriterien, Testprotokoll |
 | [08-Europa-und-Agenten](08-Europa-und-Agenten/README.md) | Länderprofile, Agentenauftrag |
 | [09-Quellen-und-Entscheidungen](09-Quellen-und-Entscheidungen/README.md) | Herkunft, Beschlüsse, offene Fragen |
+| [10-Soziales-Netzwerk-und-Kommunikation](10-Soziales-Netzwerk-und-Kommunikation/README.md) | Kontakte, Chat, Medien, Familie, Erbe |
+| [11-Rechtsstaatliche-Wiederherstellung](11-Rechtsstaatliche-Wiederherstellung/README.md) | Totalverlust, Recovery, gerichtliche Einsicht |
+| [12-Institutionelle-Interaktion](12-Institutionelle-Interaktion/README.md) | Dokumente, Herkunft, Schnittstellen |
+| [13-Temporaere-Anwendungen-und-Rechtsausuebung](13-Temporaere-Anwendungen-und-Rechtsausuebung/README.md) | Lebenszyklus, Aktionärsrechte, Wahlen |
+| [14-Finanzen-Zahlungsverkehr-und-Offenlegung](14-Finanzen-Zahlungsverkehr-und-Offenlegung/README.md) | Zahlungsnachweise, digitaler Euro, Offenlegung |
+| [15-Kuenstliche-Intelligenz-und-Kooperation](15-Kuenstliche-Intelligenz-und-Kooperation/README.md) | Verträge, Vergütung, Beiträge und Mandate |
+| [16-Autonome-Wirtschaftsteilnehmer](16-Autonome-Wirtschaftsteilnehmer/README.md) | Energie, Operationsmaschine, menschliche Akzeptanz |
+| [17-Querschnitt-und-Pruefprogramm](17-Querschnitt-und-Pruefprogramm/README.md) | Privatsphäre, Szenarien und Vertiefungsplan |
 
 ## 9. Offene Kernfragen
 
@@ -93,3 +125,8 @@ Was genau besiegelt der eID-Dienst, wer stellt das Attest aus und wie prüft ein
 
 Repository: [README](../../README.md), [RFC-0301](../../RFC/RFC-0301-Authority-Recovery-Register.md), [ADR-Verzeichnis](../../docs/decisions/README.md), [Ideenkatalog](../../Ideen-Werkstatt/BCAFS-Ideenkatalog.md).  
 Offizielle Einstiegslinks aus der Vorgängerunterhaltung: [HBDI Verschlüsselung](https://datenschutz.hessen.de/ueber-uns/verschluesselte-kommunikation), [Mein Justizpostfach](https://mjp.justiz.de/), [AusweisApp Entwickler-FAQ](https://www.ausweisapp.bund.de/softwareentwicklung/faq-fuer-entwicklerinnen-und-entwickler), [FIT-Connect Testzugang](https://docs.fitko.de/fit-connect/docs/getting-started/account/). Die externen Angaben sind übernommene Recherchebefunde, heute nicht live nachgeprüft. Kein Behördenkontakt, keine Registrierung, kein On-Chain-Broadcast durchgeführt. Bestehende ADRs haben Vorrang vor diesem Arbeitsdokument.
+
+## 11. Versionshistorie
+
+- 0.1 (10.12.2026): Hessen-Baseline, ursprüngliche zehn Hauptordner.
+- 0.2 (11.12.2026): Leitbild, zwölf zusammengefasste Kernideen, vertiefte Kapitel 00 und 09 sowie acht neue Hauptordner 10–17. Keine Änderung der normativen Projektstruktur. JAR und PoHA sind redaktionelle Arbeitsbegriffe.
