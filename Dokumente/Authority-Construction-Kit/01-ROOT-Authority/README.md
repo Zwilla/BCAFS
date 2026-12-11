@@ -18,3 +18,7 @@ Offizieller eID-Vorgang und Bindung an einen eindeutigen Challenge-/Schlüsselko
 Genesis-/ID-Regeln, Urkundenformat, ROOT/HUSKY-Bindung, Hardware-Pfad, Ablauf und Widerruf, Nachweis des Umzugs auf neues Siegel; Rechtswirkung separat klären.
 
 [Gesamtdokument](../README.md) · [ADR-0014](../../../docs/decisions/0014-personalausweis-besiegelt-identitaet.md) · [ADR-0017](../../../docs/decisions/0017-eid-nicht-in-v1.md)
+
+## ROOT Genesis Constructor (11.12.2026)
+
+[Erste Entwicklungsstufe](ROOT-Genesis-Constructor/README.md): Gründungszeremonie, Hardwareadapter und Abnahmekriterien für mehrere unabhängige ROOT-Schlüssel, StrongBox und Apple Secure Enclave. Arbeitsentwurf gemäß ADR-0013; kein produktiver Genesis-Datensatz.
