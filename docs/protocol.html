@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCAFS (Blockchain Canonical Addressed File System) – Protokoll und Architektur</title>
+<meta name="description" content="Technische Grundlagen von BCAFS: Content Addressing, History Book, Interest Book, Manifest und Authority Recovery.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#10233b">
+<link rel="canonical" href="https://zwilla.github.io/BCAFS/protocol.html">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BCAFS (Blockchain Canonical Addressed File System)">
+<meta property="og:title" content="BCAFS (Blockchain Canonical Addressed File System) – Protokoll und Architektur">
+<meta property="og:description" content="Technische Grundlagen von BCAFS: Content Addressing, History Book, Interest Book, Manifest und Authority Recovery.">
+<meta property="og:url" content="https://zwilla.github.io/BCAFS/protocol.html">
+<link rel="icon" href="./bcafs-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./bcafs-site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "DefinedTerm",
+      "@id": "https://github.com/Zwilla/BCAFS#bcafs",
+      "name": "Blockchain Canonical Addressed File System",
+      "alternateName": "BCAFS",
+      "termCode": "BCAFS",
+      "description": "Open protocol for digital objects, verifiable history, content addressing, ownership proofs, discovery and authorized access.",
+      "url": "https://github.com/Zwilla/BCAFS"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://github.com/Zwilla/BCAFS#source-code",
+      "name": "BCAFS (Blockchain Canonical Addressed File System)",
+      "codeRepository": "https://github.com/Zwilla/BCAFS",
+      "url": "https://github.com/Zwilla/BCAFS",
+      "about": {
+        "@id": "https://github.com/Zwilla/BCAFS#bcafs"
+      }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://zwilla.github.io/BCAFS/#website",
+      "url": "https://zwilla.github.io/BCAFS/",
+      "name": "BCAFS (Blockchain Canonical Addressed File System)",
+      "alternateName": "BCAFS",
+      "inLanguage": [
+        "de",
+        "en"
+      ],
+      "about": {
+        "@id": "https://github.com/Zwilla/BCAFS#bcafs"
+      }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://zwilla.github.io/BCAFS/protocol.html#webpage",
+      "url": "https://zwilla.github.io/BCAFS/protocol.html",
+      "name": "BCAFS (Blockchain Canonical Addressed File System) – Protokoll und Architektur",
+      "description": "Technische Grundlagen von BCAFS: Content Addressing, History Book, Interest Book, Manifest und Authority Recovery.",
+      "inLanguage": "de",
+      "isPartOf": {
+        "@id": "https://zwilla.github.io/BCAFS/#website"
+      },
+      "about": {
+        "@id": "https://github.com/Zwilla/BCAFS#bcafs"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt</a>
+<header class="site-header"><div class="shell header-inner">
+<a class="brand" href="./" aria-label="BCAFS home"><img src="./bcafs-mark.svg" alt="" width="34" height="34"><span>BCAFS<small>OPEN PROTOCOL</small></span></a>
+<nav aria-label="Hauptnavigation"><a href="./">Übersicht</a><a href="./protocol.html" aria-current="page">Protokoll</a><a href="./vision.html">Vision</a><a href="https://github.com/Zwilla/BCAFS">GitHub ↗</a><a href="./en/" hreflang="en">EN</a></nav>
+</div></header>
+<main id="main" class="shell"><section class="hero compact"><p class="eyebrow">TECHNISCHE GRUNDLAGEN</p><h1>Das BCAFS-Protokoll<span>Blockchain Canonical Addressed File System</span></h1><p class="lead">Offenes Protokoll für digitale Objekte, überprüfbare Historien, Inhaltsadressierung, Besitznachweise, Discovery und autorisierten Zugriff. Objekte werden nicht allein durch ihren Speicherort, sondern auch durch ihre überprüfbare Historie und Berechtigungen beschrieben.</p></section><section><h2>Objekt und Historie</h2><p>Die aktuelle Sicht auf ein Objekt ergibt sich aus der gültigen Historie nach den Protokollregeln. Signierte Ereignisse können Erstellung, Änderung, Übertragung, Freigabe und Wiederherstellung dokumentieren. Eine Blockchain-Inklusion beweist nicht automatisch die rechtliche oder tatsächliche Richtigkeit einer Aussage.</p><div class="sequence"><span>CREATE</span><b>→</b><span>UPDATE</span><b>→</b><span>TRANSFER</span><b>→</b><span>RECOVERY</span></div></section><section><h2>Bausteine</h2><div class="cards two"><article><h3>Content Addressing</h3><p>Inhaltsbasierte ObjectIDs und versionierte Manifeste. Stabile Entität und konkrete Inhaltsversion werden getrennt.</p><a href="https://github.com/Zwilla/BCAFS/blob/main/RFC/RFC-0102.md">RFC-0102 ↗</a></article><article><h3>History Book</h3><p>Verifizierbare Ereignishistorie und deterministische Zustandsberechnung nach den vorgesehenen Regeln.</p><a href="https://github.com/Zwilla/BCAFS/blob/main/RFC/RFC-0300.md">RFC-0300 ↗</a></article><article><h3>Interest Book</h3><p>Discovery und flüchtige Interessen. Historie und aktuelle Nachfrage werden getrennt behandelt.</p><a href="https://github.com/Zwilla/BCAFS/blob/main/RFC/RFC-0403.md">RFC-0403 ↗</a></article><article><h3>Authority &amp; Recovery</h3><p>Entwurf eines Registers für Signierautorität und Wiederherstellung. Kein fertiges staatliches Identitätsregister.</p><a href="https://github.com/Zwilla/BCAFS/blob/main/RFC/RFC-0301-Authority-Recovery-Register.md">RFC-0301 (Entwurf) ↗</a></article></div></section><section class="definition"><h2>Offene Spezifikation</h2><p>Die veröffentlichten RFCs, Architekturentscheidungen und Testvektoren sind maßgeblich. BCAFS befindet sich in Entwicklung; nicht alle Konzepte sind implementiert.</p><a class="button primary" href="https://github.com/Zwilla/BCAFS/tree/main/RFC">Alle RFCs auf GitHub ↗</a></section></main>
+<footer class="site-footer"><div class="shell footer-inner"><div><strong>BCAFS</strong><br>Blockchain Canonical Addressed File System</div><div><a href="https://github.com/Zwilla/BCAFS">Quellrepository</a> · <a href="https://github.com/Zwilla/BCAFS/blob/main/LICENSE">MIT</a> · <a href="https://github.com/Zwilla/BCAFS/blob/main/RECHTE-DRITTER.md">Rechte Dritter</a></div><small>Offenes Protokoll in Entwicklung. Maßgeblich ist der jeweilige Status der Spezifikationen.</small></div></footer>
+</body></html>
