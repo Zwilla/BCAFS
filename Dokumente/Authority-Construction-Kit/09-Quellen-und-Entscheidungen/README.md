@@ -24,3 +24,7 @@ ACK-01 ROOT-Urkunde und ID; ACK-02 ROOT/HUSKY-Hardwarepfad; ACK-03 eID-Attest, B
 Pro neuem Thema Quelle, Datum, Status (Feststellung, Beschluss, Vorschlag, offen, verifiziert), Verantwortlichkeit und Änderungsverlauf dokumentieren. Bestehende RFCs/ADRs nicht stillschweigend ändern.
 
 [Gesamtdokument](../README.md)
+
+## Ergänzung 11.12.2026
+
+[Herkunft der neuen Kernideen und Gesprächsprotokoll](2026-12-11-Kernideen-und-Herkunft.md). Enthält die chronologische Zuordnung der persönlichen, sozialen, rechtsstaatlichen, institutionellen und KI-bezogenen Ideen; Arbeitsbegriffe und redaktionelle Ergänzungen werden separat gekennzeichnet. Die neuen Konzepte sind keine angenommenen ADRs.
