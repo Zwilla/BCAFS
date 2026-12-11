@@ -1,6 +1,6 @@
 # Indexierungs- und Qualitätsplan
 
-**Status:** noch nicht ausgeführt.
+**Status:** teilweise umgesetzt (11.12.2026); öffentliche Auslieferung und Search Console noch nicht bestätigt.
 
 | Schritt | Abnahme |
 |---|---|
@@ -18,3 +18,7 @@ Keine Garantie auf Crawling, Indexierung, Ranking oder automatische Suchkorrektu
 Quellen: [Sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview), [URL-Prüfung / erneutes Crawling](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl), [GitHub Pages erstellen](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site).
 
 [Zurück](README.md).
+
+## Umsetzungsstand
+
+Startseiten und JSON-LD sind angelegt; JSON-Syntax und interne HTML-Links wurden geprüft. Sitemap mit vier vorgesehenen kanonischen URLs ist erstellt. Schema.org-Fachvalidierung, Live-HTTP-Prüfung, Indexierung und Wirkungskontrolle stehen nach der Pages-Aktivierung aus. Repository-Topics und Search Console wurden nicht geändert. Die URL `https://zwilla.github.io/BCAFS/sitemap.xml` ist erst nach erfolgreicher Veröffentlichung einzureichen.
