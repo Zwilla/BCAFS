@@ -1,12 +1,10 @@
-# BCAFS
-Blockchain Canonical Addressed File System
+# BCAFS (Blockchain Canonical Addressed File System)
 
 ---
 
-# BCAFS
-## Blockchain Canonical Addressed File System
-
 **Historie. Interesse. Besitz. Zugriff.**
+
+Projektwebsite (Veröffentlichung über GitHub Pages vorgesehen): [zwilla.github.io/BCAFS/](https://zwilla.github.io/BCAFS/) · [HTML-Quellen](docs/index.html) · [Authority Construction Kit](Dokumente/Authority-Construction-Kit/README.md)
 
 > Einfach erklärt: [BCAFS in Leichter Sprache](docs/BCAFS-in-Leichter-Sprache.md) · Leitbild: [Vision von BCAFS](docs/Vision.md) · [Beschlüsse](docs/decisions/README.md)
 
