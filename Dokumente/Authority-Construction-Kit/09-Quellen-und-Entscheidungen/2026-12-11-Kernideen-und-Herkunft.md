@@ -22,3 +22,8 @@ Redaktion ChatGPT: Gliederung, Rollenbegriffe, Prüf- und Schutzanforderungen, J
 Rechtliche und externe technische Aussagen aus dem Dialog sind noch nicht unabhängig aktualisiert oder auf konkrete Verfahren geprüft. Es wurde keine Software entwickelt, kein produktiver Zugang geschaffen, keine staatliche Anerkennung behauptet. Keine personenbezogenen Daten oder Geheimnisse übernommen. Der frühere Operationsmaschinen-Gedanke wurde aus dem Gesprächskontext rekonstruiert; eine technische Spezifikation liegt nicht vor.
 
 [Quellenübersicht](README.md) · [Gesamtdokument](../README.md).
+
+## Nachträge
+
+- 09.12.2026, 19:54 UTC (früherer Dialog, erneut im Gesprächskontext geprüft): Die Maschine soll sich als Maschine ausweisen, eine eigene Identität haben, Geschäfte betreiben und sich der zuständigen Gerichtsbarkeit unterwerfen.
+- 11.12.2026: Zwilla brachte Empfehlungen zur Auffindbarkeit des Fachbegriffs BCAFS ein. [Kapitel 18](../18-Projektkommunikation-und-Auffindbarkeit/README.md) übernimmt diese als Arbeitsplan mit offiziellen Quellen und ohne Erfolgsgarantie.
