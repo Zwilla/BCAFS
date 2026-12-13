@@ -4,7 +4,7 @@
 - **Kategorie:** Standards Track (Erweiterung)
 - **Datum:** 7. Dezember 2026
 - **Voraussetzungen:** RFC-0100 (Manifest), RFC-0101 (Chunk), RFC-0102 (Content Addressing), RFC-0300 (History Book)
-- **Beschlüsse:** [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md), [ADR-0016](../docs/decisions/0016-rfc-0301-o1-o7-o8.md), [ADR-0017](../docs/decisions/0017-eid-nicht-in-v1.md)
+- **Beschlüsse:** [ADR-0015](../docs/decisions/0015-rfc-0301-architektur.md), [ADR-0016](../docs/decisions/0016-rfc-0301-o1-o7-o8.md), [ADR-0017](../docs/decisions/0017-eid-nicht-in-v1.md), [ADR-0018](../docs/decisions/0018-p256-eigene-fassung-mit-pruefpaket.md)
 - **Bezug:** [ADR-0014](../docs/decisions/0014-personalausweis-besiegelt-identitaet.md) (Personalausweis), [Sicherheitsanalyse SESAM/HUSKY/BCAFS](../docs/vergleich/SESAM-HUSKY-BCAFS-Sicherheitsanalyse.md), HUSKY `lab/husky-p256` (`RecoveryPolicy.java`)
 - **Herkunft:** Architekturvorgaben von Michael Z. (Zwilla), 7. Dezember 2026. Die Vorgaben sind in einem Prompt formuliert, den er weitergegeben hat. Alles hier ist ihm zuzuschreiben. Umsetzung: Claude Code.
 
@@ -314,6 +314,7 @@ Messung in [`Testumgebungen/p256-messung/`](../Testumgebungen/p256-messung/READM
   - Zu bestätigen: ob `PUBLISH_RELEASE` während einer Recovery die Fristen schiebt.
 - **O-8 (Beschluss):** `ROTATE_GUARDIAN` und `ROTATE_SIGNER` brauchen `active_signer` + mindestens 1 Wächter + Besitznachweis des neuen Schlüssels.
 - **O-9:** Umgestaltung nach §13a (eine Methode, höchstens 3 Prüfstellen, `OP_CODESEPARATOR`, kleinere Arithmetik) vor T-03.
+  - **Arithmetik (Beschluss, [ADR-0018](../docs/decisions/0018-p256-eigene-fassung-mit-pruefpaket.md)):** eigene Fassung mit Jacobi-Koordinaten (Ansatz 1), nur mit dem Pflicht-Prüfpaket aus ADR-0018, bevor ein Register-Contract die Kette berührt.
 
 ## 15. Quellen
 
