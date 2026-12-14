@@ -33,3 +33,7 @@ Claude schlug vor: „eID-Gate aus v1 herausnehmen und als spätere Ausbaustufe 
 - Nachrichten von Michael Z. (Zwilla) in dieser Sitzung, 7. Dezember 2026
 - [RFC-0301](../../RFC/RFC-0301-Authority-Recovery-Register.md) §10, §14
 - [ADR-0014](0014-personalausweis-besiegelt-identitaet.md)
+
+## Nachtrag (14. Dezember 2026)
+
+Für Gründung und Recovery der ROOT aufgehoben durch [ADR-0019](0019-eid-pflicht-gruendung-recovery.md): Die eID ist dort Pflicht, mit Ersatzweg.

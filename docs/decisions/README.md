@@ -24,3 +24,4 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0016](0016-rfc-0301-o1-o7-o8.md) | RFC-0301: Grenze bei Diebstahl, Rotation, HUSKY v1.0.0 zweistufig | 7. Dezember 2026 |
 | [0017](0017-eid-nicht-in-v1.md) | Das eID-Gate ist nicht Teil von RFC-0301 v1; später nach Variante B | 7. Dezember 2026 |
 | [0018](0018-p256-eigene-fassung-mit-pruefpaket.md) | P-256-Prüfung im Register mit eigener Fassung, nur mit Pflicht-Prüfpaket | 13. Dezember 2026 |
+| [0019](0019-eid-pflicht-gruendung-recovery.md) | eID ist Pflicht bei Gründung und Recovery, mit Ersatzweg | 14. Dezember 2026 |
