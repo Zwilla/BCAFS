@@ -27,3 +27,4 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0019](0019-eid-pflicht-gruendung-recovery.md) | eID ist Pflicht bei Gründung und Recovery, mit Ersatzweg | 14. Dezember 2026 |
 | [0020](0020-rechtsrahmen-je-land-eid-eu-weit.md) | Jedes Land bringt seinen eigenen Rechtsrahmen mit; eID aus der ganzen EU | 14. Dezember 2026 |
 | [0021](0021-zwei-ebenen-nur-ledger-als-root.md) | Zwei Ebenen; ROOT nur aus Ledgern | 14. Dezember 2026 |
+| [0022](0022-durchlaufadresse-seed-backup-platten-als-zeugen.md) | Ephemere Durchlaufadresse, letztes Backup im Ledger-Seed, Festplatten als Zeugen | 14. Dezember 2026 |
