@@ -159,3 +159,7 @@ Für zwei Register sind zwei Regeln möglich, aber nur mit Begründung. Die Korr
 ## Quellen
 
 Alle Fundstellen beziehen sich auf den Repository-Stand 63d325b vom 14. Dezember 2026. Die Analyse stammt von Claude Code im Auftrag von Michael Z. (Zwilla). Mit **[unsicher]** markierte Rechtsaussagen sind nicht geprüft.
+
+## Nachträge
+
+- **14.12.2026:** W-1 ist durch [ADR-0025](../decisions/0025-voreinstellung-alles-zwei-von-drei.md) entschieden: Die Voreinstellung ist 2 von 3 für alles, Privatpersonen dürfen senken. Damit ist auch die Tabelle aus Entscheidung 3 für die Voreinstellung wieder zutreffend (§5, Punkt 1). Die Anpassung des Construction Kits steht aus.

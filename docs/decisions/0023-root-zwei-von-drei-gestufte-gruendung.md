@@ -46,3 +46,7 @@ Das heißt:
 ## Quelle
 
 Nachricht von Michael Z. (Zwilla) in dieser Sitzung, 14. Dezember 2026.
+
+## Nachtrag (14. Dezember 2026)
+
+Der Satz „Danach ist jede ROOT-Handlung mit 2 von 3 Signaturen gültig“ ging zunächst über Michaels Wortlaut hinaus (Logik- und Konsistenzanalyse, W-1). [ADR-0025](0025-voreinstellung-alles-zwei-von-drei.md) bestätigt ihn als Voreinstellung.
