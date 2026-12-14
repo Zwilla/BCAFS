@@ -51,3 +51,7 @@ Der Ersatzweg darf keine Hintertür ohne Gegenprüfung sein (Genesis-Prüfberich
 - Nachrichten von Michael Z. (Zwilla) in dieser Sitzung, 14. Dezember 2026
 - [§ 10](https://www.gesetze-im-internet.de/pauswg/__10.html) und [§ 19 PAuswG](https://www.gesetze-im-internet.de/pauswg/__19.html), [§ 27 PAuswV](https://www.gesetze-im-internet.de/pauswv/__27.html), abgerufen am 14.12.2026 über eine Websuche; nicht vollständig gelesen
 - [Genesis-Prüfbericht](../architecture/BCAFS-Genesis-Smart-Contracts-Pruefbericht.md), [Authority Construction Kit](../../Dokumente/Authority-Construction-Kit/README.md)
+
+## Nachtrag (14. Dezember 2026)
+
+[ADR-0020](0020-rechtsrahmen-je-land-eid-eu-weit.md) erweitert den Beschluss auf eID-Mittel aus der ganzen EU, jeweils mit dem Rechtsrahmen des betreffenden Landes. Was oben zum neuen Ausweis steht, ist das deutsche Profil.
