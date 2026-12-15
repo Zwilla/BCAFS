@@ -23,3 +23,11 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0015](0015-rfc-0301-architektur.md) | Architektur des Authority & Recovery Register (RFC-0301) | 7. Dezember 2026 |
 | [0016](0016-rfc-0301-o1-o7-o8.md) | RFC-0301: Grenze bei Diebstahl, Rotation, HUSKY v1.0.0 zweistufig | 7. Dezember 2026 |
 | [0017](0017-eid-nicht-in-v1.md) | Das eID-Gate ist nicht Teil von RFC-0301 v1; später nach Variante B | 7. Dezember 2026 |
+| [0018](0018-p256-eigene-fassung-mit-pruefpaket.md) | P-256-Prüfung im Register mit eigener Fassung, nur mit Pflicht-Prüfpaket | 13. Dezember 2026 |
+| [0019](0019-eid-pflicht-gruendung-recovery.md) | eID ist Pflicht bei Gründung und Recovery, mit Ersatzweg | 14. Dezember 2026 |
+| [0020](0020-rechtsrahmen-je-land-eid-eu-weit.md) | Jedes Land bringt seinen eigenen Rechtsrahmen mit; eID aus der ganzen EU | 14. Dezember 2026 |
+| [0021](0021-zwei-ebenen-nur-ledger-als-root.md) | Zwei Ebenen; ROOT nur aus Ledgern | 14. Dezember 2026 |
+| [0022](0022-durchlaufadresse-seed-backup-platten-als-zeugen.md) | Ephemere Durchlaufadresse, letztes Backup im Ledger-Seed, Festplatten als Zeugen | 14. Dezember 2026 |
+| [0023](0023-root-zwei-von-drei-gestufte-gruendung.md) | ROOT mit 2 von 3 Ledgern, gestufte Gründung | 14. Dezember 2026 |
+| [0024](0024-quorum-privat-frei-unternehmen-stand-der-technik.md) | Quorum für Privatpersonen frei, für Unternehmen nach Stand der Technik | 14. Dezember 2026 |
+| [0025](0025-voreinstellung-alles-zwei-von-drei.md) | Voreinstellung 2 von 3 für alle ROOT-Handlungen, auch Dateioperationen | 14. Dezember 2026 |
