@@ -31,3 +31,4 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0023](0023-root-zwei-von-drei-gestufte-gruendung.md) | ROOT mit 2 von 3 Ledgern, gestufte Gründung | 14. Dezember 2026 |
 | [0024](0024-quorum-privat-frei-unternehmen-stand-der-technik.md) | Quorum für Privatpersonen frei, für Unternehmen nach Stand der Technik | 14. Dezember 2026 |
 | [0025](0025-voreinstellung-alles-zwei-von-drei.md) | Voreinstellung 2 von 3 für alle ROOT-Handlungen, auch Dateioperationen | 14. Dezember 2026 |
+| [0026](0026-wegwerfregel-registeraenderung-verbraucht-schluessel.md) | Wegwerfregel: Nur Änderungen am ROOT-Register verbrauchen einen Schlüssel | 15. Dezember 2026 |
