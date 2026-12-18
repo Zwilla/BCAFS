@@ -34,3 +34,5 @@ Ein neuer Beschluss bekommt die nächste Nummer. Ein geänderter Beschluss wird 
 | [0026](0026-wegwerfregel-registeraenderung-verbraucht-schluessel.md) | Wegwerfregel: Nur Änderungen am ROOT-Register verbrauchen einen Schlüssel | 15. Dezember 2026 |
 | [0027](0027-identitaetsanker-geldquelle-backup-getrennt.md) | Identitätsanker, Geldquelle und letztes Backup sind getrennt | 16. Dezember 2026 |
 | [0028](0028-bcafs-enroll-v1-record-platte-aufnehmen.md) | Record-Typ `BCAFS-ENROLL-v1`: eine Platte als Zeugen ins Register aufnehmen (Entwurf) | 16. Dezember 2026 |
+| [0029](0029-rotation-aufforderung-eid-frist-zyklus.md) | Rotation mit Aufforderung, eID ab Werk an, Frist und Zyklus wählt der Kunde | 18. Dezember 2026 |
+| [0030](0030-durchlaufadresse-script-output.md) | Durchlaufadresse als Script-Output auf BSV (Entwurf) | 18. Dezember 2026 |

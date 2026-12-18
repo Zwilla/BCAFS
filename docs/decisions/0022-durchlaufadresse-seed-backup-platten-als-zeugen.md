@@ -73,3 +73,7 @@ Wortlaut: „Ja, mit Lamport-Option committen und pushen, und adr 0022 freigegeb
 - Das letzte Backup kann zusätzlich zu ECDSA ein Lamport-Einmalschloss tragen. Damit bleibt es geschützt, auch wenn ECDSA auf secp256k1 einmal gebrochen wird. Der öffentliche Schlüssel der Seed-Adresse liegt ja offen.
 - Die Spezifikation steht als Entwurf in [RFC-0302](../../RFC/RFC-0302-Hashbasiertes-Backup-Schloss.md). Ob der Lamport-Schlüssel aus dem Seed oder aus einer zweiten Wortliste kommt, ist dort offen (O-1).
 - Anlass war ein Beitrag von Craig Wright: Zusätzliche, auch hashbasierte Sicherheit lässt sich per Script umsetzen, ohne das Protokoll zu ändern.
+
+## Nachtrag: Durchlaufadresse als Script-Output (18. Dezember 2026)
+
+Wie das Locking-Script der Durchlaufadresse aussieht (2 von 3 ROOT-Ledgern, Bindung des Enrollment-Records, optionaler Fristzweig), steht als eigener Entwurf in [ADR-0030](0030-durchlaufadresse-script-output.md). Dieser Beschluss bleibt im Wortlaut unverändert.

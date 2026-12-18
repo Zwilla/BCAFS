@@ -5,7 +5,7 @@
 **Status:** Arbeitsdokument – Architektur- und Forschungsgrundlage  
 **Herkunft:** Gemeinsame Unterhaltung von Miguel (Zwilla) und ChatGPT im ChatGPT-Projekt BSV Promotion (BSV), 3. Dezember 2026; aktualisiert anhand der nachfolgenden Repository-Überarbeitung mit Claude nach Angabe von Miguel.  
 **Repository-Stand:** [`02461e3`](https://github.com/Zwilla/BCAFS/commit/02461e3aed4a643eaefb16d62dab1c28721c797c).  
-**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 36 IDs und Abschnittsnummern gelten über beide Teile hinweg.
+**Teil 1:** [Grundlagen, Gesamtübersicht, Identität, Historie und Discovery](BCAFS-Ideenkatalog.md). Dort sind auch die Herkunftskategorien und Prioritäten definiert. Die 37 IDs und Abschnittsnummern gelten über beide Teile hinweg.
 
 ---
 
@@ -351,6 +351,20 @@ Publisher-Identität → signiertes Release-Manifest → Bitcoin-Verankerung
 
 **Quellen:** [README](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/README.md), [Testumgebungen](https://github.com/Zwilla/BCAFS/tree/02461e3aed4a643eaefb16d62dab1c28721c797c/Testumgebungen), [Testvektoren](https://github.com/Zwilla/BCAFS/blob/02461e3aed4a643eaefb16d62dab1c28721c797c/RFC/Testvektoren.md).
 
+### IDEA-037 – Die Schreibmaschine: Code als Kette inhaltsadressierter Blöcke
+
+**Herkunft:** Michael Z. (Zwilla), im Projekt am 16. Dezember 2026. Ausgearbeitet in [Die Schreibmaschine](Die-Schreibmaschine-Code-als-adressierte-Bloecke.md) (dort der O-Ton). Frei und öffentlich, ohne Patentanspruch.
+
+**Kern:** Quellcode wird nicht als Datei gespeichert, sondern als geordnete Liste von Inhaltsadressen (Manifest, RFC-0100/0103). Hinter jeder Adresse liegt ein Block (RFC-0101, RFC-0102); das Programm ist die Zusammenkettung der Blöcke in Manifest-Reihenfolge. Gleicher Inhalt ergibt dieselbe Adresse und denselben Block. Beim Speichern zerlegt die „Schreibmaschine“ den Code, beim Lesen zeigt ein dezenter grüner Rahmen je Funktion die Adresse. Die Platte wird dafür als besitzergebundener, inhaltsadressierter Block-Store eingerichtet (`format ssd --bcafs --xpub … --blocksize …`).
+
+**Nutzen:** Eine untergeschobene Funktion hat eine andere Adresse und passt nicht ins verankerte Manifest; Echtheit und Herkunft des Codes sind ins Format eingebaut. Neue Versionen verwenden vorhandene Blöcke wieder. Grenze: Das sichert den Code, nicht einen kompromittierten Host zur Laufzeit.
+
+**Referenzimplementierung / Tests:** [`Testumgebungen/schreibmaschine/`](../Testumgebungen/schreibmaschine/README.md), Gegenprobe `tools/schreibmaschine_gegenprobe.py` (17. Dezember 2026). Token-Ebene: Rückbau byte-identisch, gefälschte, fehlende und vertauschte Blöcke werden erkannt (15/15, Python 6/6). **Befund:** Auf Token-Ebene ist das Manifest 19-mal so groß wie der Quelltext (4 842 zu 252 Byte). Token taugen damit nicht als alleinige Speichereinheit; mehrere Ebenen (Funktions-Manifeste) sind nötig.
+
+**Offen:** Granularität und Ebenen; Formatierung und Kommentare als Inhalt; Deduplizierung gegen Verschlüsselung je Besitzer (IDEA-023); Müllabfuhr unerreichbarer Blöcke; eigener ObjectID-Typ für Code-Blöcke (RFC-0102); Aufnahme der Platte ins Register ([ADR-0028](../docs/decisions/0028-bcafs-enroll-v1-record-platte-aufnehmen.md), Entwurf).
+
+**Quellen:** Michael Z. (Zwilla) im Projekt, 16. Dezember 2026; RFC-0100, RFC-0101, RFC-0102, RFC-0103; IDEA-013, IDEA-014, IDEA-020, IDEA-033.
+
 ---
 
 ## 9. Vorgeschlagene projektübergreifende Architektur
@@ -468,7 +482,7 @@ BCA ist ein möglicher, **optionaler** Netzwerkidentitätsbaustein, kein zwingen
 - Neu gegenüber v1.0: RFC-0105 v0.1 (UHRP), RFC-0300 v0.4 §13a (Beweisarchive), Storage-Mempool v0.1, Projektstatus 03.12.2026. Der Status meldet zusätzliche Struktur-Negativtests für `bcafs-pack` sowie erfolgreiche AES-/Merkle-Gegenproben.
 - Die Grundlage ist die gemeinsame Unterhaltung im Projekt BSV Promotion und die Repository-Auswertung vom 3. Dezember 2026, ergänzt um die genannten neuen Dokumente. Nicht sämtliche Dateien, Commits und Branches wurden im Detail geprüft; manche ergänzenden Dokumente wurden nur über den Projektstatus beziehungsweise den Dateibaum erschlossen.
 - Es wurden keine Tests eigenständig ausgeführt, keine kryptografische Implementierung zertifiziert und keine Patentansprüche juristisch geprüft. Quellenlinks innerhalb des Repositorys sind auf den geprüften Commit festgelegt; externe Quellen und Issue #5 sind nicht eingefroren. Die zugrunde liegenden externen Standards wurden in dieser Revision nicht unabhängig auditiert.
-- Prioritäten, Modulgrenzen, die 36 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
+- Prioritäten, Modulgrenzen, die 37 Ideen-IDs und Entwicklungsphasen sind Vorschläge dieses Katalogs, keine bereits vom Projekt beschlossenen Standards. Die genaue Zielarchitektur und ihr vorhandener Implementierungsstand sind nicht vollständig bekannt; daher ist der Katalog eine Übernahmematrix, kein abschließender Nachweis noch fehlender Funktionen.
 
 ## 13. Pflege des Ideenkatalogs
 

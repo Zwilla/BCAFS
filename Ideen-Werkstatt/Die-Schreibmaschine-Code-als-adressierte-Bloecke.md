@@ -259,8 +259,8 @@ Jetzt lässt sich der Datensatz **ableiten statt raten**: Struktur aus dem Husky
 
 ## 9. Nächste mögliche Schritte
 
-1. Diesen Gedanken als **IDEA-037** in den Ideenkatalog aufnehmen (Verweise auf RFC-0100/0101/0102/0103).
-2. **Kleinster Prototyp:** eine Funktion nehmen, in Token zerlegen, je Token SHA-256-Adresse, Manifest schreiben, aus dem Manifest den Quelltext rekonstruieren und prüfen, dass er **byte-identisch** ist (Gegenprobe im Stil der BCAFS-Testumgebungen, Grundsatz G-30).
+1. Diesen Gedanken als **IDEA-037** in den Ideenkatalog aufnehmen (Verweise auf RFC-0100/0101/0102/0103). → Erledigt (17. Dezember 2026): [IDEA-037](BCAFS-Ideenkatalog-Teil-2.md).
+2. **Kleinster Prototyp:** eine Funktion nehmen, in Token zerlegen, je Token SHA-256-Adresse, Manifest schreiben, aus dem Manifest den Quelltext rekonstruieren und prüfen, dass er **byte-identisch** ist (Gegenprobe im Stil der BCAFS-Testumgebungen, Grundsatz G-30). → Erledigt (17. Dezember 2026): [`Testumgebungen/schreibmaschine/`](../Testumgebungen/schreibmaschine/README.md), 15/15, Python-Gegenprobe 6/6. **Befund:** Auf Token-Ebene ist das Manifest 19-mal so groß wie der Quelltext (4 842 zu 252 Byte); das spricht für mehrere Ebenen (§6, Granularität).
 3. **Editor-Skizze:** Code-Ansicht mit dezentem grünem Rahmen je Funktion, Hover zeigt die Adresse (`1xasg…`).
 4. **Record-Typ `BCAFS-ENROLL-v1` als RFC/ADR festschreiben** (eigene Domänentrennung, Felder aus §8.5), abhängig von „No authority before recovery" (ADR-0004) und der noch offenen husky-Domain „Sign BCAFS Record" (§8.2). → Als Entwurf bereits angelegt: [ADR-0028](../docs/decisions/0028-bcafs-enroll-v1-record-platte-aufnehmen.md).
 
