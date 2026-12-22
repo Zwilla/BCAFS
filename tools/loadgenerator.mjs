@@ -1,451 +1,356 @@
 #!/usr/bin/env node
-// loadgenerator.mjs — Lastgenerator für einen laufenden Regtest-Knoten
+// loadgenerator.mjs — Lastgenerator für einen Regtest-Knoten (SV Node oder Teranode)
 //
-// Nutzt die RPC-Wallet des Nodes zum Erzeugen, Signieren und Senden von TX.
-// Sendet P2PKH- und OP_RETURN-Transaktionen.
-// Führt einen Stresstest durch (steigende Last → Pause → Wiederholung).
-// Mine-Phase mined Blöcke mit generatetoaddress.
+// Baut und signiert jede Transaktion lokal mit @bsv/sdk (keine Wallet im Knoten nötig) und
+// sendet nur die fertige Transaktion per JSON-RPC `sendrawtransaction`.
 //
-// usage:
-//   node tools/loadgenerator.mjs [--rpc-url URL] [--rpc-user USER] [--rpc-pass PASS]
-//                                [--phase PHASES] [--max-tx RATE] [--tx-interval MS]
-//                                [--mine-interval SEC] [--dry-run]
+// Ablauf:
+//   1. Schlüssel laden oder erzeugen (--key-file).
+//   2. Finanzieren: Blöcke an die eigene Adresse minen (Coinbase reift nach 100 Blöcken)
+//      oder eine vorhandene Transaktion übergeben (--fund-hex DATEI).
+//   3. Fan-out: eine Transaktion verteilt das Geld auf N „Spuren“ (--lanes).
+//   4. Phasen: Last (30 s) und Pause (15 s) im Wechsel. Jede Spur gibt ihr Wechselgeld
+//      an die nächste Transaktion weiter; je Spur ist höchstens eine Transaktion unterwegs.
+//      Typen: OP_FALSE OP_RETURN mit Zufallsdaten (2 von 5) und P2PKH-Zahlung (3 von 5).
+//   5. Optional während der Last Blöcke minen (--mine-interval), am Ende Bericht als JSON.
 //
-// defaults:
-//   rpc-url   http://127.0.0.1:18444
-//   rpc-user  bcafs
-//   rpc-pass  (empty)
-//   phase     3
-//   max-tx    20
-//   tx-interval 200
-//   mine-interval 30
+// Aufruf (Voraussetzung: cd Testumgebungen && npm install, dort liegt @bsv/sdk):
+//   node tools/loadgenerator.mjs --rpc-url URL --rpc-user USER [--rpc-pass PASS]
+//        [--phase N] [--max-tx TX/s] [--lanes N] [--fee-rate SAT/kB] [--mine-interval SEK]
+//        [--fund-blocks N | --fund-hex DATEI] [--key-file DATEI] [--state-file DATEI] [--fresh]
+//        [--allow-chain] [--dry-run]
+//   Passwort besser per Umgebungsvariable LOADGEN_RPC_PASS (landet nicht in der Shell-Historie).
+//
+// Standards: rpc-url http://127.0.0.1:9292 (Teranode; SV Node regtest meist 18332 [prüfen]),
+//   phase 3, max-tx 20, lanes 50, fee-rate 1 sat/kB (ADR-0001, Betreiberparameter),
+//   mine-interval 30 (0 = aus), fund-blocks 101, key-file ./loadgen-key.wif,
+//   state-file ./loadgen-lanes.json (Spuren zwischen den Läufen; --fresh ignoriert sie)
+// --dry-run: kein Netz. Baut Finanzierung, Fan-out und je Spur eine Kette lokal und prüft
+//   jede Transaktion im Script-Interpreter (Spend).
 
 import http from 'node:http'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes, randomInt } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+
+// @bsv/sdk aus Testumgebungen/node_modules laden (tools/ hat kein eigenes package.json)
+const req = createRequire(new URL('../Testumgebungen/package.json', import.meta.url))
+let sdk
+try { sdk = await import(pathToFileURL(req.resolve('@bsv/sdk')).href) } catch {
+  console.error('Fehlt: @bsv/sdk. Bitte: cd Testumgebungen && npm install'); process.exit(2)
+}
+const { PrivateKey, Transaction, P2PKH, LockingScript, SatoshisPerKilobyte, Spend, OP, Utils } = sdk.default ?? sdk
 
 // ─── CLI ────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
 const opts = {
-  rpcUrl: 'http://127.0.0.1:18444',
-  rpcUser: 'bcafs',
-  rpcPass: '',
-  phases: 3,
-  maxTx: 20,
-  txInterval: 200,
-  mineInterval: 30,
-  dryRun: args.includes('--dry-run')
+  rpcUrl: 'http://127.0.0.1:9292', rpcUser: '', rpcPass: process.env.LOADGEN_RPC_PASS || '',
+  phases: 3, maxTx: 20, lanes: 50, feeRate: 1, mineInterval: 30, fundBlocks: 101,
+  fundHex: '', keyFile: 'loadgen-key.wif', stateFile: 'loadgen-lanes.json', fresh: args.includes('--fresh'),
+  allowChain: args.includes('--allow-chain'), dryRun: args.includes('--dry-run')
 }
+const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : d }
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--rpc-url' && args[i + 1]) { opts.rpcUrl = args[++i] }
-  if (args[i] === '--rpc-user' && args[i + 1]) { opts.rpcUser = args[++i] }
-  if (args[i] === '--rpc-pass' && args[i + 1]) { opts.rpcPass = args[++i] }
-  if (args[i] === '--phase' && args[i + 1]) { opts.phases = parseInt(args[++i]) || 3 }
-  if (args[i] === '--max-tx' && args[i + 1]) { opts.maxTx = parseInt(args[++i]) || 20 }
-  if (args[i] === '--tx-interval' && args[i + 1]) { opts.txInterval = parseInt(args[++i]) || 200 }
-  if (args[i] === '--mine-interval' && args[i + 1]) { opts.mineInterval = parseInt(args[++i]) || 30 }
+  const a = args[i]; const v = args[i + 1]
+  if (v === undefined) continue
+  if (a === '--rpc-url') { opts.rpcUrl = v; i++ }
+  else if (a === '--rpc-user') { opts.rpcUser = v; i++ }
+  else if (a === '--rpc-pass') { opts.rpcPass = v; i++ }
+  else if (a === '--phase') { opts.phases = num(v, 3); i++ }
+  else if (a === '--max-tx') { opts.maxTx = num(v, 20); i++ }
+  else if (a === '--lanes') { opts.lanes = Math.max(1, num(v, 50)); i++ }
+  else if (a === '--fee-rate') { opts.feeRate = num(v, 1); i++ }
+  else if (a === '--mine-interval') { opts.mineInterval = num(v, 30); i++ }
+  else if (a === '--fund-blocks') { opts.fundBlocks = Math.max(101, num(v, 101)); i++ }
+  else if (a === '--fund-hex') { opts.fundHex = v; i++ }
+  else if (a === '--key-file') { opts.keyFile = v; i++ }
+  else if (a === '--state-file') { opts.stateFile = v; i++ }
 }
 
-// ─── RPC ────────────────────────────────────────────────────────────────────
-function rpc(method, params) {
-  params = params || []
-  const body = JSON.stringify({ method: method, params: params })
+// ─── RPC (Keep-Alive, damit nicht jede Transaktion eine neue Verbindung öffnet) ─
+const agent = new http.Agent({ keepAlive: true, maxSockets: 64 })
+function rpc (method, params = []) {
+  const body = JSON.stringify({ jsonrpc: '1.0', id: 'loadgen', method, params })
+  const url = new URL(opts.rpcUrl)
   const auth = Buffer.from(opts.rpcUser + ':' + opts.rpcPass).toString('base64')
-  return new Promise(function (resolve, reject) {
-    var url = new URL(opts.rpcUrl)
-    var req = http.request({
-      hostname: url.hostname,
-      port: url.port || 80,
-      path: url.pathname || '/',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(body),
-        'Authorization': 'Basic ' + auth
-      }
-    }, function (res) {
-      var data = ''
-      res.on('data', function (c) { data += c })
-      res.on('end', function () {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ agent, hostname: url.hostname, port: url.port || 80, path: url.pathname || '/', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), Authorization: 'Basic ' + auth } }, res => {
+      let data = ''
+      res.on('data', c => { data += c })
+      res.on('end', () => {
+        if (res.statusCode === 401) return reject(new Error('RPC 401: Benutzer oder Passwort falsch'))
         try {
-          var j = JSON.parse(data)
-          if (j.error) reject(new Error('RPC error: ' + JSON.stringify(j.error)))
-          else resolve(j.result)
-        } catch (e) { reject(new Error('JSON parse failed: ' + e.message + '. Body: ' + data.slice(0, 200))) }
+          const j = JSON.parse(data)
+          if (j.error) reject(new Error(j.error.message || JSON.stringify(j.error))); else resolve(j.result)
+        } catch { reject(new Error(`RPC ${res.statusCode}: ${data.slice(0, 200)}`)) }
       })
     })
-    req.on('error', reject)
-    req.write(body)
-    req.end()
+    r.on('error', reject); r.write(body); r.end()
   })
 }
 
-// ─── Buffer helpers ─────────────────────────────────────────────────────────
-function buf4LE(n) {
-  var b = Buffer.alloc(4)
-  b.writeUInt32LE(n, 0)
-  return b
+// ─── Schlüssel und Scripts ──────────────────────────────────────────────────
+function loadKey () {
+  if (opts.dryRun) return PrivateKey.fromRandom()
+  if (existsSync(opts.keyFile)) return PrivateKey.fromWif(readFileSync(opts.keyFile, 'utf8').trim())
+  const k = PrivateKey.fromRandom()
+  writeFileSync(opts.keyFile, k.toWif([0xef]) + '\n', { mode: 0o600 })
+  console.log(`Neuer Schlüssel in ${opts.keyFile} (nur für Regtest verwenden)`)
+  return k
 }
-function buf8LE(n) {
-  var b = Buffer.alloc(8)
-  b.writeUInt32LE(n, 0)
-  b.writeUInt32LE((n / 0x100000000) >>> 0, 4)
-  return b
+const key = loadKey()
+const myAddr = key.toPublicKey().toAddress('testnet')   // Regtest nutzt das Testnet-Präfix 0x6f
+const myLock = new P2PKH().lock(myAddr)
+const feeModel = new SatoshisPerKilobyte(opts.feeRate)
+
+function pushData (d) {
+  if (d.length <= 75) return { op: d.length, data: [...d] }
+  if (d.length <= 255) return { op: OP.OP_PUSHDATA1, data: [...d] }
+  return { op: OP.OP_PUSHDATA2, data: [...d] }
 }
-function writeVarInt(n) {
-  if (n < 0xfd) return Buffer.from([n])
-  if (n <= 0xffff) return Buffer.concat([Buffer.from([0xfd]), buf4LE(n)])
-  return Buffer.concat([Buffer.from([0xfe]), buf8LE(n)])
+const opReturn = d => new LockingScript([{ op: OP.OP_FALSE }, { op: OP.OP_RETURN }, pushData(d)])
+
+// Eine Spur hält genau einen unverbrauchten Output: { txid, vout, satoshis }
+// Baut eine Transaktion, die ihn ausgibt; Wechselgeld als letzter Output.
+async function buildLaneTx (utxo, type) {
+  const tx = new Transaction()
+  tx.addInput({ sourceTXID: utxo.txid, sourceOutputIndex: utxo.vout, sequence: 0xffffffff,
+    unlockingScriptTemplate: new P2PKH().unlock(key, 'all', false, utxo.satoshis, myLock) })
+  if (type === 'opreturn') tx.addOutput({ lockingScript: opReturn(randomBytes(randomInt(32, 589))), satoshis: 0 })
+  else tx.addOutput({ lockingScript: new P2PKH().lock(PrivateKey.fromRandom().toPublicKey().toAddress('testnet')), satoshis: 1000 })
+  tx.addOutput({ lockingScript: myLock, change: true })
+  await applyFee(tx, [utxo.satoshis])
+  await tx.sign()
+  return tx
 }
 
-// ─── TX builder: P2PKH via sendtoaddress ────────────────────────────────────
-async function sendP2PKH(fromAddr, destAddr, satoshis) {
-  var txid = await rpc('sendtoaddress', [destAddr, satoshis / 1e8])
-  return { txid: txid, size: 225, type: 'p2pkh' }
+// Gebühr setzen, ohne Quelltransaktionen im Speicher zu halten: @bsv/sdk liest den Eingangsbetrag
+// sonst aus `sourceTransaction`; dann wüchse mit jeder Spur eine Kette von Transaktionen im Speicher.
+async function applyFee (tx, inputSats) {
+  const total = inputSats.reduce((a, b) => a + b, 0)
+  const fee = await feeModel.computeFee(tx)
+  const fixed = tx.outputs.filter(o => !o.change).reduce((a, o) => a + o.satoshis, 0)
+  const change = tx.outputs.filter(o => o.change)
+  const rest = total - fixed - fee
+  if (rest < change.length) throw new Error(`zu wenig Geld: Eingang ${total}, Ausgänge ${fixed}, Gebühr ${fee}`)
+  const each = Math.floor(rest / change.length)
+  change.forEach((o, i) => { o.satoshis = each + (i === 0 ? rest - each * change.length : 0) })
 }
 
-// ─── TX builder: OP_RETURN via createrawtransaction ─────────────────────────
-/**
- * Build and send an OP_RETURN transaction with random data.
- * Uses: createrawtransaction → signrawtransactionwithkey → sendrawtransaction
- */
-async function sendOpReturnTx(fromAddr, dataLen) {
-  // Get UTXOs for the from address
-  var utxos = await rpc('listunspent', [[], 6, [fromAddr]])
-  if (!utxos || utxos.length === 0) return null
-
-  // Select UTXOs
-  var selected = []
-  var selectedTotal = 0
-  var fee = 2000
-  for (var i = 0; i < utxos.length; i++) {
-    selected.push(utxos[i])
-    selectedTotal += utxos[i].satoshis
-    if (selectedTotal >= 1000 + fee) break
+// Fan-out: verteilt Eingänge [{txid, vout, satoshis}] auf opts.lanes gleiche Outputs
+async function buildFanout (inputs) {
+  const tx = new Transaction()
+  for (const u of inputs) {
+    tx.addInput({ sourceTXID: u.txid, sourceOutputIndex: u.vout, sequence: 0xffffffff,
+      unlockingScriptTemplate: new P2PKH().unlock(key, 'all', false, u.satoshis, myLock) })
   }
-  if (selectedTotal < 1000 + fee) return null
+  for (let i = 0; i < opts.lanes; i++) tx.addOutput({ lockingScript: myLock, change: true })
+  await applyFee(tx, inputs.map(u => u.satoshis))
+  await tx.sign()
+  return tx
+}
+const lanesOf = tx => tx.outputs.map((o, vout) => ({ txid: tx.id('hex'), vout, satoshis: o.satoshis, busy: false, depth: 0 }))
 
-  var change = selectedTotal - 1000 - fee
-  var changeAddr = await rpc('getnewaddress')
-
-  // Build raw TX hex manually
-  // Version
-  var hex = '01000000'
-
-  // Input count
-  hex += toHexVarInt(selected.length)
-
-  // Inputs
-  for (var j = 0; j < selected.length; j++) {
-    var u = selected[j]
-    hex += reverseHex(u.txid)
-    hex += u.vout.toString(16).padStart(8, '0')
-    hex += '00000000' // script length = 0 (placeholder)
-  }
-
-  // Output count
-  var numOutputs = 2 // OP_RETURN + change
-  hex += toHexVarInt(numOutputs)
-
-  // OP_RETURN output (0 satoshis)
-  var data = randomBytes(dataLen)
-  var dataHex = data.toString('hex')
-  hex += '0000000000000000' // 0 satoshis
-  hex += toHexVarInt(1 + dataLen) // script length: 1 byte (pushlen) + dataLen bytes
-  hex += toHexVarInt(dataLen) // push data length
-  hex += dataHex // data
-
-  // Change output (P2PKH)
-  hex += satoshiHex(change) // satoshis (8 bytes LE)
-  // We need the P2PKH script for the change address
-  // Get the address info to build the script
-  var changeInfo = await rpc('validateaddress', [changeAddr])
-  var pubkeyHash = changeInfo.pubkeyhash
-  hex += '1976a914' // OP_DUP OP_HASH160 PUSH20
-  hex += pubkeyHash
-  hex += '88ac' // OP_EQUALVERIFY OP_CHECKSIG
-
-  // Locktime
-  hex += '00000000'
-
-  // Sign
-  var privKey = await rpc('dumpprivkey', [fromAddr])
-  var signed = await rpc('signrawtransactionwithkey', [hex, [privKey]])
-  if (!signed || signed.errors) {
-    console.error('Sign error:', JSON.stringify(signed && signed.errors))
-    return null
-  }
-
-  // Broadcast
-  var txid = await rpc('sendrawtransaction', [signed.hex])
-  return { txid: txid, size: estimateTxSize(selected.length, 2), type: 'opreturn' }
+// Prüft Eingang i von tx im Script-Interpreter
+function verifyInput (tx, i, sourceSatoshis) {
+  const inp = tx.inputs[i]
+  return new Spend({ sourceTXID: inp.sourceTXID, sourceOutputIndex: inp.sourceOutputIndex, sourceSatoshis, lockingScript: myLock,
+    transactionVersion: tx.version, otherInputs: tx.inputs.filter((_, j) => j !== i), outputs: tx.outputs,
+    unlockingScript: inp.unlockingScript, inputSequence: inp.sequence, inputIndex: i, lockTime: tx.lockTime }).validate()
 }
 
-function toHexVarInt(n) {
-  if (n < 0xfd) return n.toString(16).padStart(2, '0')
-  if (n <= 0xffff) return 'fd' + n.toString(16).padStart(4, '0')
-  return 'fe' + n.toString(16).padStart(8, '0')
-}
-
-/** Little-endian 8-byte satoshi encoding for raw TX hex */
-function satoshiHex(n) {
-  var lo = n % 0x100000000
-  var hi = Math.floor(n / 0x100000000)
-  return lo.toString(16).padStart(8, '0') + hi.toString(16).padStart(8, '0')
-}
-
-function reverseHex(hex) {
-  var result = ''
-  for (var i = hex.length - 2; i >= 0; i -= 2) {
-    result += hex.substring(i, i + 2)
-  }
-  return result
-}
-
-function estimateTxSize(inputs, outputs) {
-  return 10 + (148 * inputs) + (34 * outputs)
-}
-
-// ─── Stress test engine ─────────────────────────────────────────────────────
-var LoadGenerator = (function () {
-  function LoadGenerator(opts) {
-    this.opts = opts
-    this.stats = {
-      totalSent: 0,
-      totalMined: 0,
-      totalFailed: 0,
-      phase: 0,
-      txByType: { opreturn: 0, p2pkh: 0 },
-      times: [],
-      blockTimes: [],
-      mempoolSizes: [],
-      sizes: [],
-      txids: []
+// ─── Trockenlauf: alles lokal bauen und im Interpreter prüfen ────────────────
+async function dryRun () {
+  console.log('[DRY-RUN] Kein Netz. Baue und prüfe lokal.')
+  const fund = { txid: randomBytes(32).toString('hex'), vout: 0, satoshis: 50 * 1e8 }
+  const fan = await buildFanout([fund])
+  let ok = verifyInput(fan, 0, fund.satoshis) ? 1 : 0; let n = 1
+  const lanes = lanesOf(fan)
+  const perLane = 5; let bytes = 0
+  for (const lane of lanes) {
+    for (let k = 0; k < perLane; k++) {
+      const type = (n % 5) < 2 ? 'opreturn' : 'p2pkh'
+      const tx = await buildLaneTx(lane, type)
+      n++; if (verifyInput(tx, 0, lane.satoshis)) ok++
+      bytes += tx.toBinary().length
+      const last = tx.outputs.length - 1
+      Object.assign(lane, { txid: tx.id('hex'), vout: last, satoshis: tx.outputs[last].satoshis })
     }
-    this.running = false
   }
-  LoadGenerator.prototype.start = function () {
-    var self = this
-    console.log('=== BCAFS Load Generator ===')
-    console.log('RPC: ' + this.opts.rpcUrl)
-    console.log('Phases: ' + this.opts.phases + ', Max TX/s: ' + this.opts.maxTx + ', TX interval: ' + this.opts.txInterval + 'ms')
-    console.log('Mining interval: ' + this.opts.mineInterval + 's')
+  console.log(`${ok}/${n} Transaktionen im Interpreter gültig (1 Fan-out mit ${opts.lanes} Spuren, je Spur ${perLane} in Kette).`)
+  console.log(`Fan-out ${fan.toBinary().length} Byte, Ketten-Tx im Mittel ${Math.round(bytes / (n - 1))} Byte, Gebührensatz ${opts.feeRate} sat/kB.`)
+  process.exit(ok === n ? 0 : 1)
+}
 
-    if (this.opts.dryRun) {
-      console.log('\n[DRY-RUN] No network calls will be made.')
-      var perPhase = Math.floor(this.opts.maxTx * this.opts.txInterval / 1000 * 10)
-      console.log('  ~' + perPhase + ' TX per phase, ' + (perPhase * this.opts.phases) + ' total')
-      console.log('  TX types: opreturn (OP_RETURN), p2pkh')
-      return Promise.resolve()
+// ─── Finanzierung ───────────────────────────────────────────────────────────
+// Coinbase aus dem Rohblock (getblock … 0) lesen, ohne getrawtransaction (braucht oft txindex).
+// SV Node: Kopf (80) | Anzahl TX | TX …
+// Teranode (erkennbar am Feld `num_tx` in `getblock … 1`; dessen `tx` ist leer): Kopf (80) | Anzahl TX | Größe | Anzahl Subtrees | Subtree-Hashes (je 32) | Coinbase …
+async function txFromBlock (hash) {
+  const verbose = await rpc('getblock', [hash, 1])
+  const r = new Utils.Reader(Utils.toArray(await rpc('getblock', [hash, 0]), 'hex'))
+  r.read(80); r.readVarIntNum()
+  if ('num_tx' in verbose) { r.readVarIntNum(); r.read(32 * r.readVarIntNum()) }
+  return Transaction.fromReader(r)
+}
+const ownOutputs = tx => tx.outputs.map((o, vout) => ({ o, vout }))
+  .filter(({ o }) => o.lockingScript.toHex() === myLock.toHex())
+  .map(({ o, vout }) => ({ txid: tx.id('hex'), vout, satoshis: o.satoshis }))
+
+async function fund () {
+  if (opts.fundHex) {
+    const tx = Transaction.fromHex(readFileSync(opts.fundHex, 'utf8').trim())
+    const outs = ownOutputs(tx)
+    if (!outs.length) throw new Error(`--fund-hex: kein Output an ${myAddr}`)
+    return outs
+  }
+  console.log(`Mine ${opts.fundBlocks} Blöcke an ${myAddr} ...`)
+  const hashes = await rpc('generatetoaddress', [opts.fundBlocks, myAddr])
+  const mature = hashes.slice(0, opts.fundBlocks - 100)    // Coinbase reift nach 100 Blöcken
+  const outs = []
+  for (const h of mature) outs.push(...ownOutputs(await txFromBlock(h)))
+  if (!outs.length) throw new Error('keine reife Coinbase an die eigene Adresse gefunden')
+  return outs
+}
+
+// ─── Lastlauf ───────────────────────────────────────────────────────────────
+const stats = { sent: 0, failed: 0, byType: { opreturn: 0, p2pkh: 0 }, errors: {}, bytes: 0,
+  blocks: [], mempool: [], startedAt: new Date().toISOString() }
+let running = true
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+async function sendOne (lane, type) {
+  lane.busy = true
+  try {
+    const tx = await buildLaneTx(lane, type)
+    await rpc('sendrawtransaction', [tx.toHex()])
+    const last = tx.outputs.length - 1
+    Object.assign(lane, { txid: tx.id('hex'), vout: last, satoshis: tx.outputs[last].satoshis, depth: lane.depth + 1 })
+    stats.sent++; stats.byType[type]++; stats.bytes += tx.toBinary().length
+  } catch (e) {
+    stats.failed++
+    const m = e.message.slice(0, 120)
+    if (!stats.errors[m]) {
+      console.error(`\n  Fehler (erstes Auftreten): ${m}`)
+      if (/fee/i.test(m)) console.error('  Hinweis: Gebührensatz mit --fee-rate erhöhen.')
+      if (/chain|ancestor|descendant/i.test(m)) console.error('  Hinweis: Kette zu lang. Mehr --lanes oder kürzeres --mine-interval.')
     }
+    stats.errors[m] = (stats.errors[m] || 0) + 1
+    if (DEAD.test(m)) lane.dead = true                     // Output weg oder leer: Spur aufgeben
+    else lane.paused = true                                // sonst bis zum nächsten Block ruhen
+  } finally { lane.busy = false }
+}
 
-    // Connect and verify
-    return rpc('getblockchaininfo').then(function (info) {
-      console.log('\nNode connected: ' + info.blocks + ' blocks, chain=' + info.chain + ', pruned=' + info.pruned)
-      if (info.chain !== 'regtest') {
-        console.warn('WARNING: Expected regtest, got ' + info.chain)
-      }
+async function mineOne () {
+  const t0 = Date.now()
+  const [h] = await rpc('generatetoaddress', [1, myAddr])
+  const b = await rpc('getblock', [h, 1])
+  const n = 'num_tx' in b ? b.num_tx : b.tx.length
+  stats.blocks.push({ hash: h, tx: n, ms: Date.now() - t0 })
+  return n
+}
 
-      // Get wallet address
-      return rpc('getnewaddress').then(function (addr) {
-        console.log('Wallet address: ' + addr)
-
-        // Check balance
-        return rpc('getbalance').then(function (balance) {
-          console.log('Wallet balance: ' + balance + ' BSV')
-          if (parseFloat(balance) < 0.0001) {
-            console.log('Low balance — mining coins...')
-            return rpc('generatetoaddress', [101, addr]).then(function () {
-              console.log('Mined 101 blocks (coinbase + ready)')
-              return addr
-            })
-          }
-          return addr
-        })
-      })
-    }).then(function (addr) {
-      self.walletAddr = addr
-      // Run phases
-      self.running = true
-      var p = 1
-      function runNextPhase() {
-        if (p > self.opts.phases || !self.running) {
-          if (!self.running) console.log('\nInterrupted.')
-          // Final mining
-          console.log('\n=== Final mining sweep ===')
-          return self.mineBlocks(10).then(function () { return self.report() })
-        }
-        return self.runPhase(p).then(function () { p++ ; return runNextPhase() })
-      }
-      return runNextPhase()
-    }).catch(function (e) {
-      console.error(e)
-      process.exit(1)
-    })
-  }
-
-  LoadGenerator.prototype.runPhase = function (phaseNum) {
-    var self = this
-    var isOdd = phaseNum % 2 === 1
-    var duration = isOdd ? 30 : 15
-    var targetRate = isOdd ? this.opts.maxTx : 0
-
-    console.log('\n--- Phase ' + phaseNum + '/' + this.opts.phases + ' ' + (isOdd ? '(LOAD)' : '(PAUSE)') + ' ---')
-    console.log('Duration: ' + duration + 's' + (isOdd ? ' Target: ' + targetRate + ' TX/s' : ''))
-
-    var startTime = Date.now()
-    var txCount = 0
-    var lastMempoolCheck = 0
-
-    return new Promise(function (resolve) {
-      function tick() {
-        if (Date.now() - startTime >= duration * 1000 || !self.running) {
-          console.log('\n  Phase ' + phaseNum + ' done: ' + txCount + ' TX sent')
-          resolve()
-          return
-        }
-
-        if (isOdd && txCount < targetRate * duration) {
-          var type = self.pickTxType(txCount)
-          self.sendTx(type).then(function (result) {
-            if (result) {
-              txCount++
-              self.stats.totalSent++
-              self.stats.txByType[result.type] = (self.stats.txByType[result.type] || 0) + 1
-              self.stats.times.push(Date.now())
-              self.stats.sizes.push(result.size)
-              self.stats.txids.push(result.txid)
-            }
-            setTimeout(tick, self.opts.txInterval)
-          })
-        } else {
-          setTimeout(tick, 100)
-        }
-
-        var now = Date.now()
-        if (now - lastMempoolCheck > 5000) {
-          rpc('getmempoolinfo').then(function (mp) {
-            self.stats.mempoolSizes.push({ time: now, size: mp.size })
-            if (isOdd) {
-              process.stdout.write('\r  mempool: ' + mp.size + ' TX, sent: ' + txCount)
-            }
-          }).catch(function () { /* ignore */ })
-          lastMempoolCheck = now
-        }
-      }
-      tick()
-    })
-  }
-
-  LoadGenerator.prototype.pickTxType = function (count) {
-    var mod = count % 5
-    if (mod < 2) return 'opreturn'
-    return 'p2pkh'
-  }
-
-  LoadGenerator.prototype.mineBlocks = function (count) {
-    var self = this
-    return rpc('getblockchaininfo').then(function (info) {
-      if (info.blocks < 101) {
-        console.log('Mining initial coins...')
-        return rpc('getnewaddress').then(function (addr) {
-          return rpc('generatetoaddress', [101, addr])
-        })
-      }
-    }).then(function () {
-      var i = 0
-      function mineNext() {
-        if (i >= count || !self.running) return Promise.resolve()
-        var t0 = Date.now()
-        return rpc('getnewaddress').then(function (addr) {
-          return rpc('generatetoaddress', [1, addr])
-        }).then(function (blockTxids) {
-          var elapsed = Date.now() - t0
-          self.stats.totalMined += blockTxids.length
-          self.stats.blockTimes.push(elapsed)
-          console.log('  Block mined: ' + blockTxids.length + ' TX, ' + elapsed + 'ms')
-          i++
-          if (i < count) {
-            return self.sleep(self.opts.mineInterval * 1000).then(mineNext)
-          }
-        })
-      }
-      return mineNext()
-    })
-  }
-
-  LoadGenerator.prototype.report = function () {
-    console.log('\n=== Load Test Report ===')
-    console.log('Total TX sent:       ' + this.stats.totalSent)
-    console.log('Total TX failed:     ' + this.stats.totalFailed)
-    console.log('Total blocks mined:  ' + this.stats.totalMined)
-    console.log('TX by type:')
-    var types = Object.keys(this.stats.txByType)
-    for (var i = 0; i < types.length; i++) {
-      var type = types[i]
-      console.log('  ' + type.padEnd(15) + ' ' + this.stats.txByType[type])
+async function runPhase (p, lanes) {
+  const load = p % 2 === 1; const dur = load ? 30 : 15
+  console.log(`\n--- Phase ${p}/${opts.phases} ${load ? `(LAST, Ziel ${opts.maxTx} TX/s)` : '(PAUSE)'} ${dur} s ---`)
+  const end = Date.now() + dur * 1000
+  let lastMine = Date.now(); let lastMp = 0; let rr = 0; let sentInPhase = 0
+  while (Date.now() < end && running) {
+    const now = Date.now()
+    if (opts.mineInterval > 0 && now - lastMine >= opts.mineInterval * 1000) {
+      lastMine = now
+      mineOne().then(n => {
+        lanes.forEach(l => { l.paused = false; l.depth = 0 })
+        console.log(`\n  Block: ${n} TX`)
+      }).catch(e => console.error('\n  Minen fehlgeschlagen:', e.message))
     }
-
-    if (this.stats.blockTimes.length > 0) {
-      var avg = this.stats.blockTimes.reduce(function (a, b) { return a + b }, 0) / this.stats.blockTimes.length
-      console.log('Avg block time:      ' + avg.toFixed(0) + 'ms')
+    if (now - lastMp > 5000) {
+      lastMp = now
+      saveState(lanes)
+      if (lanes.every(l => l.dead)) { console.error('\n  Alle Spuren verbraucht. Der nächste Lauf finanziert neu.'); break }
+      rpc('getmempoolinfo').then(mp => { stats.mempool.push({ t: now, size: mp.size }); process.stdout.write(`\r  Mempool ${mp.size} TX, gesendet ${sentInPhase}   `) }).catch(() => {})
     }
-
-    if (this.stats.mempoolSizes.length > 0) {
-      var maxMp = 0
-      for (var j = 0; j < this.stats.mempoolSizes.length; j++) {
-        if (this.stats.mempoolSizes[j].size > maxMp) maxMp = this.stats.mempoolSizes[j].size
+    if (load) {
+      const due = Math.floor((now - (end - dur * 1000)) / 1000 * opts.maxTx)
+      for (let k = 0; k < lanes.length && sentInPhase < due; k++) {
+        const lane = lanes[rr++ % lanes.length]
+        if (lane.busy || lane.paused || lane.dead) continue
+        sendOne(lane, (stats.sent % 5) < 2 ? 'opreturn' : 'p2pkh'); sentInPhase++
       }
-      var lastMp = this.stats.mempoolSizes[this.stats.mempoolSizes.length - 1]
-      console.log('Max mempool size:    ' + maxMp + ' TX')
-      console.log('Final mempool size:  ' + lastMp.size + ' TX')
     }
-
-    if (this.stats.sizes.length > 0) {
-      var avgSize = this.stats.sizes.reduce(function (a, b) { return a + b }, 0) / this.stats.sizes.length
-      var totalBytes = this.stats.sizes.reduce(function (a, b) { return a + b }, 0)
-      console.log('Avg TX size:         ' + avgSize.toFixed(0) + ' bytes')
-      console.log('Total data sent:     ' + (totalBytes / 1024 / 1024).toFixed(2) + ' MB')
-    }
-
-    var report = { timestamp: new Date().toISOString(), opts: this.opts, stats: this.stats }
-    var reportFile = 'loadgen-report-' + Date.now() + '.json'
-    writeFileSync(reportFile, JSON.stringify(report, null, 2))
-    console.log('\nReport saved to: ' + reportFile)
+    await sleep(10)
   }
+  while (lanes.some(l => l.busy)) await sleep(10)
+  console.log(`\n  Phase ${p} fertig: ${sentInPhase} TX angestoßen`)
+}
 
-  LoadGenerator.prototype.sleep = function (ms) {
-    return new Promise(function (r) { setTimeout(r, ms) })
-  }
+// ─── Spuren zwischen den Läufen ─────────────────────────────────────────────
+// Gespeichert werden nur Outpoint und Betrag je Spur, gebunden an Adresse und Genesis-Hash
+// (nach einem Regtest-Neustart passt die Datei nicht mehr und wird verworfen).
+// Teranode hat kein `gettxout`: Ob ein Output noch existiert, zeigt erst der Versand.
+// Lehnt der Knoten ab, weil der Eingang fehlt oder verbraucht ist, wird die Spur aufgegeben.
+// Gemessen an Teranode (20.12.2026): fehlender Output -> "Missing inputs"; falscher Betrag -> "bad-txns-in-belowout".
+const DEAD = /missing|spent|not found|unknown|orphan|conflict|parent|utxo|belowout|script-verify|zu wenig Geld/i
+const MIN_LANE = 2000                                       // darunter lohnt keine Transaktion mehr
+let genesis = ''; let activeLanes = null
+function loadState () {
+  if (opts.fresh || !existsSync(opts.stateFile)) return null
+  let st
+  try { st = JSON.parse(readFileSync(opts.stateFile, 'utf8')) } catch { console.log(`${opts.stateFile} unlesbar, finanziere neu`); return null }
+  if (st.address !== myAddr) { console.log(`${opts.stateFile} gehört zu ${st.address}, nicht zu ${myAddr}: finanziere neu`); return null }
+  if (st.genesis !== genesis) { console.log(`${opts.stateFile} stammt von einer anderen Kette (Genesis): finanziere neu`); return null }
+  const lanes = (st.lanes || []).filter(l => l.satoshis >= MIN_LANE)
+    .map(l => ({ txid: l.txid, vout: l.vout, satoshis: l.satoshis, busy: false, depth: 0 }))
+  return lanes.length ? lanes : null
+}
+function saveState (lanes) {
+  const live = lanes.filter(l => !l.dead && l.satoshis >= MIN_LANE).map(({ txid, vout, satoshis }) => ({ txid, vout, satoshis }))
+  writeFileSync(opts.stateFile, JSON.stringify({ address: myAddr, genesis, savedAt: new Date().toISOString(), lanes: live }, null, 1) + '\n')
+}
 
-  LoadGenerator.prototype.stop = function () { this.running = false }
-
-  return LoadGenerator
-})()
-
-// ─── Fix: sendTx had broken .bind() chain ───────────────────────────────────
-LoadGenerator.prototype.sendTx = function (type) {
-  var self = this
-  var addr = this.walletAddr
-  if (type === 'opreturn') {
-    var dataLen = randomInt(32, 588)
-    return sendOpreturnTx(addr, dataLen).catch(function (e) {
-      self.stats.totalFailed++
-      return false
-    })
+async function main () {
+  if (opts.dryRun) return dryRun()
+  console.log(`=== BCAFS Lastgenerator === RPC ${opts.rpcUrl}`)
+  const info = await rpc('getblockchaininfo')
+  console.log(`Knoten: ${info.blocks} Blöcke, chain=${info.chain}`)
+  if (/^main/.test(info.chain)) throw new Error('Mainnet: abgebrochen. Der Generator ist nur für Testnetze.')
+  if (info.chain !== 'regtest' && !opts.allowChain) throw new Error(`chain=${info.chain}: nur mit --allow-chain`)
+  genesis = await rpc('getblockhash', [0])
+  let lanes = loadState()
+  if (lanes) {
+    const sum = lanes.reduce((a, l) => a + l.satoshis, 0)
+    console.log(`Spuren aus ${opts.stateFile}: ${lanes.length} mit zusammen ${sum} sat (kein neues Minen)`)
   } else {
-    return rpc('getnewaddress').then(function (destAddr) {
-      return sendP2PKH(addr, destAddr, 1000)
-    }).catch(function (e) {
-      self.stats.totalFailed++
-      return false
-    })
+    const fan = await buildFanout(await fund())
+    await rpc('sendrawtransaction', [fan.toHex()])
+    if (opts.mineInterval > 0) await mineOne()
+    lanes = lanesOf(fan)
+    console.log(`Fan-out ${fan.id('hex').slice(0, 16)}…: ${lanes.length} Spuren zu je ${lanes[0].satoshis} sat`)
   }
+  activeLanes = lanes
+  saveState(lanes)
+  for (let p = 1; p <= opts.phases && running && lanes.some(l => !l.dead); p++) await runPhase(p, lanes)
+  if (opts.mineInterval > 0) await mineOne().catch(() => {})
+  saveState(lanes)
+  report()
 }
 
-// ─── Run ────────────────────────────────────────────────────────────────────
-var gen = new LoadGenerator(opts)
-gen.start()
+function report () {
+  const secs = (Date.now() - Date.parse(stats.startedAt)) / 1000
+  console.log('\n=== Bericht ===')
+  console.log(`Gesendet ${stats.sent} (OP_RETURN ${stats.byType.opreturn}, P2PKH ${stats.byType.p2pkh}), Fehler ${stats.failed}`)
+  if (stats.sent) console.log(`Mittlere Größe ${Math.round(stats.bytes / stats.sent)} Byte, gesamt ${(stats.bytes / 1048576).toFixed(2)} MiB, Laufzeit ${secs.toFixed(0)} s`)
+  if (stats.blocks.length) console.log(`Blöcke ${stats.blocks.length}, TX darin ${stats.blocks.reduce((a, b) => a + b.tx, 0)}`)
+  if (stats.mempool.length) console.log(`Mempool max ${Math.max(...stats.mempool.map(m => m.size))} TX`)
+  for (const [m, c] of Object.entries(stats.errors)) console.log(`  ${c}× ${m}`)
+  const file = `loadgen-report-${Date.now()}.json`
+  const { rpcPass, ...safeOpts } = opts                    // Passwort nicht in den Bericht schreiben
+  writeFileSync(file, JSON.stringify({ opts: safeOpts, stats }, null, 2))
+  console.log(`Bericht: ${file}`)
+}
 
-process.on('SIGINT', function () { gen.stop(); process.exit(0) })
-process.on('SIGTERM', function () { gen.stop(); process.exit(0) })
+process.on('SIGINT', () => { running = false })
+process.on('SIGTERM', () => { running = false })
+main().catch(e => { if (activeLanes) saveState(activeLanes); console.error('Abbruch:', e.message); process.exit(1) })

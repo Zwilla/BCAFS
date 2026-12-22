@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /home/zwilla/IdeaProjects/BCAFS -type f -name \"*.md\" -o -name \"*.txt\" -o -name \"README*\" -o -name \"AUFGABEN*\" | head -50)",
+      "Bash(git:*)"
+    ]
+  }
+}

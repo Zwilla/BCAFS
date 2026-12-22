@@ -1,0 +1,5 @@
+
+# Lastgenerator (tools/loadgenerator.mjs): Regtest-Schlüssel und Berichte
+loadgen-key.wif
+loadgen-report-*.json
+loadgen-lanes.json
